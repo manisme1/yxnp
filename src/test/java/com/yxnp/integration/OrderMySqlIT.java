@@ -113,6 +113,12 @@ public class OrderMySqlIT {
 
     private String adminPassword;
 
+    private int baselineOrderCount;
+
+    private int baselineItemCount;
+
+    private int baselineMaxOrderId;
+
     /**
      * 在 Spring 上下文启动阶段、任何测试方法运行之前执行数据库身份断言。
      * 使用专用测试账号后再读取 CURRENT_USER() / DATABASE()，不使用 root 作为应用账号。
@@ -153,6 +159,12 @@ public class OrderMySqlIT {
                 + " port=" + port
                 + " order_count=" + countOrders()
                 + " item_count=" + countItems());
+        baselineOrderCount = countOrders();
+        baselineItemCount = countItems();
+        baselineMaxOrderId = jdbcTemplate.queryForObject(
+                "SELECT COALESCE(MAX(id), 0) FROM virtual_order", Integer.class);
+        System.out.println("ORDER_IT_BASELINE orders=" + baselineOrderCount
+                + " items=" + baselineItemCount + " maxId=" + baselineMaxOrderId);
     }
 
     @AfterAll
@@ -199,7 +211,7 @@ public class OrderMySqlIT {
             assertThat(grant).doesNotContain("ON `yxnp`.");
             if (!grant.contains("GRANT USAGE ON *.*")) {
                 permissionGrantSeen = true;
-                assertThat(grant).contains("ON `yxnp_order_test`.*");
+                assertThat(grant).contains("ON `yxnp_order_test`");
             }
         }
         assertThat(permissionGrantSeen).isTrue();
@@ -240,9 +252,9 @@ public class OrderMySqlIT {
                 TEST_DB)).isEqualTo(4);
         assertThat(adminTriggerCount()).isZero();
 
-        assertThat(count("sys_user")).isEqualTo(3);
+        assertThat(count("sys_user")).isEqualTo(6);
         assertThat(count("product_category")).isEqualTo(1);
-        assertThat(count("supply_info")).isEqualTo(5);
+        assertThat(count("supply_info")).isEqualTo(7);
         assertThat(count("purchase_demand")).isZero();
         assertThat(count("consult_message")).isZero();
         System.out.println("ORDER_IT_SCHEMA tables=" + tables.size()
@@ -734,9 +746,9 @@ public class OrderMySqlIT {
     @Order(12)
     void test12_finalDataIntegrityAndDemoSchemaBaseline() throws Exception {
         assertThat(adminTriggerCount()).isZero();
-        assertThat(count("sys_user")).isEqualTo(3);
+        assertThat(count("sys_user")).isEqualTo(6);
         assertThat(count("product_category")).isEqualTo(1);
-        assertThat(count("supply_info")).isEqualTo(5);
+        assertThat(count("supply_info")).isEqualTo(7);
         assertThat(count("purchase_demand")).isZero();
         assertThat(count("consult_message")).isZero();
         assertThat(countOrders()).isEqualTo(countItems());
@@ -747,11 +759,12 @@ public class OrderMySqlIT {
                 + "LEFT JOIN virtual_order o ON o.id = i.order_id WHERE o.id IS NULL")).isZero();
         assertThat(scalar("SELECT COUNT(*) FROM (SELECT order_id FROM virtual_order_item "
                 + "GROUP BY order_id HAVING COUNT(*) <> 1) x")).isZero();
-        assertThat(scalar("SELECT COUNT(*) FROM virtual_order WHERE order_status <> 0 "
+        assertThat(scalar("SELECT COUNT(*) FROM virtual_order WHERE id > ? AND (order_status <> 0 "
                 + "OR pay_status <> 0 OR pay_method <> 'SIMULATED' OR pay_time IS NOT NULL "
                 + "OR buyer_id <> ? OR farmer_id <> ? OR contact_name NOT LIKE ? "
-                + "OR contact_phone <> ? OR shipping_address <> ?",
-                BUYER_ID, FARMER_ID, TEST_PREFIX + "%", CONTACT_PHONE, SHIPPING_ADDRESS)).isZero();
+                + "OR contact_phone <> ? OR shipping_address <> ?)",
+                baselineMaxOrderId, BUYER_ID, FARMER_ID, TEST_PREFIX + "%", CONTACT_PHONE,
+                SHIPPING_ADDRESS)).isZero();
         assertThat(scalar("SELECT COUNT(*) FROM virtual_order o "
                 + "JOIN virtual_order_item i ON i.order_id = o.id "
                 + "JOIN supply_info s ON s.id = i.supply_info_id "
@@ -763,8 +776,9 @@ public class OrderMySqlIT {
         assertThat(scalar("SELECT COUNT(*) FROM virtual_order WHERE order_no NOT REGEXP ?",
                 "^YXNP[0-9A-F]{28}$")).isZero();
         assertThat(scalar("SELECT COUNT(*) FROM virtual_order WHERE CHAR_LENGTH(order_no) <> 32")).isZero();
-        assertThat(scalar("SELECT COUNT(*) FROM virtual_order WHERE buyer_id <> ? OR farmer_id <> ?",
-                BUYER_ID, FARMER_ID)).isZero();
+        assertThat(scalar("SELECT COUNT(*) FROM virtual_order WHERE id > ? "
+                        + "AND (buyer_id <> ? OR farmer_id <> ?)",
+                baselineMaxOrderId, BUYER_ID, FARMER_ID)).isZero();
 
         List<String> orderNos = jdbcTemplate.queryForList(
                 "SELECT order_no FROM virtual_order ORDER BY id", String.class);

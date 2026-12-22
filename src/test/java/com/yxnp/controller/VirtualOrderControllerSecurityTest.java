@@ -2,6 +2,7 @@ package com.yxnp.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -9,7 +10,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -20,6 +23,7 @@ import com.yxnp.dto.OrderCreateRequest;
 import com.yxnp.dto.OrderCreateResult;
 import com.yxnp.dto.OrderDetailResponse;
 import com.yxnp.dto.OrderItemResponse;
+import com.yxnp.dto.OrderPageResponse;
 import com.yxnp.entity.SysUser;
 import com.yxnp.entity.VirtualOrder;
 import com.yxnp.entity.VirtualOrderItem;
@@ -34,6 +38,7 @@ import com.yxnp.service.VirtualOrderService;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.Collections;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -307,6 +312,152 @@ class VirtualOrderControllerSecurityTest {
     }
 
     @Test
+    void anonymousCannotQueryAnyOrderEndpoint() throws Exception {
+        mockMvc.perform(get("/api/orders/my"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mockMvc.perform(get("/api/orders/farmer"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mockMvc.perform(get("/api/orders/admin"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/orders/88"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(orderService);
+    }
+
+    @Test
+    void buyerListsOwnOrdersUsingSessionIdentityAndGetNeedsNoCsrfHeader() throws Exception {
+        when(orderService.getMyOrders(4L, 0, 2, 5, "oldest"))
+                .thenReturn(pageResponse());
+
+        mockMvc.perform(get("/api/orders/my")
+                        .session(buyerSession(4L))
+                        .param("status", "0")
+                        .param("page", "2")
+                        .param("pageSize", "5")
+                        .param("sort", "oldest")
+                        .param("buyerId", "999"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("订单列表查询成功"))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.page").value(1))
+                .andExpect(jsonPath("$.data.pageSize").value(10))
+                .andExpect(jsonPath("$.data.records[0].orderId").value(88));
+
+        verify(orderService).getMyOrders(4L, 0, 2, 5, "oldest");
+    }
+
+    @Test
+    void farmerAndAdminListQueriesUseSessionIdentity() throws Exception {
+        when(orderService.getFarmerOrders(2L, null, 1, 10, null)).thenReturn(pageResponse());
+        when(orderService.getAdminOrders(1L, null, "YXNP", 1, 10, null))
+                .thenReturn(pageResponse());
+
+        mockMvc.perform(get("/api/orders/farmer").session(buyerSession(2L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("农户订单列表查询成功"));
+        mockMvc.perform(get("/api/orders/admin").session(buyerSession(1L))
+                        .param("orderNo", "YXNP")
+                        .param("farmerId", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("管理员订单列表查询成功"));
+
+        verify(orderService).getFarmerOrders(2L, null, 1, 10, null);
+        verify(orderService).getAdminOrders(1L, null, "YXNP", 1, 10, null);
+    }
+
+    @Test
+    void queryEndpointsRejectWrongRolesBeforeCallingService() throws Exception {
+        mockMvc.perform(get("/api/orders/my").session(buyerSession(2L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mockMvc.perform(get("/api/orders/farmer").session(buyerSession(4L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mockMvc.perform(get("/api/orders/admin").session(buyerSession(4L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        verifyNoInteractions(orderService);
+    }
+
+    @Test
+    void detailEndpointUsesVerbatimOrderIdAndTrustedSessionUser() throws Exception {
+        when(orderService.getOrderDetail(4L, 88L)).thenReturn(sampleResponse());
+
+        mockMvc.perform(get("/api/orders/88")
+                        .session(buyerSession(4L))
+                        .param("buyerId", "999"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("订单详情查询成功"))
+                .andExpect(jsonPath("$.data.orderId").value(88))
+                .andExpect(jsonPath("$.data.buyerId").value(4));
+
+        verify(orderService).getOrderDetail(4L, 88L);
+        verify(orderService, never()).getOrderDetail(999L, 88L);
+    }
+
+    @Test
+    void adminAndFarmerCanReachDetailEndpointButBuyerCannotConfirm() throws Exception {
+        when(orderService.getOrderDetail(1L, 88L)).thenReturn(sampleResponse());
+        when(orderService.getOrderDetail(2L, 88L)).thenReturn(sampleResponse());
+        mockMvc.perform(get("/api/orders/88").session(buyerSession(1L)))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/orders/88").session(buyerSession(2L)))
+                .andExpect(status().isOk());
+
+        MockHttpSession buyer = buyerSession(4L);
+        mockMvc.perform(post("/api/orders/88/confirm")
+                        .session(buyer)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(buyer)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        verify(orderService, never()).confirmOrder(anyLong(), anyLong());
+    }
+
+    @Test
+    void farmerConfirmRequiresCsrfBeforeController() throws Exception {
+        MockHttpSession farmer = buyerSession(2L);
+        mockMvc.perform(post("/api/orders/88/confirm").session(farmer))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+        verifyNoInteractions(orderService);
+    }
+
+    @Test
+    void farmerConfirmsOwnOrderUsingSessionUserAndCsrf() throws Exception {
+        when(orderService.confirmOrder(2L, 88L)).thenReturn(sampleResponse());
+        MockHttpSession farmer = buyerSession(2L);
+
+        mockMvc.perform(post("/api/orders/88/confirm")
+                        .session(farmer)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(farmer))
+                        .param("farmerId", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("订单确认成功"))
+                .andExpect(jsonPath("$.data.orderId").value(88));
+
+        verify(orderService).confirmOrder(2L, 88L);
+        verify(orderService, never()).confirmOrder(1L, 88L);
+    }
+
+    @Test
+    void queryBusinessErrorsRemainJsonAndDoNotBecomeHttp200() throws Exception {
+        when(orderService.getMyOrders(4L, null, 0, 10, null))
+                .thenThrow(OrderBusinessException.badRequest(
+                        "INVALID_REQUEST", "页码必须大于等于 1"));
+
+        mockMvc.perform(get("/api/orders/my")
+                        .session(buyerSession(4L))
+                        .param("page", "0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+    }
+
+    @Test
     void securityErrorBodiesDoNotExposeSessionIdOrServerDetails() throws Exception {
         MockHttpSession session = csrfOnlySession();
         MvcResult result = mockMvc.perform(post("/api/orders")
@@ -320,6 +471,124 @@ class VirtualOrderControllerSecurityTest {
         String body = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(body).doesNotContain(session.getId(), "password", "SQL", "jdbc:", "Exception");
         assertThat(new ObjectMapper().readTree(body).get("data").isNull()).isTrue();
+    }
+
+    @Test
+    void farmerShippingListRequiresFarmerRoleAndUsesSessionIdentity() throws Exception {
+        when(orderService.getFarmerShippingOrders(2L, 1, 10, null))
+                .thenReturn(pageResponse());
+
+        mockMvc.perform(get("/api/orders/farmer/shipping")
+                        .session(buyerSession(2L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("农户待发货订单查询成功"))
+                .andExpect(jsonPath("$.data.total").value(1));
+
+        mockMvc.perform(get("/api/orders/farmer/shipping")
+                        .session(buyerSession(4L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+        verify(orderService).getFarmerShippingOrders(2L, 1, 10, null);
+        verify(orderService, never()).getFarmerShippingOrders(eq(4L), anyInt(), anyInt(), any());
+    }
+
+    @Test
+    void buyerShippedListRequiresBuyerRoleAndUsesSessionIdentity() throws Exception {
+        when(orderService.getBuyerShippedOrders(4L, 1, 10, null))
+                .thenReturn(pageResponse());
+
+        mockMvc.perform(get("/api/orders/my/shipped")
+                        .session(buyerSession(4L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("采购商已发货订单查询成功"))
+                .andExpect(jsonPath("$.data.total").value(1));
+
+        mockMvc.perform(get("/api/orders/my/shipped")
+                        .session(buyerSession(2L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+        verify(orderService).getBuyerShippedOrders(4L, 1, 10, null);
+        verify(orderService, never()).getBuyerShippedOrders(eq(2L), anyInt(), anyInt(), any());
+    }
+
+    @Test
+    void farmerShipsWithSessionAndCsrfAndBuyerIsRejected() throws Exception {
+        when(orderService.shipOrder(2L, 88L)).thenReturn(sampleResponse());
+        MockHttpSession farmer = buyerSession(2L);
+        MockHttpSession buyer = buyerSession(4L);
+
+        mockMvc.perform(post("/api/orders/88/ship")
+                        .session(farmer)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(farmer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("订单发货成功"))
+                .andExpect(jsonPath("$.data.orderId").value(88));
+
+        mockMvc.perform(post("/api/orders/88/ship")
+                        .session(buyer)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(buyer)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+        verify(orderService).shipOrder(2L, 88L);
+        verify(orderService, never()).shipOrder(4L, 88L);
+    }
+
+    @Test
+    void buyerReceivesWithSessionAndCsrfAndFarmerIsRejected() throws Exception {
+        when(orderService.receiveOrder(4L, 88L)).thenReturn(sampleResponse());
+        MockHttpSession buyer = buyerSession(4L);
+        MockHttpSession farmer = buyerSession(2L);
+
+        mockMvc.perform(post("/api/orders/88/receive")
+                        .session(buyer)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(buyer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("订单收货成功"))
+                .andExpect(jsonPath("$.data.orderId").value(88));
+
+        mockMvc.perform(post("/api/orders/88/receive")
+                        .session(farmer)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(farmer)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+        verify(orderService).receiveOrder(4L, 88L);
+        verify(orderService, never()).receiveOrder(2L, 88L);
+    }
+
+    @Test
+    void shipAndReceiveAreRejectedWithoutCsrfBeforeController() throws Exception {
+        mockMvc.perform(post("/api/orders/88/ship")
+                        .session(buyerSession(2L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+        mockMvc.perform(post("/api/orders/88/receive")
+                        .session(buyerSession(4L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+        verifyNoInteractions(orderService);
+    }
+
+    @Test
+    void shipmentConflictBusinessErrorKeepsHttp409Json() throws Exception {
+        when(orderService.shipOrder(2L, 88L)).thenThrow(
+                OrderBusinessException.conflict("ORDER_ALREADY_SHIPPED",
+                        "订单已发货，请勿重复发货"));
+        MockHttpSession farmer = buyerSession(2L);
+
+        mockMvc.perform(post("/api/orders/88/ship")
+                        .session(farmer)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(farmer)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("ORDER_ALREADY_SHIPPED"));
     }
 
     private MockHttpSession buyerSession(Long userId) {
@@ -381,5 +650,9 @@ class VirtualOrderControllerSecurityTest {
                 new BigDecimal("76.00"), 0, 0, "SIMULATED", null, "林海",
                 "13800000004", "广东省湛江市赤坎区海田路 88 号", null, null,
                 now, now, itemResponse);
+    }
+
+    private OrderPageResponse pageResponse() {
+        return new OrderPageResponse(Collections.singletonList(sampleResponse()), 1L, 1, 10);
     }
 }

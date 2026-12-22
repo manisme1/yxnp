@@ -31,6 +31,18 @@ public class OrderBusinessException extends RuntimeException {
 
     public static final String CODE_AMOUNT_OUT_OF_RANGE = "AMOUNT_OUT_OF_RANGE";
 
+    public static final String CODE_ORDER_NOT_FOUND = "ORDER_NOT_FOUND";
+
+    public static final String CODE_ORDER_ACCESS_DENIED = "ORDER_ACCESS_DENIED";
+
+    public static final String CODE_ORDER_ALREADY_CONFIRMED = "ORDER_ALREADY_CONFIRMED";
+
+    public static final String CODE_ORDER_ALREADY_SHIPPED = "ORDER_ALREADY_SHIPPED";
+
+    public static final String CODE_ORDER_ALREADY_RECEIVED = "ORDER_ALREADY_RECEIVED";
+
+    public static final String CODE_ORDER_STATUS_CONFLICT = "ORDER_STATUS_CONFLICT";
+
     private final HttpStatus status;
 
     private final String code;
@@ -58,6 +70,11 @@ public class OrderBusinessException extends RuntimeException {
     public static OrderBusinessException forbiddenRole() {
         return new OrderBusinessException(HttpStatus.FORBIDDEN, CODE_FORBIDDEN_ROLE,
                 "无权限访问该资源");
+    }
+
+    public static OrderBusinessException forbiddenOrder() {
+        return new OrderBusinessException(HttpStatus.FORBIDDEN, CODE_ORDER_ACCESS_DENIED,
+                "无权访问该订单");
     }
 
     public static OrderBusinessException notFound(String code, String message) {

@@ -2,9 +2,11 @@ package com.yxnp.service;
 
 import com.yxnp.dto.OrderCreateRequest;
 import com.yxnp.dto.OrderCreateResult;
+import com.yxnp.dto.OrderDetailResponse;
+import com.yxnp.dto.OrderPageResponse;
 
 /**
- * 当前阶段仅提供采购商创建单商品订单能力，不提供订单查询和状态流转。
+ * 单商品订单的创建、分页查询、详情查看、农户确认、发货和采购商收货。
  */
 public interface VirtualOrderService {
 
@@ -17,4 +19,64 @@ public interface VirtualOrderService {
      * @return 首次创建或幂等重放的结果
      */
     OrderCreateResult createOrder(Long currentUserId, String idempotencyKey, OrderCreateRequest request);
+
+    /**
+     * 采购商分页查询自己的订单。
+     *
+     * @param currentUserId 当前登录用户 ID
+     * @param status        可选订单状态筛选
+     * @param page          页码，从 1 开始
+     * @param pageSize      每页条数，1 到 100
+     * @param sort          排序：newest（默认）或 oldest
+     */
+    OrderPageResponse getMyOrders(Long currentUserId, Integer status, int page, int pageSize,
+                                  String sort);
+
+    /**
+     * 农户分页查询与自己在售商品相关的订单。
+     * 订单归属按订单明细关联的 supply_info.farmer_id 判断，不依赖订单主表的农户字段。
+     */
+    OrderPageResponse getFarmerOrders(Long currentUserId, Integer status, int page, int pageSize,
+                                      String sort);
+
+    /**
+     * 农户分页查询自己商品对应的已支付待发货订单（order_status=2）。
+     */
+    OrderPageResponse getFarmerShippingOrders(Long currentUserId, int page, int pageSize,
+                                              String sort);
+
+    /**
+     * 采购商分页查询自己的已发货待收货订单（order_status=3）。
+     */
+    OrderPageResponse getBuyerShippedOrders(Long currentUserId, int page, int pageSize,
+                                            String sort);
+
+    /**
+     * 管理员分页查询所有订单，可按订单号关键字和状态筛选。
+     */
+    OrderPageResponse getAdminOrders(Long currentUserId, Integer status, String orderNo,
+                                     int page, int pageSize, String sort);
+
+    /**
+     * 按当前登录用户的角色和订单归属返回订单详情。
+     */
+    OrderDetailResponse getOrderDetail(Long currentUserId, Long orderId);
+
+    /**
+     * 当前登录农户将待确认订单（order_status=0）确认，状态变为 1。
+     * 使用行锁和带状态条件的 UPDATE 防止并发重复确认。
+     */
+    OrderDetailResponse confirmOrder(Long currentUserId, Long orderId);
+
+    /**
+     * 当前登录农户将已支付待发货订单（order_status=2）发货，状态变为 3。
+     * 使用行锁和带状态条件的 UPDATE 防止并发重复发货。
+     */
+    OrderDetailResponse shipOrder(Long currentUserId, Long orderId);
+
+    /**
+     * 当前登录采购商将本人已发货订单（order_status=3）确认收货，状态变为 4。
+     * 使用行锁和带状态、买家属主条件的 UPDATE 防止并发重复收货。
+     */
+    OrderDetailResponse receiveOrder(Long currentUserId, Long orderId);
 }

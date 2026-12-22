@@ -4,6 +4,8 @@ import com.yxnp.dto.OrderSupplySnapshot;
 import com.yxnp.entity.VirtualOrder;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 订单主表及创建订单所需只读数据的 Mapper。
@@ -18,4 +20,40 @@ public interface VirtualOrderMapper {
     VirtualOrder selectByOrderNo(@Param("orderNo") String orderNo);
 
     OrderSupplySnapshot selectSupplyForOrder(@Param("supplyInfoId") Long supplyInfoId);
+
+    long countForBuyer(@Param("buyerId") Long buyerId, @Param("status") Integer status);
+
+    List<VirtualOrder> selectForBuyer(@Param("buyerId") Long buyerId,
+                                      @Param("status") Integer status,
+                                      @Param("sortOldest") boolean sortOldest,
+                                      @Param("offset") long offset,
+                                      @Param("pageSize") int pageSize);
+
+    long countForFarmer(@Param("farmerId") Long farmerId, @Param("status") Integer status);
+
+    List<VirtualOrder> selectForFarmer(@Param("farmerId") Long farmerId,
+                                       @Param("status") Integer status,
+                                       @Param("sortOldest") boolean sortOldest,
+                                       @Param("offset") long offset,
+                                       @Param("pageSize") int pageSize);
+
+    long countForAdmin(@Param("status") Integer status, @Param("orderNo") String orderNo);
+
+    List<VirtualOrder> selectForAdmin(@Param("status") Integer status,
+                                      @Param("orderNo") String orderNo,
+                                      @Param("sortOldest") boolean sortOldest,
+                                      @Param("offset") long offset,
+                                      @Param("pageSize") int pageSize);
+
+    int countFarmerOwnedOrder(@Param("orderId") Long orderId, @Param("farmerId") Long farmerId);
+
+    VirtualOrder selectByIdForUpdate(@Param("id") Long id);
+
+    int confirmPendingOrder(@Param("orderId") Long orderId, @Param("farmerId") Long farmerId);
+
+    int shipPaidOrder(@Param("orderId") Long orderId, @Param("farmerId") Long farmerId,
+                      @Param("shipTime") LocalDateTime shipTime);
+
+    int receiveShippedOrder(@Param("orderId") Long orderId, @Param("buyerId") Long buyerId,
+                            @Param("receiveTime") LocalDateTime receiveTime);
 }

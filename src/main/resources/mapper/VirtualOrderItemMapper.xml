@@ -40,4 +40,15 @@
         LIMIT 1
     </select>
 
+    <select id="selectByOrderIds" resultMap="VirtualOrderItemResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM virtual_order_item
+        WHERE order_id IN
+        <foreach collection="orderIds" item="orderId" open="(" separator="," close=")">
+            #{orderId,jdbcType=BIGINT}
+        </foreach>
+        ORDER BY order_id ASC, id ASC
+    </select>
+
 </mapper>

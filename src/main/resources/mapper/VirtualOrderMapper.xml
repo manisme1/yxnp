@@ -79,4 +79,154 @@
         LOCK IN SHARE MODE
     </select>
 
+    <select id="countForBuyer" resultType="long">
+        SELECT COUNT(*)
+        FROM virtual_order o
+        WHERE o.buyer_id = #{buyerId,jdbcType=BIGINT}
+        <if test="status != null">
+            AND o.order_status = #{status,jdbcType=TINYINT}
+        </if>
+    </select>
+
+    <select id="selectForBuyer" resultMap="VirtualOrderResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM virtual_order o
+        WHERE o.buyer_id = #{buyerId,jdbcType=BIGINT}
+        <if test="status != null">
+            AND o.order_status = #{status,jdbcType=TINYINT}
+        </if>
+        ORDER BY
+        <choose>
+            <when test="sortOldest">o.create_time ASC, o.id ASC</when>
+            <otherwise>o.create_time DESC, o.id DESC</otherwise>
+        </choose>
+        LIMIT #{offset,jdbcType=BIGINT}, #{pageSize,jdbcType=INTEGER}
+    </select>
+
+    <select id="countForFarmer" resultType="long">
+        SELECT COUNT(*)
+        FROM virtual_order o
+        WHERE EXISTS (
+            SELECT 1
+            FROM virtual_order_item i
+            INNER JOIN supply_info s ON s.id = i.supply_info_id
+            WHERE i.order_id = o.id
+              AND s.farmer_id = #{farmerId,jdbcType=BIGINT}
+        )
+        <if test="status != null">
+            AND o.order_status = #{status,jdbcType=TINYINT}
+        </if>
+    </select>
+
+    <select id="selectForFarmer" resultMap="VirtualOrderResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM virtual_order o
+        WHERE EXISTS (
+            SELECT 1
+            FROM virtual_order_item i
+            INNER JOIN supply_info s ON s.id = i.supply_info_id
+            WHERE i.order_id = o.id
+              AND s.farmer_id = #{farmerId,jdbcType=BIGINT}
+        )
+        <if test="status != null">
+            AND o.order_status = #{status,jdbcType=TINYINT}
+        </if>
+        ORDER BY
+        <choose>
+            <when test="sortOldest">o.create_time ASC, o.id ASC</when>
+            <otherwise>o.create_time DESC, o.id DESC</otherwise>
+        </choose>
+        LIMIT #{offset,jdbcType=BIGINT}, #{pageSize,jdbcType=INTEGER}
+    </select>
+
+    <select id="countForAdmin" resultType="long">
+        SELECT COUNT(*)
+        FROM virtual_order o
+        <where>
+            <if test="status != null">
+                AND o.order_status = #{status,jdbcType=TINYINT}
+            </if>
+            <if test="orderNo != null and orderNo != ''">
+                AND LOCATE(#{orderNo,jdbcType=VARCHAR}, o.order_no) &gt; 0
+            </if>
+        </where>
+    </select>
+
+    <select id="selectForAdmin" resultMap="VirtualOrderResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM virtual_order o
+        <where>
+            <if test="status != null">
+                AND o.order_status = #{status,jdbcType=TINYINT}
+            </if>
+            <if test="orderNo != null and orderNo != ''">
+                AND LOCATE(#{orderNo,jdbcType=VARCHAR}, o.order_no) &gt; 0
+            </if>
+        </where>
+        ORDER BY
+        <choose>
+            <when test="sortOldest">o.create_time ASC, o.id ASC</when>
+            <otherwise>o.create_time DESC, o.id DESC</otherwise>
+        </choose>
+        LIMIT #{offset,jdbcType=BIGINT}, #{pageSize,jdbcType=INTEGER}
+    </select>
+
+    <select id="countFarmerOwnedOrder" resultType="int">
+        SELECT COUNT(*)
+        FROM virtual_order_item i
+        INNER JOIN supply_info s ON s.id = i.supply_info_id
+        WHERE i.order_id = #{orderId,jdbcType=BIGINT}
+          AND s.farmer_id = #{farmerId,jdbcType=BIGINT}
+    </select>
+
+    <select id="selectByIdForUpdate" parameterType="java.lang.Long"
+            resultMap="VirtualOrderResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM virtual_order
+        WHERE id = #{id,jdbcType=BIGINT}
+        FOR UPDATE
+    </select>
+
+    <update id="confirmPendingOrder">
+        UPDATE virtual_order o
+        SET o.order_status = 1
+        WHERE o.id = #{orderId,jdbcType=BIGINT}
+          AND o.order_status = 0
+          AND EXISTS (
+              SELECT 1
+              FROM virtual_order_item i
+              INNER JOIN supply_info s ON s.id = i.supply_info_id
+              WHERE i.order_id = o.id
+                AND s.farmer_id = #{farmerId,jdbcType=BIGINT}
+        )
+    </update>
+
+    <update id="shipPaidOrder">
+        UPDATE virtual_order o
+        SET o.order_status = 3,
+            o.ship_time = #{shipTime,jdbcType=TIMESTAMP}
+        WHERE o.id = #{orderId,jdbcType=BIGINT}
+          AND o.order_status = 2
+          AND EXISTS (
+              SELECT 1
+              FROM virtual_order_item i
+              INNER JOIN supply_info s ON s.id = i.supply_info_id
+              WHERE i.order_id = o.id
+                AND s.farmer_id = #{farmerId,jdbcType=BIGINT}
+          )
+    </update>
+
+    <update id="receiveShippedOrder">
+        UPDATE virtual_order o
+        SET o.order_status = 4,
+            o.receive_time = #{receiveTime,jdbcType=TIMESTAMP}
+        WHERE o.id = #{orderId,jdbcType=BIGINT}
+          AND o.order_status = 3
+          AND o.buyer_id = #{buyerId,jdbcType=BIGINT}
+    </update>
+
 </mapper>

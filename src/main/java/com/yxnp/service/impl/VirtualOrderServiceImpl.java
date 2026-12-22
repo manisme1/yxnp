@@ -3,6 +3,7 @@ package com.yxnp.service.impl;
 import com.yxnp.dto.OrderCreateRequest;
 import com.yxnp.dto.OrderCreateResult;
 import com.yxnp.dto.OrderDetailResponse;
+import com.yxnp.dto.OrderPageResponse;
 import com.yxnp.dto.OrderSupplySnapshot;
 import com.yxnp.entity.SysUser;
 import com.yxnp.entity.VirtualOrder;
@@ -17,7 +18,13 @@ import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
@@ -41,6 +48,8 @@ public class VirtualOrderServiceImpl implements VirtualOrderService {
 
     private static final int ROLE_BUYER = 2;
 
+    private static final int ROLE_ADMIN = 3;
+
     private static final int STATUS_ENABLED = 1;
 
     private static final int AUDIT_APPROVED = 1;
@@ -48,6 +57,20 @@ public class VirtualOrderServiceImpl implements VirtualOrderService {
     private static final int SHELF_ON = 1;
 
     private static final int ORDER_STATUS_PENDING_CONFIRM = 0;
+
+    private static final int ORDER_STATUS_CONFIRMED = 1;
+
+    private static final int ORDER_STATUS_PAID_PENDING_SHIP = 2;
+
+    private static final int ORDER_STATUS_SHIPPED = 3;
+
+    private static final int ORDER_STATUS_COMPLETED = 4;
+
+    private static final int MAX_ORDER_STATUS = 4;
+
+    private static final int MAX_PAGE_SIZE = 100;
+
+    private static final int MAX_ORDER_NO_FILTER_LENGTH = 64;
 
     private static final int PAY_STATUS_UNPAID = 0;
 
@@ -123,21 +146,344 @@ public class VirtualOrderServiceImpl implements VirtualOrderService {
         }
     }
 
+    @Override
+    public OrderPageResponse getMyOrders(Long currentUserId, Integer status, int page,
+                                         int pageSize, String sort) {
+        SysUser buyer = requireActiveRole(currentUserId, ROLE_BUYER);
+        validateOrderStatus(status);
+        PageBounds bounds = validatePage(page, pageSize);
+        boolean sortOldest = isOldestSort(sort);
+        long total = virtualOrderMapper.countForBuyer(buyer.getId(), status);
+        if (bounds.offset >= total) {
+            return new OrderPageResponse(Collections.<OrderDetailResponse>emptyList(),
+                    total, page, pageSize);
+        }
+        List<VirtualOrder> orders = virtualOrderMapper.selectForBuyer(
+                buyer.getId(), status, sortOldest, bounds.offset, bounds.pageSize);
+        return buildPage(orders, total, bounds);
+    }
+
+    @Override
+    public OrderPageResponse getFarmerOrders(Long currentUserId, Integer status, int page,
+                                             int pageSize, String sort) {
+        SysUser farmer = requireActiveRole(currentUserId, ROLE_FARMER);
+        validateOrderStatus(status);
+        PageBounds bounds = validatePage(page, pageSize);
+        boolean sortOldest = isOldestSort(sort);
+        long total = virtualOrderMapper.countForFarmer(farmer.getId(), status);
+        if (bounds.offset >= total) {
+            return new OrderPageResponse(Collections.<OrderDetailResponse>emptyList(),
+                    total, page, pageSize);
+        }
+        List<VirtualOrder> orders = virtualOrderMapper.selectForFarmer(
+                farmer.getId(), status, sortOldest, bounds.offset, bounds.pageSize);
+        return buildPage(orders, total, bounds);
+    }
+
+    @Override
+    public OrderPageResponse getFarmerShippingOrders(Long currentUserId, int page, int pageSize,
+                                                      String sort) {
+        return getFarmerOrders(currentUserId, Integer.valueOf(ORDER_STATUS_PAID_PENDING_SHIP),
+                page, pageSize, sort);
+    }
+
+    @Override
+    public OrderPageResponse getBuyerShippedOrders(Long currentUserId, int page, int pageSize,
+                                                    String sort) {
+        return getMyOrders(currentUserId, Integer.valueOf(ORDER_STATUS_SHIPPED),
+                page, pageSize, sort);
+    }
+
+    @Override
+    public OrderPageResponse getAdminOrders(Long currentUserId, Integer status, String orderNo,
+                                            int page, int pageSize, String sort) {
+        requireActiveRole(currentUserId, ROLE_ADMIN);
+        validateOrderStatus(status);
+        String normalizedOrderNo = normalizeOrderNoFilter(orderNo);
+        PageBounds bounds = validatePage(page, pageSize);
+        boolean sortOldest = isOldestSort(sort);
+        long total = virtualOrderMapper.countForAdmin(status, normalizedOrderNo);
+        if (bounds.offset >= total) {
+            return new OrderPageResponse(Collections.<OrderDetailResponse>emptyList(),
+                    total, page, pageSize);
+        }
+        List<VirtualOrder> orders = virtualOrderMapper.selectForAdmin(
+                status, normalizedOrderNo, sortOldest, bounds.offset, bounds.pageSize);
+        return buildPage(orders, total, bounds);
+    }
+
+    @Override
+    public OrderDetailResponse getOrderDetail(Long currentUserId, Long orderId) {
+        SysUser user = requireActiveUser(currentUserId);
+        validateOrderId(orderId);
+        VirtualOrder order = virtualOrderMapper.selectById(orderId);
+        if (order == null) {
+            throw OrderBusinessException.notFound(
+                    OrderBusinessException.CODE_ORDER_NOT_FOUND, "订单不存在");
+        }
+        requireOrderVisible(user, order);
+        return toDetail(order);
+    }
+
+    @Override
+    public OrderDetailResponse confirmOrder(Long currentUserId, Long orderId) {
+        SysUser farmer = requireActiveRole(currentUserId, ROLE_FARMER);
+        validateOrderId(orderId);
+        OrderDetailResponse result = transactionTemplate.execute(status -> {
+            VirtualOrder locked = virtualOrderMapper.selectByIdForUpdate(orderId);
+            if (locked == null) {
+                throw OrderBusinessException.notFound(
+                        OrderBusinessException.CODE_ORDER_NOT_FOUND, "订单不存在");
+            }
+            if (virtualOrderMapper.countFarmerOwnedOrder(orderId, farmer.getId()) == 0) {
+                throw OrderBusinessException.forbiddenOrder();
+            }
+            if (!Integer.valueOf(ORDER_STATUS_PENDING_CONFIRM).equals(locked.getOrderStatus())) {
+                throw confirmConflict(locked.getOrderStatus());
+            }
+            int affected = virtualOrderMapper.confirmPendingOrder(orderId, farmer.getId());
+            if (affected != 1) {
+                VirtualOrder latest = virtualOrderMapper.selectById(orderId);
+                throw confirmConflict(latest == null ? null : latest.getOrderStatus());
+            }
+            VirtualOrder updated = virtualOrderMapper.selectById(orderId);
+            if (updated == null) {
+                throw new IllegalStateException("订单确认后回读失败");
+            }
+            return toDetail(updated);
+        });
+        if (result == null) {
+            throw new IllegalStateException("确认订单事务没有返回结果");
+        }
+        return result;
+    }
+
+    @Override
+    public OrderDetailResponse shipOrder(Long currentUserId, Long orderId) {
+        SysUser farmer = requireActiveRole(currentUserId, ROLE_FARMER);
+        validateOrderId(orderId);
+        OrderDetailResponse result = transactionTemplate.execute(status -> {
+            VirtualOrder locked = virtualOrderMapper.selectByIdForUpdate(orderId);
+            if (locked == null) {
+                throw OrderBusinessException.notFound(
+                        OrderBusinessException.CODE_ORDER_NOT_FOUND, "订单不存在");
+            }
+            if (virtualOrderMapper.countFarmerOwnedOrder(orderId, farmer.getId()) == 0) {
+                throw OrderBusinessException.forbiddenOrder();
+            }
+            if (!Integer.valueOf(ORDER_STATUS_PAID_PENDING_SHIP).equals(locked.getOrderStatus())) {
+                throw shipConflict(locked.getOrderStatus());
+            }
+            LocalDateTime shipTime = LocalDateTime.now();
+            int affected = virtualOrderMapper.shipPaidOrder(orderId, farmer.getId(), shipTime);
+            if (affected != 1) {
+                VirtualOrder latest = virtualOrderMapper.selectById(orderId);
+                throw shipConflict(latest == null ? null : latest.getOrderStatus());
+            }
+            VirtualOrder updated = virtualOrderMapper.selectById(orderId);
+            if (updated == null) {
+                throw new IllegalStateException("订单发货后回读失败");
+            }
+            return toDetail(updated);
+        });
+        if (result == null) {
+            throw new IllegalStateException("订单发货事务没有返回结果");
+        }
+        return result;
+    }
+
+    @Override
+    public OrderDetailResponse receiveOrder(Long currentUserId, Long orderId) {
+        SysUser buyer = requireActiveRole(currentUserId, ROLE_BUYER);
+        validateOrderId(orderId);
+        OrderDetailResponse result = transactionTemplate.execute(status -> {
+            VirtualOrder locked = virtualOrderMapper.selectByIdForUpdate(orderId);
+            if (locked == null) {
+                throw OrderBusinessException.notFound(
+                        OrderBusinessException.CODE_ORDER_NOT_FOUND, "订单不存在");
+            }
+            if (!Objects.equals(buyer.getId(), locked.getBuyerId())) {
+                throw OrderBusinessException.forbiddenOrder();
+            }
+            if (!Integer.valueOf(ORDER_STATUS_SHIPPED).equals(locked.getOrderStatus())) {
+                throw receiveConflict(locked.getOrderStatus());
+            }
+            LocalDateTime receiveTime = LocalDateTime.now();
+            int affected = virtualOrderMapper.receiveShippedOrder(orderId, buyer.getId(), receiveTime);
+            if (affected != 1) {
+                VirtualOrder latest = virtualOrderMapper.selectById(orderId);
+                throw receiveConflict(latest == null ? null : latest.getOrderStatus());
+            }
+            VirtualOrder updated = virtualOrderMapper.selectById(orderId);
+            if (updated == null) {
+                throw new IllegalStateException("订单收货后回读失败");
+            }
+            return toDetail(updated);
+        });
+        if (result == null) {
+            throw new IllegalStateException("订单收货事务没有返回结果");
+        }
+        return result;
+    }
+
     private SysUser requireActiveBuyer(Long currentUserId) {
+        return requireActiveRole(currentUserId, ROLE_BUYER);
+    }
+
+    private SysUser requireActiveUser(Long currentUserId) {
         if (currentUserId == null) {
             throw OrderBusinessException.unauthorized();
         }
-        SysUser buyer = sysUserMapper.selectCurrentUserById(currentUserId);
-        if (buyer == null) {
+        SysUser user = sysUserMapper.selectCurrentUserById(currentUserId);
+        if (user == null) {
             throw OrderBusinessException.unauthorized();
         }
-        if (!Integer.valueOf(STATUS_ENABLED).equals(buyer.getStatus())) {
+        if (!Integer.valueOf(STATUS_ENABLED).equals(user.getStatus())) {
             throw OrderBusinessException.accountDisabled();
         }
-        if (!Integer.valueOf(ROLE_BUYER).equals(buyer.getRole())) {
+        return user;
+    }
+
+    private SysUser requireActiveRole(Long currentUserId, int role) {
+        SysUser user = requireActiveUser(currentUserId);
+        if (!Integer.valueOf(role).equals(user.getRole())) {
             throw OrderBusinessException.forbiddenRole();
         }
-        return buyer;
+        return user;
+    }
+
+    private void validateOrderStatus(Integer status) {
+        if (status != null && (status < 0 || status > MAX_ORDER_STATUS)) {
+            throw OrderBusinessException.badRequest(
+                    OrderBusinessException.CODE_INVALID_REQUEST, "订单状态筛选值不合法");
+        }
+    }
+
+    private String normalizeOrderNoFilter(String orderNo) {
+        if (orderNo == null) {
+            return null;
+        }
+        String normalized = orderNo.trim();
+        if (normalized.isEmpty()) {
+            return null;
+        }
+        if (normalized.length() > MAX_ORDER_NO_FILTER_LENGTH) {
+            throw OrderBusinessException.badRequest(
+                    OrderBusinessException.CODE_INVALID_REQUEST, "订单编号筛选条件过长");
+        }
+        return normalized;
+    }
+
+    private PageBounds validatePage(int page, int pageSize) {
+        if (page < 1) {
+            throw OrderBusinessException.badRequest(
+                    OrderBusinessException.CODE_INVALID_REQUEST, "页码必须大于等于1");
+        }
+        if (pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
+            throw OrderBusinessException.badRequest(
+                    OrderBusinessException.CODE_INVALID_REQUEST, "每页条数必须在1到100之间");
+        }
+        long offset = ((long) page - 1L) * (long) pageSize;
+        return new PageBounds(page, pageSize, offset);
+    }
+
+    private boolean isOldestSort(String sort) {
+        String normalized = sort == null ? "" : sort.trim().toLowerCase(Locale.ROOT);
+        if (normalized.isEmpty() || "newest".equals(normalized)) {
+            return false;
+        }
+        if ("oldest".equals(normalized)) {
+            return true;
+        }
+        throw OrderBusinessException.badRequest(
+                OrderBusinessException.CODE_INVALID_REQUEST, "排序方式仅支持 newest 或 oldest");
+    }
+
+    private void validateOrderId(Long orderId) {
+        if (orderId == null || orderId <= 0L) {
+            throw OrderBusinessException.badRequest(
+                    OrderBusinessException.CODE_INVALID_REQUEST, "订单ID必须为正整数");
+        }
+    }
+
+    private void requireOrderVisible(SysUser user, VirtualOrder order) {
+        if (Integer.valueOf(ROLE_ADMIN).equals(user.getRole())) {
+            return;
+        }
+        if (Integer.valueOf(ROLE_BUYER).equals(user.getRole())
+                && Objects.equals(user.getId(), order.getBuyerId())) {
+            return;
+        }
+        if (Integer.valueOf(ROLE_FARMER).equals(user.getRole())
+                && virtualOrderMapper.countFarmerOwnedOrder(order.getId(), user.getId()) > 0) {
+            return;
+        }
+        throw OrderBusinessException.forbiddenOrder();
+    }
+
+    private OrderDetailResponse toDetail(VirtualOrder order) {
+        VirtualOrderItem item = virtualOrderItemMapper.selectByOrderId(order.getId());
+        if (item == null) {
+            throw new IllegalStateException("订单缺少唯一明细");
+        }
+        return OrderDetailResponse.from(order, item);
+    }
+
+    private OrderBusinessException confirmConflict(Integer orderStatus) {
+        if (Integer.valueOf(ORDER_STATUS_CONFIRMED).equals(orderStatus)) {
+            return OrderBusinessException.conflict(
+                    OrderBusinessException.CODE_ORDER_ALREADY_CONFIRMED,
+                    "订单已确认，请勿重复确认");
+        }
+        return OrderBusinessException.conflict(
+                OrderBusinessException.CODE_ORDER_STATUS_CONFLICT, "当前订单状态不允许确认");
+    }
+
+    private OrderBusinessException shipConflict(Integer orderStatus) {
+        if (Integer.valueOf(ORDER_STATUS_SHIPPED).equals(orderStatus)) {
+            return OrderBusinessException.conflict(
+                    OrderBusinessException.CODE_ORDER_ALREADY_SHIPPED,
+                    "订单已发货，请勿重复发货");
+        }
+        return OrderBusinessException.conflict(
+                OrderBusinessException.CODE_ORDER_STATUS_CONFLICT, "当前订单状态不允许发货");
+    }
+
+    private OrderBusinessException receiveConflict(Integer orderStatus) {
+        if (Integer.valueOf(ORDER_STATUS_COMPLETED).equals(orderStatus)) {
+            return OrderBusinessException.conflict(
+                    OrderBusinessException.CODE_ORDER_ALREADY_RECEIVED,
+                    "订单已收货，请勿重复确认收货");
+        }
+        return OrderBusinessException.conflict(
+                OrderBusinessException.CODE_ORDER_STATUS_CONFLICT, "当前订单状态不允许确认收货");
+    }
+
+    private OrderPageResponse buildPage(List<VirtualOrder> orders, long total, PageBounds bounds) {
+        if (orders == null || orders.isEmpty()) {
+            return new OrderPageResponse(Collections.<OrderDetailResponse>emptyList(),
+                    total, bounds.page, bounds.pageSize);
+        }
+        List<Long> orderIds = new ArrayList<Long>(orders.size());
+        for (VirtualOrder order : orders) {
+            orderIds.add(order.getId());
+        }
+        List<VirtualOrderItem> items = virtualOrderItemMapper.selectByOrderIds(orderIds);
+        Map<Long, VirtualOrderItem> itemByOrderId = new HashMap<Long, VirtualOrderItem>();
+        if (items != null) {
+            for (VirtualOrderItem item : items) {
+                itemByOrderId.put(item.getOrderId(), item);
+            }
+        }
+        List<OrderDetailResponse> records = new ArrayList<OrderDetailResponse>(orders.size());
+        for (VirtualOrder order : orders) {
+            VirtualOrderItem item = itemByOrderId.get(order.getId());
+            if (item == null) {
+                throw new IllegalStateException("订单缺少唯一明细，orderId=" + order.getId());
+            }
+            records.add(OrderDetailResponse.from(order, item));
+        }
+        return new OrderPageResponse(records, total, bounds.page, bounds.pageSize);
     }
 
     private NormalizedOrderRequest validateRequest(Long currentUserId, OrderCreateRequest request) {
@@ -357,6 +703,21 @@ public class VirtualOrderServiceImpl implements VirtualOrderService {
             this.contactName = contactName;
             this.contactPhone = contactPhone;
             this.shippingAddress = shippingAddress;
+        }
+    }
+
+    private static final class PageBounds {
+
+        private final int page;
+
+        private final int pageSize;
+
+        private final long offset;
+
+        private PageBounds(int page, int pageSize, long offset) {
+            this.page = page;
+            this.pageSize = pageSize;
+            this.offset = offset;
         }
     }
 }
