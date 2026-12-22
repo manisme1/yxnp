@@ -1,0 +1,1371 @@
+================================================================================
+粤乡农品（yxnp）毕业设计
+第四阶段第 3 项（第二批）登录鉴权模块 —— 提交审核的完整代码（TXT）
+================================================================================
+
+仓库：C:\Users\HUAWEI\IdeaProjects\yxnp
+Git 分支：dev
+Git HEAD：813c371041d533ef2a8baa7f1f4bb3553193aabe
+生成日期：2026-12-22
+
+本文档说明：
+1. 包含本批新增的 10 个文件，以及修改后的 application.yml 全文，共 11 个文件。
+2. 每个文件均为当前工作区磁盘上的完整源码，未省略、未改写。
+3. 每个文件标题中的 SHA-256 是读取该文件原始字节后计算的值。
+4. application.yml 修改前 SHA-256：836EDC0A97196E1D8AE12BFD437680830939836AE718FC5A65C512B3893BD2CB
+   application.yml 修改后 SHA-256：A04E8D5819B1E01EA08D98D5E95312E28DFCD516B3C057BAA451BFC6492142BF
+5. 本文档本身是新增的审核附件 TXT，不属于项目业务源码。
+
+审核重点定位（行号为各源文件自身行号）：
+- Session 固定攻击防护（登录成功后 changeSessionId + CSRF 轮换）：
+  AuthController.java 第 84-94 行；对应测试 AuthSecurityFlowTest.java 第 144-184 行。
+- CSRF / Auth 拦截器执行顺序：
+  WebMvcConfig.java 第 25-33 行（CSRF order=1，Auth order=2）；
+  CsrfInterceptor.java 第 32-47 行；AuthInterceptor.java 第 37-81 行。
+- 精确方法 + 路径白名单：
+  AuthInterceptor.java 第 40-43 行调用，第 92-96 行规则定义。
+- 退出后旧 Session 失效及 Cookie 清理：
+  AuthController.java 第 116-137 行；对应测试 AuthSecurityFlowTest.java 第 257-292 行。
+- 账号被禁用后旧 Session 立即失效：
+  AuthInterceptor.java 第 54-68 行；对应测试 AuthSecurityFlowTest.java 第 397-413 行。
+
+文件清单：
+  01. [修改后全文] src\main\resources\application.yml  (56 行, 1404 字节)  SHA-256=A04E8D5819B1E01EA08D98D5E95312E28DFCD516B3C057BAA451BFC6492142BF
+  02. [本批新增] src\main\java\com\yxnp\config\WebMvcConfig.java  (34 行, 1131 字节)  SHA-256=F888489FF62CF34E980CD97D503B31EB8ED7EE3F6EB7F7AC3CBC7CC80DE257E4
+  03. [本批新增] src\main\java\com\yxnp\security\AuthSessionConstants.java  (19 行, 553 字节)  SHA-256=B6C336709DFDDC3FB7F3FC212B43F663EC54E3735080E97BFC02671C6FB06596
+  04. [本批新增] src\main\java\com\yxnp\security\CsrfTokenManager.java  (78 行, 2478 字节)  SHA-256=3639971F8465282CDD6E01CD072FF3EB08ED564AA379AB93D579454040E192AA
+  05. [本批新增] src\main\java\com\yxnp\security\CsrfInterceptor.java  (60 行, 2339 字节)  SHA-256=FD5A8462E2E4AE4B88D3BEB5D5DBC8C097E662F4EEDFCF472B110CC9D76D85B4
+  06. [本批新增] src\main\java\com\yxnp\security\AuthInterceptor.java  (155 行, 5786 字节)  SHA-256=25628068705B304857508C2C2CB4587CB7767F31EB4A374113F65167EFAFA821
+  07. [本批新增] src\main\java\com\yxnp\security\RequireRole.java  (18 行, 485 字节)  SHA-256=555E2F4FBB3D8C0CE7B7D6DDE83938FEA93A9C3405B8076B8BA3756A9556B312
+  08. [本批新增] src\main\java\com\yxnp\controller\AuthController.java  (138 行, 5633 字节)  SHA-256=F1597AD699914FA50A20119B3868D7C3C639435350FF5599699A8C064FAEEEC9
+  09. [本批新增] src\main\java\com\yxnp\dto\CsrfTokenResponse.java  (17 行, 308 字节)  SHA-256=B9A612A7A6E71DE9008524057ABB664EDE104EB5058D06EE865BC8DDE5B6AE96
+  10. [本批新增] src\main\java\com\yxnp\exception\GlobalExceptionHandler.java  (61 行, 2737 字节)  SHA-256=5C3F8013619FC917436AFB06C94E71D88F1DB76ED789E4127837ECFEBD35D13A
+  11. [本批新增] src\test\java\com\yxnp\web\AuthSecurityFlowTest.java  (578 行, 25682 字节)  SHA-256=43F1035B00FF779B7420FE93CA7ED9F79BC5C8B4DBC0773C12AD5D4C80BFE44F
+
+================================================================================
+文件 01/11  [修改后全文]
+路径：src\main\resources\application.yml
+绝对路径：C:\Users\HUAWEI\IdeaProjects\yxnp\src\main\resources\application.yml
+行数：56    字节：1404
+SHA-256：A04E8D5819B1E01EA08D98D5E95312E28DFCD516B3C057BAA451BFC6492142BF
+========================= 以下为文件完整源码 =========================
+# 粤乡农品基础工程配置（第三阶段）
+server:
+  port: 8080
+  servlet:
+    session:
+      timeout: 30m
+      tracking-modes: cookie
+      cookie:
+        http-only: true
+        same-site: Lax
+        path: /
+        secure: false
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+spring:
+  application:
+    name: yxnp
+  datasource:
+    url: 'jdbc:mysql://localhost:3306/yxnp?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true'
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: root
+    # 数据库口令只从当前进程环境变量读取；未设置时阻止应用静默启动。
+    password: ${YXNP_DB_PASSWORD}
+    hikari:
+      pool-name: YxnpHikariPool
+      minimum-idle: 1
+      maximum-pool-size: 5
+  sql:
+    init:
+      # 本阶段不自动执行任何建表或数据脚本。
+      mode: never
+  thymeleaf:
+    cache: false
+    encoding: UTF-8
+  web:
+    resources:
+      static-locations: classpath:/static/
+  mvc:
+    dispatch-options-request: true
+
+mybatis:
+  mapper-locations: classpath*:mapper/**/*.xml
+  type-aliases-package: com.yxnp.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    jdbc-type-for-null: "NULL"
+
+logging:
+  level:
+    root: INFO
+    com.yxnp: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+
+========================= 文件结束 =========================
+
+================================================================================
+文件 02/11  [本批新增]
+路径：src\main\java\com\yxnp\config\WebMvcConfig.java
+绝对路径：C:\Users\HUAWEI\IdeaProjects\yxnp\src\main\java\com\yxnp\config\WebMvcConfig.java
+行数：34    字节：1131
+SHA-256：F888489FF62CF34E980CD97D503B31EB8ED7EE3F6EB7F7AC3CBC7CC80DE257E4
+========================= 以下为文件完整源码 =========================
+package com.yxnp.config;
+
+import com.yxnp.security.AuthInterceptor;
+import com.yxnp.security.CsrfInterceptor;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+/**
+ * MVC 拦截器配置。
+ * 只拦截 /api/**：CSRF 拦截器 order=1，认证拦截器 order=2。
+ */
+@Configuration
+public class WebMvcConfig implements WebMvcConfigurer {
+
+    private final CsrfInterceptor csrfInterceptor;
+
+    private final AuthInterceptor authInterceptor;
+
+    public WebMvcConfig(CsrfInterceptor csrfInterceptor, AuthInterceptor authInterceptor) {
+        this.csrfInterceptor = csrfInterceptor;
+        this.authInterceptor = authInterceptor;
+    }
+
+    @Override
+    public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(csrfInterceptor)
+                .addPathPatterns("/api/**")
+                .order(1);
+        registry.addInterceptor(authInterceptor)
+                .addPathPatterns("/api/**")
+                .order(2);
+    }
+}
+
+========================= 文件结束 =========================
+
+================================================================================
+文件 03/11  [本批新增]
+路径：src\main\java\com\yxnp\security\AuthSessionConstants.java
+绝对路径：C:\Users\HUAWEI\IdeaProjects\yxnp\src\main\java\com\yxnp\security\AuthSessionConstants.java
+行数：19    字节：553
+SHA-256：B6C336709DFDDC3FB7F3FC212B43F663EC54E3735080E97BFC02671C6FB06596
+========================= 以下为文件完整源码 =========================
+package com.yxnp.security;
+
+/**
+ * 登录态有关的 Session 属性名和请求属性名。
+ * Session 只保存服务端身份标识与 CSRF Token，不保存密码或完整用户实体。
+ */
+public final class AuthSessionConstants {
+
+    public static final String AUTH_USER_ID = "AUTH_USER_ID";
+
+    public static final String AUTH_CSRF_TOKEN = "AUTH_CSRF_TOKEN";
+
+    public static final String AUTH_LOGIN_TIME = "AUTH_LOGIN_TIME";
+
+    public static final String LOGIN_USER_ATTRIBUTE = "LOGIN_USER";
+
+    private AuthSessionConstants() {
+    }
+}
+
+========================= 文件结束 =========================
+
+================================================================================
+文件 04/11  [本批新增]
+路径：src\main\java\com\yxnp\security\CsrfTokenManager.java
+绝对路径：C:\Users\HUAWEI\IdeaProjects\yxnp\src\main\java\com\yxnp\security\CsrfTokenManager.java
+行数：78    字节：2478
+SHA-256：3639971F8465282CDD6E01CD072FF3EB08ED564AA379AB93D579454040E192AA
+========================= 以下为文件完整源码 =========================
+package com.yxnp.security;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.Base64;
+import javax.servlet.http.HttpSession;
+import org.springframework.stereotype.Component;
+
+/**
+ * CSRF Token 的生成、保存与常量时间比较。
+ */
+@Component
+public class CsrfTokenManager {
+
+    public static final String CSRF_HEADER = "X-CSRF-Token";
+
+    private static final int TOKEN_BYTE_LENGTH = 32;
+
+    private final SecureRandom secureRandom = new SecureRandom();
+
+    /**
+     * 获取 Session 中已有 Token；不存在时创建新的 Token。
+     *
+     * @param session 当前 Session
+     * @return CSRF Token
+     */
+    public String getOrCreateToken(HttpSession session) {
+        Object existing = session.getAttribute(AuthSessionConstants.AUTH_CSRF_TOKEN);
+        if (existing instanceof String && !((String) existing).isEmpty()) {
+            return (String) existing;
+        }
+        return rotateToken(session);
+    }
+
+    /**
+     * 生成新的 Token 并覆盖 Session 中的旧 Token。
+     *
+     * @param session 当前 Session
+     * @return 新的 CSRF Token
+     */
+    public String rotateToken(HttpSession session) {
+        byte[] randomBytes = new byte[TOKEN_BYTE_LENGTH];
+        secureRandom.nextBytes(randomBytes);
+        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
+        session.setAttribute(AuthSessionConstants.AUTH_CSRF_TOKEN, token);
+        return token;
+    }
+
+    /**
+     * 使用常量时间比较 Session 中的 Token 与请求头 Token。
+     *
+     * @param session 当前 Session
+     * @param submittedToken 请求头中的 Token
+     * @return 是否匹配
+     */
+    public boolean matches(HttpSession session, String submittedToken) {
+        if (session == null || submittedToken == null) {
+            return false;
+        }
+        Object stored;
+        try {
+            stored = session.getAttribute(AuthSessionConstants.AUTH_CSRF_TOKEN);
+        } catch (IllegalStateException ex) {
+            return false;
+        }
+        if (!(stored instanceof String)) {
+            return false;
+        }
+        String storedToken = (String) stored;
+        if (storedToken.isEmpty()) {
+            return false;
+        }
+        return MessageDigest.isEqual(
+                storedToken.getBytes(StandardCharsets.UTF_8),
+                submittedToken.getBytes(StandardCharsets.UTF_8));
+    }
+}
+
+========================= 文件结束 =========================
+
+================================================================================
+文件 05/11  [本批新增]
+路径：src\main\java\com\yxnp\security\CsrfInterceptor.java
+绝对路径：C:\Users\HUAWEI\IdeaProjects\yxnp\src\main\java\com\yxnp\security\CsrfInterceptor.java
+行数：60    字节：2339
+SHA-256：FD5A8462E2E4AE4B88D3BEB5D5DBC8C097E662F4EEDFCF472B110CC9D76D85B4
+========================= 以下为文件完整源码 =========================
+package com.yxnp.security;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yxnp.common.ApiResponse;
+import java.io.IOException;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.HandlerInterceptor;
+
+/**
+ * CSRF 校验拦截器，执行顺序为 1，先于 AuthInterceptor。
+ * GET、HEAD、OPTIONS 跳过校验；其余方法必须携带正确的 X-CSRF-Token 请求头。
+ */
+@Component
+public class CsrfInterceptor implements HandlerInterceptor {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(CsrfInterceptor.class);
+
+    private final CsrfTokenManager csrfTokenManager;
+
+    private final ObjectMapper objectMapper;
+
+    public CsrfInterceptor(CsrfTokenManager csrfTokenManager, ObjectMapper objectMapper) {
+        this.csrfTokenManager = csrfTokenManager;
+        this.objectMapper = objectMapper;
+    }
+
+    @Override
+    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
+            throws Exception {
+        if (isSafeMethod(request.getMethod())) {
+            return true;
+        }
+        HttpSession session = request.getSession(false);
+        if (session == null
+                || !csrfTokenManager.matches(session, request.getHeader(CsrfTokenManager.CSRF_HEADER))) {
+            LOGGER.warn("CSRF 校验失败：{} {}", request.getMethod(), request.getRequestURI());
+            writeError(response, HttpServletResponse.SC_FORBIDDEN,
+                    "CSRF_INVALID", "CSRF 校验失败，请刷新页面后重试");
+            return false;
+        }
+        return true;
+    }
+
+    private boolean isSafeMethod(String method) {
+        return "GET".equals(method) || "HEAD".equals(method) || "OPTIONS".equals(method);
+    }
+
+    private void writeError(HttpServletResponse response, int status, String code, String message)
+            throws IOException {
+        response.setStatus(status);
+        response.setCharacterEncoding("UTF-8");
+        response.setContentType("application/json;charset=UTF-8");
+        objectMapper.writeValue(response.getWriter(), ApiResponse.fail(code, message));
+    }
+}
+
+========================= 文件结束 =========================
+
+================================================================================
+文件 06/11  [本批新增]
+路径：src\main\java\com\yxnp\security\AuthInterceptor.java
+绝对路径：C:\Users\HUAWEI\IdeaProjects\yxnp\src\main\java\com\yxnp\security\AuthInterceptor.java
+行数：155    字节：5786
+SHA-256：25628068705B304857508C2C2CB4587CB7767F31EB4A374113F65167EFAFA821
+========================= 以下为文件完整源码 =========================
+package com.yxnp.security;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yxnp.common.ApiResponse;
+import com.yxnp.entity.SysUser;
+import com.yxnp.mapper.SysUserMapper;
+import java.io.IOException;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.HandlerInterceptor;
+
+/**
+ * 登录认证与角色校验拦截器，执行顺序为 2。
+ * 每次请求都根据 Session 中的用户 ID 重新读取数据库用户，重新构建不可变 LoginUser。
+ */
+@Component
+public class AuthInterceptor implements HandlerInterceptor {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(AuthInterceptor.class);
+
+    private static final int ACTIVE_STATUS = 1;
+
+    private final SysUserMapper sysUserMapper;
+
+    private final ObjectMapper objectMapper;
+
+    public AuthInterceptor(SysUserMapper sysUserMapper, ObjectMapper objectMapper) {
+        this.sysUserMapper = sysUserMapper;
+        this.objectMapper = objectMapper;
+    }
+
+    @Override
+    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
+            throws Exception {
+        String path = resolvePath(request);
+        if (isPublicApi(request.getMethod(), path)) {
+            return true;
+        }
+
+        HttpSession session = request.getSession(false);
+        Long userId = readUserId(session);
+        if (userId == null) {
+            LOGGER.warn("未认证访问被拒绝：{} {}", request.getMethod(), path);
+            writeError(response, HttpServletResponse.SC_UNAUTHORIZED,
+                    "UNAUTHENTICATED", "未登录或登录状态已失效，请重新登录");
+            return false;
+        }
+
+        SysUser user = sysUserMapper.selectCurrentUserById(userId);
+        if (user == null) {
+            invalidateQuietly(session);
+            LOGGER.warn("登录用户不存在：userId={}", userId);
+            writeError(response, HttpServletResponse.SC_UNAUTHORIZED,
+                    "UNAUTHENTICATED", "未登录或登录状态已失效，请重新登录");
+            return false;
+        }
+        if (!Integer.valueOf(ACTIVE_STATUS).equals(user.getStatus())) {
+            invalidateQuietly(session);
+            LOGGER.warn("账号已禁用，拒绝访问：userId={}", userId);
+            writeError(response, HttpServletResponse.SC_FORBIDDEN,
+                    "ACCOUNT_DISABLED", "账号已被禁用，无法继续访问");
+            return false;
+        }
+
+        LoginUser loginUser = LoginUser.fromSysUser(user);
+        request.setAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE, loginUser);
+
+        RequireRole requireRole = resolveRequireRole(handler);
+        if (requireRole != null && !hasAllowedRole(requireRole, loginUser.getRole())) {
+            LOGGER.warn("角色权限不足：userId={}, path={}", userId, path);
+            writeError(response, HttpServletResponse.SC_FORBIDDEN,
+                    "FORBIDDEN", "无权限访问该资源");
+            return false;
+        }
+        return true;
+    }
+
+    private String resolvePath(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        String contextPath = request.getContextPath();
+        if (contextPath != null && !contextPath.isEmpty() && path.startsWith(contextPath)) {
+            return path.substring(contextPath.length());
+        }
+        return path;
+    }
+
+    private boolean isPublicApi(String method, String path) {
+        return ("GET".equals(method)
+                && ("/api/auth/csrf".equals(path) || "/api/db/counts".equals(path)))
+                || ("POST".equals(method) && "/api/auth/login".equals(path));
+    }
+
+    private Long readUserId(HttpSession session) {
+        if (session == null) {
+            return null;
+        }
+        try {
+            Object value = session.getAttribute(AuthSessionConstants.AUTH_USER_ID);
+            if (value instanceof Long) {
+                return (Long) value;
+            }
+            return null;
+        } catch (IllegalStateException ex) {
+            return null;
+        }
+    }
+
+    private RequireRole resolveRequireRole(Object handler) {
+        if (!(handler instanceof HandlerMethod)) {
+            return null;
+        }
+        HandlerMethod handlerMethod = (HandlerMethod) handler;
+        RequireRole methodRole = handlerMethod.getMethodAnnotation(RequireRole.class);
+        if (methodRole != null) {
+            return methodRole;
+        }
+        return handlerMethod.getBeanType().getAnnotation(RequireRole.class);
+    }
+
+    private boolean hasAllowedRole(RequireRole requireRole, Integer role) {
+        if (role == null) {
+            return false;
+        }
+        for (int allowedRole : requireRole.value()) {
+            if (allowedRole == role.intValue()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void invalidateQuietly(HttpSession session) {
+        if (session == null) {
+            return;
+        }
+        try {
+            session.invalidate();
+        } catch (IllegalStateException ignored) {
+            // Session 已经失效时无需重复处理。
+        }
+    }
+
+    private void writeError(HttpServletResponse response, int status, String code, String message)
+            throws IOException {
+        response.setStatus(status);
+        response.setCharacterEncoding("UTF-8");
+        response.setContentType("application/json;charset=UTF-8");
+        objectMapper.writeValue(response.getWriter(), ApiResponse.fail(code, message));
+    }
+}
+
+========================= 文件结束 =========================
+
+================================================================================
+文件 07/11  [本批新增]
+路径：src\main\java\com\yxnp\security\RequireRole.java
+绝对路径：C:\Users\HUAWEI\IdeaProjects\yxnp\src\main\java\com\yxnp\security\RequireRole.java
+行数：18    字节：485
+SHA-256：555E2F4FBB3D8C0CE7B7D6DDE83938FEA93A9C3405B8076B8BA3756A9556B312
+========================= 以下为文件完整源码 =========================
+package com.yxnp.security;
+
+import java.lang.annotation.Documented;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+
+/**
+ * 标记访问接口所需的登录角色。角色值：1-农户，2-采购商，3-管理员。
+ */
+@Documented
+@Target({ElementType.TYPE, ElementType.METHOD})
+@Retention(RetentionPolicy.RUNTIME)
+public @interface RequireRole {
+
+    int[] value();
+}
+
+========================= 文件结束 =========================
+
+================================================================================
+文件 08/11  [本批新增]
+路径：src\main\java\com\yxnp\controller\AuthController.java
+绝对路径：C:\Users\HUAWEI\IdeaProjects\yxnp\src\main\java\com\yxnp\controller\AuthController.java
+行数：138    字节：5633
+SHA-256：F1597AD699914FA50A20119B3868D7C3C639435350FF5599699A8C064FAEEEC9
+========================= 以下为文件完整源码 =========================
+package com.yxnp.controller;
+
+import com.yxnp.common.ApiResponse;
+import com.yxnp.dto.CsrfTokenResponse;
+import com.yxnp.dto.LoginRequest;
+import com.yxnp.dto.UserProfileResponse;
+import com.yxnp.exception.AuthException;
+import com.yxnp.security.AuthSessionConstants;
+import com.yxnp.security.CsrfTokenManager;
+import com.yxnp.security.LoginUser;
+import com.yxnp.service.AuthService;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 登录鉴权接口控制器。
+ */
+@RestController
+@RequestMapping("/api/auth")
+public class AuthController {
+
+    private final AuthService authService;
+
+    private final CsrfTokenManager csrfTokenManager;
+
+    private final String cookieName;
+
+    private final String cookiePath;
+
+    private final boolean cookieHttpOnly;
+
+    private final boolean cookieSecure;
+
+    private final String cookieSameSite;
+
+    public AuthController(AuthService authService,
+                          CsrfTokenManager csrfTokenManager,
+                          @Value("${server.servlet.session.cookie.name:JSESSIONID}") String cookieName,
+                          @Value("${server.servlet.session.cookie.path:/}") String cookiePath,
+                          @Value("${server.servlet.session.cookie.http-only:true}") boolean cookieHttpOnly,
+                          @Value("${server.servlet.session.cookie.secure:false}") boolean cookieSecure,
+                          @Value("${server.servlet.session.cookie.same-site:Lax}") String cookieSameSite) {
+        this.authService = authService;
+        this.csrfTokenManager = csrfTokenManager;
+        this.cookieName = cookieName == null || cookieName.trim().isEmpty() ? "JSESSIONID" : cookieName;
+        this.cookiePath = cookiePath == null || cookiePath.trim().isEmpty() ? "/" : cookiePath;
+        this.cookieHttpOnly = cookieHttpOnly;
+        this.cookieSecure = cookieSecure;
+        this.cookieSameSite = cookieSameSite;
+    }
+
+    /**
+     * 匿名获取 CSRF Token；首次调用时允许创建匿名 Session。
+     *
+     * @param session 当前 Session
+     * @return 仅含 Token 的响应
+     */
+    @GetMapping("/csrf")
+    public ApiResponse<CsrfTokenResponse> csrf(HttpSession session) {
+        return ApiResponse.ok(new CsrfTokenResponse(csrfTokenManager.getOrCreateToken(session)));
+    }
+
+    /**
+     * 登录并建立认证 Session。
+     * 登录成功后轮换 Session ID 与 CSRF Token，并只保存用户 ID 和登录时间。
+     *
+     * @param loginRequest 登录请求
+     * @param request 当前请求
+     * @return 不含密码的用户资料
+     */
+    @PostMapping("/login")
+    public ApiResponse<UserProfileResponse> login(@RequestBody LoginRequest loginRequest,
+                                                  HttpServletRequest request) {
+        LoginUser loginUser = authService.authenticate(loginRequest);
+        HttpSession session = request.getSession(false);
+        if (session == null) {
+            throw AuthException.invalidRequest("登录会话已失效，请重新获取 CSRF Token");
+        }
+        request.changeSessionId();
+        csrfTokenManager.rotateToken(session);
+        session.setAttribute(AuthSessionConstants.AUTH_USER_ID, loginUser.getUserId());
+        session.setAttribute(AuthSessionConstants.AUTH_LOGIN_TIME,
+                Long.valueOf(System.currentTimeMillis()));
+        return ApiResponse.ok(UserProfileResponse.from(loginUser));
+    }
+
+    /**
+     * 返回当前登录用户资料。
+     *
+     * @param loginUser 认证拦截器放入 request attribute 的当前用户
+     * @return 当前用户资料
+     */
+    @GetMapping("/me")
+    public ApiResponse<UserProfileResponse> me(
+            @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser) {
+        return ApiResponse.ok(UserProfileResponse.from(loginUser));
+    }
+
+    /**
+     * 退出登录：使当前 Session 失效，并按 Session Cookie 的实际配置清除 Cookie。
+     *
+     * @param request 当前请求
+     * @param response 当前响应
+     * @return 统一成功响应
+     */
+    @PostMapping("/logout")
+    public ApiResponse<Void> logout(HttpServletRequest request, HttpServletResponse response) {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            try {
+                session.invalidate();
+            } catch (IllegalStateException ignored) {
+                // Session 已失效时继续清除 Cookie。
+            }
+        }
+        ResponseCookie.ResponseCookieBuilder cookieBuilder =
+                ResponseCookie.from(cookieName, "")
+                        .path(cookiePath)
+                        .httpOnly(cookieHttpOnly)
+                        .secure(cookieSecure)
+                        .maxAge(0);
+        if (cookieSameSite != null && !cookieSameSite.trim().isEmpty()) {
+            cookieBuilder.sameSite(cookieSameSite.trim());
+        }
+        response.addHeader(HttpHeaders.SET_COOKIE, cookieBuilder.build().toString());
+        return ApiResponse.ok(null);
+    }
+}
+
+========================= 文件结束 =========================
+
+================================================================================
+文件 09/11  [本批新增]
+路径：src\main\java\com\yxnp\dto\CsrfTokenResponse.java
+绝对路径：C:\Users\HUAWEI\IdeaProjects\yxnp\src\main\java\com\yxnp\dto\CsrfTokenResponse.java
+行数：17    字节：308
+SHA-256：B9A612A7A6E71DE9008524057ABB664EDE104EB5058D06EE865BC8DDE5B6AE96
+========================= 以下为文件完整源码 =========================
+package com.yxnp.dto;
+
+/**
+ * CSRF Token 响应 DTO，只返回 Token，不包含 Session ID。
+ */
+public class CsrfTokenResponse {
+
+    private final String token;
+
+    public CsrfTokenResponse(String token) {
+        this.token = token;
+    }
+
+    public String getToken() {
+        return token;
+    }
+}
+
+========================= 文件结束 =========================
+
+================================================================================
+文件 10/11  [本批新增]
+路径：src\main\java\com\yxnp\exception\GlobalExceptionHandler.java
+绝对路径：C:\Users\HUAWEI\IdeaProjects\yxnp\src\main\java\com\yxnp\exception\GlobalExceptionHandler.java
+行数：61    字节：2737
+SHA-256：5C3F8013619FC917436AFB06C94E71D88F1DB76ED789E4127837ECFEBD35D13A
+========================= 以下为文件完整源码 =========================
+package com.yxnp.exception;
+
+import com.yxnp.common.ApiResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.BindException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+
+/**
+ * 统一异常处理，所有响应都不包含堆栈、密码、SQL 参数或内部连接信息。
+ */
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(AuthException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAuthException(AuthException ex) {
+        HttpStatus status;
+        if (AuthException.CODE_INVALID_CREDENTIALS.equals(ex.getCode())) {
+            status = HttpStatus.UNAUTHORIZED;
+        } else if (AuthException.CODE_ACCOUNT_DISABLED.equals(ex.getCode())) {
+            status = HttpStatus.FORBIDDEN;
+        } else {
+            status = HttpStatus.BAD_REQUEST;
+        }
+        return ResponseEntity.status(status).body(ApiResponse.fail(ex.getCode(), ex.getMessage()));
+    }
+
+    @ExceptionHandler({
+            HttpMessageNotReadableException.class,
+            MissingServletRequestParameterException.class,
+            MethodArgumentTypeMismatchException.class,
+            BindException.class
+    })
+    public ResponseEntity<ApiResponse<Void>> handleBadRequest(Exception ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ApiResponse.fail(AuthException.CODE_INVALID_REQUEST, "请求参数错误"));
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMethodNotAllowed(
+            HttpRequestMethodNotSupportedException ex) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+                .body(ApiResponse.fail("METHOD_NOT_ALLOWED", "不支持的请求方法"));
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnexpected(Exception ex) {
+        LOGGER.error("未处理的系统异常", ex);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(ApiResponse.fail("INTERNAL_ERROR", "系统内部错误，请稍后重试"));
+    }
+}
+
+========================= 文件结束 =========================
+
+================================================================================
+文件 11/11  [本批新增]
+路径：src\test\java\com\yxnp\web\AuthSecurityFlowTest.java
+绝对路径：C:\Users\HUAWEI\IdeaProjects\yxnp\src\test\java\com\yxnp\web\AuthSecurityFlowTest.java
+行数：578    字节：25682
+SHA-256：43F1035B00FF779B7420FE93CA7ED9F79BC5C8B4DBC0773C12AD5D4C80BFE44F
+========================= 以下为文件完整源码 =========================
+package com.yxnp.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yxnp.common.ApiResponse;
+import com.yxnp.common.DatabaseTableCountResult;
+import com.yxnp.controller.AuthController;
+import com.yxnp.controller.DatabaseTableCountController;
+import com.yxnp.dto.LoginRequest;
+import com.yxnp.entity.SysUser;
+import com.yxnp.exception.AuthException;
+import com.yxnp.exception.GlobalExceptionHandler;
+import com.yxnp.mapper.SysUserMapper;
+import com.yxnp.security.AuthInterceptor;
+import com.yxnp.security.AuthSessionConstants;
+import com.yxnp.security.CsrfInterceptor;
+import com.yxnp.security.CsrfTokenManager;
+import com.yxnp.security.LoginUser;
+import com.yxnp.security.RequireRole;
+import com.yxnp.service.AuthService;
+import com.yxnp.service.DatabaseHealthService;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 第二批登录鉴权流程的 MockMvc 测试。
+ * 全部使用 Mock Mapper / Mock Service，不加载 Spring Boot、不连接 yxnp 数据库。
+ */
+class AuthSecurityFlowTest {
+
+    private static final String LOGIN_JSON =
+            "{\"username\":\"buyer01\",\"password\":\"Correct#123\"}";
+
+    private AuthService authService;
+
+    private SysUserMapper sysUserMapper;
+
+    private DatabaseHealthService databaseHealthService;
+
+    private CsrfTokenManager csrfTokenManager;
+
+    private CsrfInterceptor csrfInterceptor;
+
+    private AuthInterceptor authInterceptorSpy;
+
+    private MockMvc mockMvc;
+
+    private TestController testController;
+
+    @BeforeEach
+    void setUp() {
+        authService = mock(AuthService.class);
+        sysUserMapper = mock(SysUserMapper.class);
+        databaseHealthService = mock(DatabaseHealthService.class);
+        csrfTokenManager = new CsrfTokenManager();
+        ObjectMapper objectMapper = new ObjectMapper();
+        csrfInterceptor = new CsrfInterceptor(csrfTokenManager, objectMapper);
+        authInterceptorSpy = spy(new AuthInterceptor(sysUserMapper, objectMapper));
+        testController = new TestController();
+
+        AuthController authController = new AuthController(
+                authService, csrfTokenManager, "JSESSIONID", "/", true, false, "Lax");
+        DatabaseTableCountController databaseTableCountController =
+                new DatabaseTableCountController(databaseHealthService);
+
+        mockMvc = MockMvcBuilders.standaloneSetup(
+                        authController, databaseTableCountController, testController)
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .addMappedInterceptors(new String[]{"/api/**"}, csrfInterceptor, authInterceptorSpy)
+                .build();
+        mockMvc.getDispatcherServlet().setDispatchOptionsRequest(true);
+    }
+
+    @Test
+    void anonymousCsrfEndpointIssuesTokenWithoutExposingSessionId() throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/auth/csrf"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.token").isNotEmpty())
+                .andReturn();
+
+        MockHttpSession session = (MockHttpSession) result.getRequest().getSession(false);
+        assertThat(session).isNotNull();
+        String token = (String) session.getAttribute(AuthSessionConstants.AUTH_CSRF_TOKEN);
+        String body = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(token).hasSize(43);
+        assertThat(body).contains(token);
+        assertThat(body).doesNotContain(session.getId()).doesNotContain("JSESSIONID");
+        assertThat(session.getAttribute(AuthSessionConstants.AUTH_USER_ID)).isNull();
+    }
+
+    @Test
+    void loginWithoutCsrfTokenIsRejectedBeforeAuthAndController() throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(LOGIN_JSON))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"))
+                .andReturn();
+
+        verify(authInterceptorSpy, never()).preHandle(any(), any(), any());
+        verifyNoInteractions(authService);
+        assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .doesNotContain("Exception");
+    }
+
+    @Test
+    void successfulLoginRotatesSessionIdAndCsrfTokenAndInvalidatesOldToken() throws Exception {
+        MockHttpSession session = newCsrfSession();
+        String oldSessionId = session.getId();
+        String oldToken = csrfOf(session);
+        when(authService.authenticate(any(LoginRequest.class)))
+                .thenReturn(buyerLoginUser());
+
+        MvcResult result = mockMvc.perform(post("/api/auth/login")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, oldToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(LOGIN_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.code").value("OK"))
+                .andExpect(jsonPath("$.data.userId").value(4))
+                .andExpect(jsonPath("$.data.username").value("buyer01"))
+                .andExpect(jsonPath("$.data.role").value(2))
+                .andReturn();
+
+        assertThat(session.getId()).isNotEqualTo(oldSessionId);
+        String newToken = csrfOf(session);
+        assertThat(newToken).isNotBlank().isNotEqualTo(oldToken);
+        assertThat(session.getAttribute(AuthSessionConstants.AUTH_USER_ID)).isEqualTo(4L);
+        assertThat(session.getAttribute(AuthSessionConstants.AUTH_LOGIN_TIME)).isInstanceOf(Long.class);
+        assertThat(Collections.list(session.getAttributeNames()))
+                .containsOnly(AuthSessionConstants.AUTH_CSRF_TOKEN,
+                        AuthSessionConstants.AUTH_USER_ID,
+                        AuthSessionConstants.AUTH_LOGIN_TIME);
+        assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .doesNotContain("password").doesNotContain("$2a$");
+
+        mockMvc.perform(post("/api/auth/logout")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, oldToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+        assertThat(session.isInvalid()).isFalse();
+        assertThat(session.getAttribute(AuthSessionConstants.AUTH_USER_ID)).isEqualTo(4L);
+        verifyNoInteractions(sysUserMapper);
+    }
+
+    @Test
+    void wrongPasswordReturns401WithoutRotatingAuthenticationState() throws Exception {
+        MockHttpSession session = newCsrfSession();
+        String oldToken = csrfOf(session);
+        when(authService.authenticate(any(LoginRequest.class)))
+                .thenThrow(AuthException.invalidCredentials());
+
+        MvcResult result = mockMvc.perform(post("/api/auth/login")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, oldToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(LOGIN_JSON))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"))
+                .andReturn();
+
+        assertThat(session.getAttribute(AuthSessionConstants.AUTH_USER_ID)).isNull();
+        assertThat(csrfOf(session)).isEqualTo(oldToken);
+        assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .doesNotContain("Exception").doesNotContain("at com.");
+    }
+
+    @Test
+    void disabledAccountLoginReturns403() throws Exception {
+        MockHttpSession session = newCsrfSession();
+        when(authService.authenticate(any(LoginRequest.class)))
+                .thenThrow(AuthException.accountDisabled());
+
+        mockMvc.perform(post("/api/auth/login")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(LOGIN_JSON))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("ACCOUNT_DISABLED"));
+
+        assertThat(session.getAttribute(AuthSessionConstants.AUTH_USER_ID)).isNull();
+    }
+
+    @Test
+    void unauthenticatedMeReturns401WithoutLoadingUser() throws Exception {
+        mockMvc.perform(get("/api/auth/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+
+        verifyNoInteractions(sysUserMapper);
+    }
+
+    @Test
+    void authenticatedMeReturnsProfileAndReloadsUserOnEveryRequest() throws Exception {
+        when(sysUserMapper.selectCurrentUserById(4L)).thenReturn(activeBuyer());
+        MockHttpSession session = sessionWithUser(4L);
+
+        mockMvc.perform(get("/api/auth/me").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.userId").value(4))
+                .andExpect(jsonPath("$.data.username").value("buyer01"))
+                .andExpect(jsonPath("$.data.realName").value("林海"))
+                .andExpect(jsonPath("$.data.roleName").value("采购商"));
+
+        mockMvc.perform(get("/api/auth/me").session(session))
+                .andExpect(status().isOk());
+
+        verify(sysUserMapper, times(2)).selectCurrentUserById(4L);
+    }
+
+    @Test
+    void logoutInvalidatesSessionAndClearsCookieWithConfiguredAttributes() throws Exception {
+        MockHttpSession session = completeBuyerLogin();
+        when(sysUserMapper.selectCurrentUserById(4L)).thenReturn(activeBuyer());
+
+        MvcResult result = mockMvc.perform(post("/api/auth/logout")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andReturn();
+
+        assertThat(session.isInvalid()).isTrue();
+        String setCookie = result.getResponse().getHeader("Set-Cookie");
+        assertThat(setCookie).isNotNull()
+                .contains("JSESSIONID=")
+                .contains("Max-Age=0")
+                .contains("Path=/")
+                .contains("HttpOnly")
+                .contains("SameSite=Lax")
+                .doesNotContain("Secure");
+    }
+
+    @Test
+    void meAfterLogoutReturns401() throws Exception {
+        MockHttpSession session = completeBuyerLogin();
+        when(sysUserMapper.selectCurrentUserById(4L)).thenReturn(activeBuyer());
+        mockMvc.perform(post("/api/auth/logout")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/auth/me").session(session))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
+
+    @Test
+    void logoutWithoutCsrfTokenIsRejectedAndKeepsSession() throws Exception {
+        MockHttpSession session = completeBuyerLogin();
+        String token = csrfOf(session);
+
+        mockMvc.perform(post("/api/auth/logout").session(session))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+
+        assertThat(session.isInvalid()).isFalse();
+        assertThat(session.getAttribute(AuthSessionConstants.AUTH_USER_ID)).isEqualTo(4L);
+        assertThat(csrfOf(session)).isEqualTo(token);
+        verifyNoInteractions(sysUserMapper);
+    }
+
+    @Test
+    void loggedInUserWithoutRequiredRoleGets403() throws Exception {
+        when(sysUserMapper.selectCurrentUserById(2L)).thenReturn(activeFarmer());
+
+        mockMvc.perform(get("/api/test/buyer-or-admin").session(sessionWithUser(2L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void loggedInUserWithAllowedRoleCanAccessRoleProtectedEndpoint() throws Exception {
+        when(sysUserMapper.selectCurrentUserById(4L)).thenReturn(activeBuyer());
+
+        mockMvc.perform(get("/api/test/buyer-or-admin").session(sessionWithUser(4L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data").value("buyer-or-admin"));
+    }
+
+    @Test
+    void adminOnlyEndpointStillChecksExactRole() throws Exception {
+        when(sysUserMapper.selectCurrentUserById(4L)).thenReturn(activeBuyer());
+        mockMvc.perform(get("/api/test/admin-only").session(sessionWithUser(4L)))
+                .andExpect(status().isForbidden());
+
+        SysUser admin = user(1L, "admin", "系统管理员", 3);
+        when(sysUserMapper.selectCurrentUserById(1L)).thenReturn(admin);
+        mockMvc.perform(get("/api/test/admin-only").session(sessionWithUser(1L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value("admin-only"));
+    }
+
+    @Test
+    void databaseCountsEndpointRemainsPublic() throws Exception {
+        Map<String, Long> counts = new LinkedHashMap<String, Long>();
+        counts.put("sys_user", 5L);
+        counts.put("product_category", 5L);
+        counts.put("supply_info", 6L);
+        counts.put("purchase_demand", 3L);
+        counts.put("consult_message", 3L);
+        counts.put("virtual_order", 5L);
+        counts.put("virtual_order_item", 5L);
+        when(databaseHealthService.countBusinessTables())
+                .thenReturn(DatabaseTableCountResult.up("yxnp", counts, 32L));
+
+        mockMvc.perform(get("/api/db/counts"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.database").value("yxnp"))
+                .andExpect(jsonPath("$.counts.sys_user").value(5))
+                .andExpect(jsonPath("$.total").value(32));
+
+        verifyNoInteractions(sysUserMapper);
+    }
+
+    @Test
+    void otherDatabasePathIsNotCoveredByThePublicWhitelist() throws Exception {
+        mockMvc.perform(get("/api/db/private-test"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        verifyNoInteractions(sysUserMapper);
+    }
+
+    @Test
+    void headAndOptionsDoNotGetAnonymousApiAccess() throws Exception {
+        // HEAD 响应没有响应体，不能要求 JSON error body；状态码仍必须由 AuthInterceptor 拒绝。
+        mockMvc.perform(head("/api/db/counts"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(options("/api/db/counts"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        verifyNoInteractions(databaseHealthService);
+    }
+
+    @Test
+    void csrfFailureStopsBeforeAuthInterceptorAndController() throws Exception {
+        mockMvc.perform(post("/api/test/probe")
+                        .session(sessionWithUser(4L))
+                        .header(CsrfTokenManager.CSRF_HEADER, "wrong-token"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+
+        verify(authInterceptorSpy, never()).preHandle(any(), any(), any());
+        verifyNoInteractions(sysUserMapper);
+        assertThat(testController.probeCount.get()).isZero();
+    }
+
+    @Test
+    void disablingUserInvalidatesExistingSessionAndBlocksAccess() throws Exception {
+        when(sysUserMapper.selectCurrentUserById(4L)).thenReturn(activeBuyer());
+        MockHttpSession session = sessionWithUser(4L);
+        mockMvc.perform(get("/api/auth/me").session(session))
+                .andExpect(status().isOk());
+
+        when(sysUserMapper.selectCurrentUserById(4L)).thenReturn(disabledBuyer());
+        mockMvc.perform(get("/api/auth/me").session(session))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCOUNT_DISABLED"));
+        assertThat(session.isInvalid()).isTrue();
+
+        mockMvc.perform(get("/api/auth/me").session(session))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
+
+    @Test
+    void malformedJsonReturns400WithSafeUnifiedJson() throws Exception {
+        MockHttpSession session = newCsrfSession();
+        MvcResult result = mockMvc.perform(post("/api/auth/login")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{bad-json"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+                .andReturn();
+
+        assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .doesNotContain("Exception").doesNotContain("at com.").doesNotContain("stack");
+    }
+
+    @Test
+    void unexpectedExceptionReturns500WithoutInternalDetails() throws Exception {
+        when(sysUserMapper.selectCurrentUserById(4L)).thenReturn(activeBuyer());
+        MvcResult result = mockMvc.perform(get("/api/test/boom").session(sessionWithUser(4L)))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+                .andReturn();
+
+        assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .doesNotContain("SENSITIVE_SQL_MARKER")
+                .doesNotContain("RuntimeException")
+                .doesNotContain("at com.");
+    }
+
+    @Test
+    void csrfInterceptorSkipsOnlyGetHeadAndOptions() throws Exception {
+        for (String method : new String[]{"GET", "HEAD", "OPTIONS"}) {
+            MockHttpServletRequest request =
+                    new MockHttpServletRequest(method, "/api/test/probe");
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            assertThat(csrfInterceptor.preHandle(request, response, new Object())).isTrue();
+        }
+
+        MockHttpServletRequest postRequest =
+                new MockHttpServletRequest("POST", "/api/test/probe");
+        MockHttpServletResponse postResponse = new MockHttpServletResponse();
+        assertThat(csrfInterceptor.preHandle(postRequest, postResponse, new Object())).isFalse();
+        assertThat(postResponse.getStatus()).isEqualTo(403);
+        assertThat(postResponse.getContentAsString(StandardCharsets.UTF_8))
+                .contains("CSRF_INVALID");
+    }
+
+    @Test
+    void csrfTokenManagerReusesRotatesAndUsesConstantTimeMatch() {
+        MockHttpSession session = new MockHttpSession();
+        String first = csrfTokenManager.getOrCreateToken(session);
+        assertThat(first).hasSize(43);
+        assertThat(csrfTokenManager.getOrCreateToken(session)).isEqualTo(first);
+        assertThat(csrfTokenManager.matches(session, first)).isTrue();
+        assertThat(csrfTokenManager.matches(session, first + "x")).isFalse();
+
+        String rotated = csrfTokenManager.rotateToken(session);
+        assertThat(rotated).isNotEqualTo(first);
+        assertThat(csrfTokenManager.matches(session, first)).isFalse();
+        assertThat(csrfTokenManager.matches(session, rotated)).isTrue();
+        assertThat(csrfTokenManager.matches(session, null)).isFalse();
+        assertThat(csrfTokenManager.matches(null, rotated)).isFalse();
+    }
+
+    private MockHttpSession newCsrfSession() throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/auth/csrf"))
+                .andExpect(status().isOk())
+                .andReturn();
+        MockHttpSession session = (MockHttpSession) result.getRequest().getSession(false);
+        assertThat(session).isNotNull();
+        assertThat(csrfOf(session)).isNotBlank();
+        return session;
+    }
+
+    private String csrfOf(MockHttpSession session) {
+        return (String) session.getAttribute(AuthSessionConstants.AUTH_CSRF_TOKEN);
+    }
+
+    private MockHttpSession completeBuyerLogin() throws Exception {
+        MockHttpSession session = newCsrfSession();
+        when(authService.authenticate(any(LoginRequest.class))).thenReturn(buyerLoginUser());
+        mockMvc.perform(post("/api/auth/login")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(LOGIN_JSON))
+                .andExpect(status().isOk());
+        return session;
+    }
+
+    private MockHttpSession sessionWithUser(Long userId) {
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(AuthSessionConstants.AUTH_USER_ID, userId);
+        return session;
+    }
+
+    private LoginUser buyerLoginUser() {
+        return new LoginUser(4L, "buyer01", "林海", 2, 1);
+    }
+
+    private SysUser activeBuyer() {
+        return user(4L, "buyer01", "林海", 2);
+    }
+
+    private SysUser disabledBuyer() {
+        SysUser user = user(4L, "buyer01", "林海", 2);
+        user.setStatus(0);
+        return user;
+    }
+
+    private SysUser activeFarmer() {
+        return user(2L, "farmer01", "陈志强", 1);
+    }
+
+    private SysUser user(Long id, String username, String realName, int role) {
+        SysUser user = new SysUser();
+        user.setId(id);
+        user.setUsername(username);
+        user.setRealName(realName);
+        user.setRole(role);
+        user.setStatus(1);
+        return user;
+    }
+
+    /**
+     * 只用于验证拦截器/异常处理的测试控制器，不对应任何业务接口。
+     */
+    @RestController
+    static class TestController {
+
+        private final AtomicInteger probeCount = new AtomicInteger();
+
+        @GetMapping("/api/db/private-test")
+        public ApiResponse<String> privateDatabaseApi() {
+            return ApiResponse.ok("private");
+        }
+
+        @PostMapping("/api/test/probe")
+        public ApiResponse<String> probe() {
+            probeCount.incrementAndGet();
+            return ApiResponse.ok("probe");
+        }
+
+        @RequireRole({2, 3})
+        @GetMapping("/api/test/buyer-or-admin")
+        public ApiResponse<String> buyerOrAdmin() {
+            return ApiResponse.ok("buyer-or-admin");
+        }
+
+        @RequireRole(3)
+        @GetMapping("/api/test/admin-only")
+        public ApiResponse<String> adminOnly() {
+            return ApiResponse.ok("admin-only");
+        }
+
+        @GetMapping("/api/test/boom")
+        public ApiResponse<String> boom() {
+            throw new IllegalStateException("SENSITIVE_SQL_MARKER SELECT password FROM sys_user");
+        }
+    }
+}
+
+========================= 文件结束 =========================
+
+================================================================================
+文档结束。以上 11 个文件与当前工作区磁盘内容一致。
+================================================================================

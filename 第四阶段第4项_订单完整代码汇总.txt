@@ -1,0 +1,2575 @@
+================================================================================
+粤乡农品（yxnp）第四阶段第4项——订单模块完整源码汇总（DSH 导出）
+导出时间：2026-12-22 14:02:11 +08:00
+仓库根目录：C:\Users\HUAWEI\IdeaProjects\yxnp
+分支：dev4-4
+范围：17 个新增文件 + 1 个修改文件（GlobalExceptionHandler.java），共 18 个文件
+说明：每个文件均为工作区磁盘原文（修改文件为修改后的当前全文），未加行号、未改内容。
+================================================================================
+
+【文件索引】
+编号  状态  行数    相对路径
+01    新增   362  src/main/java/com/yxnp/service/impl/VirtualOrderServiceImpl.java
+02    新增    82  src/main/resources/mapper/VirtualOrderMapper.xml
+03    新增    43  src/main/resources/mapper/VirtualOrderItemMapper.xml
+04    新增    48  src/main/java/com/yxnp/controller/VirtualOrderController.java
+05    新增    21  src/main/java/com/yxnp/mapper/VirtualOrderMapper.java
+06    新增    16  src/main/java/com/yxnp/mapper/VirtualOrderItemMapper.java
+07    修改    67  src/main/java/com/yxnp/exception/GlobalExceptionHandler.java
+08    新增   181  src/main/java/com/yxnp/entity/VirtualOrder.java
+09    新增   101  src/main/java/com/yxnp/entity/VirtualOrderItem.java
+10    新增    72  src/main/java/com/yxnp/dto/OrderCreateRequest.java
+11    新增    32  src/main/java/com/yxnp/dto/OrderCreateResult.java
+12    新增   179  src/main/java/com/yxnp/dto/OrderDetailResponse.java
+13    新增    96  src/main/java/com/yxnp/dto/OrderItemResponse.java
+14    新增   100  src/main/java/com/yxnp/dto/OrderSupplySnapshot.java
+15    新增    20  src/main/java/com/yxnp/service/VirtualOrderService.java
+16    新增    78  src/main/java/com/yxnp/exception/OrderBusinessException.java
+17    新增   549  src/test/java/com/yxnp/service/impl/VirtualOrderServiceImplTest.java
+18    新增   385  src/test/java/com/yxnp/controller/VirtualOrderControllerSecurityTest.java
+
+================================================================================
+
+>>>>>>>>>> BEGIN FILE 01 <<<<<<<<<<
+[01] 新增 | src/main/java/com/yxnp/service/impl/VirtualOrderServiceImpl.java | 362 行 | 16341 字节
+SHA-256: 8C37EAB6E323962A29E45AB4462DC96F7230AB534C0A2920B9FA460F323F87E0
+--------------------------------------------------------------------------------
+package com.yxnp.service.impl;
+
+import com.yxnp.dto.OrderCreateRequest;
+import com.yxnp.dto.OrderCreateResult;
+import com.yxnp.dto.OrderDetailResponse;
+import com.yxnp.dto.OrderSupplySnapshot;
+import com.yxnp.entity.SysUser;
+import com.yxnp.entity.VirtualOrder;
+import com.yxnp.entity.VirtualOrderItem;
+import com.yxnp.exception.OrderBusinessException;
+import com.yxnp.mapper.SysUserMapper;
+import com.yxnp.mapper.VirtualOrderItemMapper;
+import com.yxnp.mapper.VirtualOrderMapper;
+import com.yxnp.service.VirtualOrderService;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * 采购商创建单商品订单。
+ * 订单主表和唯一明细通过 Spring 事务模板在同一事务中写入。
+ */
+@Service
+public class VirtualOrderServiceImpl implements VirtualOrderService {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(VirtualOrderServiceImpl.class);
+
+    private static final int ROLE_FARMER = 1;
+
+    private static final int ROLE_BUYER = 2;
+
+    private static final int STATUS_ENABLED = 1;
+
+    private static final int AUDIT_APPROVED = 1;
+
+    private static final int SHELF_ON = 1;
+
+    private static final int ORDER_STATUS_PENDING_CONFIRM = 0;
+
+    private static final int PAY_STATUS_UNPAID = 0;
+
+    private static final String PAY_METHOD_SIMULATED = "SIMULATED";
+
+    private static final int MAX_CONTACT_NAME_LENGTH = 50;
+
+    private static final int MAX_CONTACT_PHONE_LENGTH = 20;
+
+    private static final int MAX_ADDRESS_LENGTH = 255;
+
+    private static final BigDecimal MAX_QUANTITY = new BigDecimal("99999999.99");
+
+    private static final BigDecimal MAX_AMOUNT = new BigDecimal("9999999999.99");
+
+    private static final int ORDER_NO_HASH_HEX_LENGTH = 28;
+
+    private static final char[] HEX_UPPER = "0123456789ABCDEF".toCharArray();
+
+    private static final Pattern UUID_PATTERN = Pattern.compile(
+            "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
+
+    private final VirtualOrderMapper virtualOrderMapper;
+
+    private final VirtualOrderItemMapper virtualOrderItemMapper;
+
+    private final SysUserMapper sysUserMapper;
+
+    private final TransactionTemplate transactionTemplate;
+
+    public VirtualOrderServiceImpl(VirtualOrderMapper virtualOrderMapper,
+                                   VirtualOrderItemMapper virtualOrderItemMapper,
+                                   SysUserMapper sysUserMapper,
+                                   PlatformTransactionManager transactionManager) {
+        this.virtualOrderMapper = virtualOrderMapper;
+        this.virtualOrderItemMapper = virtualOrderItemMapper;
+        this.sysUserMapper = sysUserMapper;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.transactionTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRED);
+    }
+
+    @Override
+    public OrderCreateResult createOrder(Long currentUserId, String idempotencyKey,
+                                        OrderCreateRequest request) {
+        SysUser buyer = requireActiveBuyer(currentUserId);
+        NormalizedOrderRequest normalized = validateRequest(currentUserId, request);
+        String normalizedKey = normalizeIdempotencyKey(idempotencyKey);
+        String orderNo = buildOrderNumber(currentUserId, normalizedKey);
+
+        VirtualOrder existing = virtualOrderMapper.selectByOrderNo(orderNo);
+        if (existing != null) {
+            return OrderCreateResult.replayed(loadReplay(existing, normalized));
+        }
+
+        try {
+            OrderCreateResult result = transactionTemplate.execute(
+                    status -> createInTransaction(buyer, orderNo, normalized));
+            if (result == null) {
+                throw new IllegalStateException("创建订单事务没有返回结果");
+            }
+            return result;
+        } catch (DuplicateKeyException ex) {
+            // 同一个 buyerId + Idempotency-Key 的并发请求会计算出相同 order_no，
+            // 由数据库唯一索引兜底；失败事务已回滚，随后在事务外查询胜出的订单。
+            LOGGER.warn("订单编号唯一键冲突，按幂等键查询已有订单，buyerId={}", currentUserId);
+            VirtualOrder winner = virtualOrderMapper.selectByOrderNo(orderNo);
+            if (winner == null) {
+                throw OrderBusinessException.conflict(
+                        OrderBusinessException.CODE_ORDER_NUMBER_CONFLICT,
+                        "订单编号冲突，请稍后重试");
+            }
+            return OrderCreateResult.replayed(loadReplay(winner, normalized));
+        }
+    }
+
+    private SysUser requireActiveBuyer(Long currentUserId) {
+        if (currentUserId == null) {
+            throw OrderBusinessException.unauthorized();
+        }
+        SysUser buyer = sysUserMapper.selectCurrentUserById(currentUserId);
+        if (buyer == null) {
+            throw OrderBusinessException.unauthorized();
+        }
+        if (!Integer.valueOf(STATUS_ENABLED).equals(buyer.getStatus())) {
+            throw OrderBusinessException.accountDisabled();
+        }
+        if (!Integer.valueOf(ROLE_BUYER).equals(buyer.getRole())) {
+            throw OrderBusinessException.forbiddenRole();
+        }
+        return buyer;
+    }
+
+    private NormalizedOrderRequest validateRequest(Long currentUserId, OrderCreateRequest request) {
+        if (request == null) {
+            throw OrderBusinessException.badRequest(
+                    OrderBusinessException.CODE_INVALID_REQUEST, "请求体不能为空");
+        }
+        if (request.getSupplyInfoId() == null || request.getSupplyInfoId() <= 0L) {
+            throw OrderBusinessException.badRequest(
+                    OrderBusinessException.CODE_INVALID_REQUEST, "商品ID必须为正整数");
+        }
+
+        BigDecimal rawQuantity = request.getQuantity();
+        if (rawQuantity == null) {
+            throw OrderBusinessException.badRequest(
+                    OrderBusinessException.CODE_INVALID_REQUEST, "购买数量不能为空");
+        }
+        if (rawQuantity.signum() <= 0) {
+            throw OrderBusinessException.badRequest(
+                    OrderBusinessException.CODE_INVALID_REQUEST, "购买数量必须大于0");
+        }
+        BigDecimal normalizedQuantity = rawQuantity.stripTrailingZeros();
+        if (normalizedQuantity.scale() > 2) {
+            throw OrderBusinessException.badRequest(
+                    OrderBusinessException.CODE_INVALID_REQUEST, "购买数量最多保留两位小数");
+        }
+        if (normalizedQuantity.compareTo(MAX_QUANTITY) > 0) {
+            throw OrderBusinessException.badRequest(
+                    OrderBusinessException.CODE_INVALID_REQUEST, "购买数量超出字段允许范围");
+        }
+        normalizedQuantity = normalizedQuantity.setScale(2, RoundingMode.UNNECESSARY);
+
+        String contactName = requireText(request.getContactName(), "联系人姓名",
+                MAX_CONTACT_NAME_LENGTH);
+        String contactPhone = requireText(request.getContactPhone(), "联系电话",
+                MAX_CONTACT_PHONE_LENGTH);
+        String shippingAddress = requireText(request.getShippingAddress(), "收货地址",
+                MAX_ADDRESS_LENGTH);
+        return new NormalizedOrderRequest(currentUserId, request.getSupplyInfoId(),
+                normalizedQuantity, contactName, contactPhone, shippingAddress);
+    }
+
+    private String normalizeIdempotencyKey(String idempotencyKey) {
+        if (idempotencyKey == null || idempotencyKey.trim().isEmpty()) {
+            throw OrderBusinessException.badRequest(
+                    OrderBusinessException.CODE_IDEMPOTENCY_KEY_REQUIRED,
+                    "缺少请求头 Idempotency-Key，需为 UUID");
+        }
+        String normalized = idempotencyKey.trim();
+        if (!UUID_PATTERN.matcher(normalized).matches()) {
+            throw OrderBusinessException.badRequest(
+                    OrderBusinessException.CODE_IDEMPOTENCY_KEY_REQUIRED,
+                    "请求头 Idempotency-Key 必须是 UUID");
+        }
+        return normalized.toLowerCase(Locale.ROOT);
+    }
+
+    private String requireText(String value, String fieldName, int maxLength) {
+        String normalized = value == null ? "" : value.trim();
+        if (normalized.isEmpty()) {
+            throw OrderBusinessException.badRequest(
+                    OrderBusinessException.CODE_INVALID_REQUEST, fieldName + "不能为空");
+        }
+        if (normalized.length() > maxLength) {
+            throw OrderBusinessException.badRequest(
+                    OrderBusinessException.CODE_INVALID_REQUEST,
+                    fieldName + "长度不能超过" + maxLength + "个字符");
+        }
+        return normalized;
+    }
+
+    /**
+     * 订单编号：YXNP + SHA-256(buyerId + ":" + 小写规范化幂等键) 的前 28 位大写十六进制。
+     * 同一采购商使用同一个幂等键的并发请求必然计算出相同订单编号。
+     *
+     * @param buyerId        当前登录采购商 ID
+     * @param normalizedKey  已转为小写的 UUID 字符串
+     * @return 32 位订单编号
+     */
+    static String buildOrderNumber(Long buyerId, String normalizedKey) {
+        String payload = buyerId + ":" + normalizedKey;
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(payload.getBytes(StandardCharsets.UTF_8));
+            StringBuilder builder = new StringBuilder("YXNP");
+            for (int i = 0; i < ORDER_NO_HASH_HEX_LENGTH / 2; i++) {
+                int value = digest[i] & 0xFF;
+                builder.append(HEX_UPPER[value >>> 4]).append(HEX_UPPER[value & 0x0F]);
+            }
+            return builder.toString();
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("当前 JDK 不支持 SHA-256", ex);
+        }
+    }
+
+    private OrderCreateResult createInTransaction(SysUser buyer, String orderNo,
+                                                  NormalizedOrderRequest request) {
+        OrderSupplySnapshot supply = virtualOrderMapper.selectSupplyForOrder(request.supplyInfoId);
+        if (supply == null) {
+            throw OrderBusinessException.notFound(
+                    OrderBusinessException.CODE_SUPPLY_NOT_FOUND, "供应信息不存在");
+        }
+        if (!isSupplyAvailable(supply)) {
+            throw OrderBusinessException.conflict(
+                    OrderBusinessException.CODE_SUPPLY_NOT_AVAILABLE,
+                    "商品已下架、审核未通过或当前不可交易");
+        }
+        if (buyer.getId().equals(supply.getFarmerId())) {
+            throw OrderBusinessException.conflict(
+                    OrderBusinessException.CODE_SELF_PURCHASE_NOT_ALLOWED,
+                    "不能购买自己发布的商品");
+        }
+
+        BigDecimal unitPrice = supply.getPrice();
+        BigDecimal subtotal = unitPrice.multiply(request.quantity)
+                .setScale(2, RoundingMode.HALF_UP);
+        if (subtotal.compareTo(MAX_AMOUNT) > 0) {
+            throw OrderBusinessException.badRequest(
+                    OrderBusinessException.CODE_AMOUNT_OUT_OF_RANGE,
+                    "订单金额超出字段允许范围");
+        }
+
+        VirtualOrder order = new VirtualOrder();
+        order.setOrderNo(orderNo);
+        order.setSupplyInfoId(supply.getId());
+        order.setBuyerId(buyer.getId());
+        order.setFarmerId(supply.getFarmerId());
+        order.setOrderAmount(subtotal);
+        order.setOrderStatus(ORDER_STATUS_PENDING_CONFIRM);
+        order.setPayStatus(PAY_STATUS_UNPAID);
+        order.setPayMethod(PAY_METHOD_SIMULATED);
+        order.setPayTime(null);
+        order.setContactName(request.contactName);
+        order.setContactPhone(request.contactPhone);
+        order.setShippingAddress(request.shippingAddress);
+        order.setShipTime(null);
+        order.setReceiveTime(null);
+        if (virtualOrderMapper.insert(order) != 1 || order.getId() == null) {
+            throw new IllegalStateException("订单主表插入失败");
+        }
+
+        VirtualOrderItem item = new VirtualOrderItem();
+        item.setOrderId(order.getId());
+        item.setSupplyInfoId(supply.getId());
+        item.setProductName(supply.getProductName());
+        item.setProductPrice(unitPrice);
+        item.setQuantity(request.quantity);
+        item.setUnit(supply.getUnit());
+        item.setSubtotal(subtotal);
+        if (virtualOrderItemMapper.insert(item) != 1 || item.getId() == null) {
+            throw new IllegalStateException("订单明细插入失败");
+        }
+
+        VirtualOrder savedOrder = virtualOrderMapper.selectById(order.getId());
+        VirtualOrderItem savedItem = virtualOrderItemMapper.selectByOrderId(order.getId());
+        if (savedOrder == null || savedItem == null) {
+            throw new IllegalStateException("订单创建后回读失败");
+        }
+        return OrderCreateResult.created(OrderDetailResponse.from(savedOrder, savedItem));
+    }
+
+    private boolean isSupplyAvailable(OrderSupplySnapshot supply) {
+        return Integer.valueOf(AUDIT_APPROVED).equals(supply.getAuditStatus())
+                && Integer.valueOf(SHELF_ON).equals(supply.getShelfStatus())
+                && Integer.valueOf(ROLE_FARMER).equals(supply.getFarmerRole())
+                && Integer.valueOf(STATUS_ENABLED).equals(supply.getFarmerStatus())
+                && supply.getFarmerId() != null
+                && supply.getPrice() != null
+                && supply.getPrice().signum() > 0;
+    }
+
+    private OrderDetailResponse loadReplay(VirtualOrder existing, NormalizedOrderRequest request) {
+        VirtualOrderItem item = virtualOrderItemMapper.selectByOrderId(existing.getId());
+        if (item == null) {
+            throw new IllegalStateException("已有订单缺少唯一明细");
+        }
+        if (!matchesReplay(existing, item, request)) {
+            throw OrderBusinessException.conflict(
+                    OrderBusinessException.CODE_IDEMPOTENCY_CONFLICT,
+                    "相同 Idempotency-Key 对应的请求内容不一致");
+        }
+        return OrderDetailResponse.from(existing, item);
+    }
+
+    private boolean matchesReplay(VirtualOrder order, VirtualOrderItem item,
+                                  NormalizedOrderRequest request) {
+        return Objects.equals(request.buyerId, order.getBuyerId())
+                && Objects.equals(request.supplyInfoId, order.getSupplyInfoId())
+                && Objects.equals(request.contactName, order.getContactName())
+                && Objects.equals(request.contactPhone, order.getContactPhone())
+                && Objects.equals(request.shippingAddress, order.getShippingAddress())
+                && Objects.equals(order.getSupplyInfoId(), item.getSupplyInfoId())
+                && item.getQuantity() != null
+                && request.quantity.compareTo(item.getQuantity()) == 0;
+    }
+
+    private static final class NormalizedOrderRequest {
+
+        private final Long buyerId;
+
+        private final Long supplyInfoId;
+
+        private final BigDecimal quantity;
+
+        private final String contactName;
+
+        private final String contactPhone;
+
+        private final String shippingAddress;
+
+        private NormalizedOrderRequest(Long buyerId, Long supplyInfoId, BigDecimal quantity,
+                                       String contactName, String contactPhone,
+                                       String shippingAddress) {
+            this.buyerId = buyerId;
+            this.supplyInfoId = supplyInfoId;
+            this.quantity = quantity;
+            this.contactName = contactName;
+            this.contactPhone = contactPhone;
+            this.shippingAddress = shippingAddress;
+        }
+    }
+}
+<<<<<<<<<< END FILE 01 >>>>>>>>>>
+
+>>>>>>>>>> BEGIN FILE 02 <<<<<<<<<<
+[02] 新增 | src/main/resources/mapper/VirtualOrderMapper.xml | 82 行 | 3715 字节
+SHA-256: B2FAE08CF3B9821A1C3B92A462758BB03A5FBFA4AB8941EDDACAB8136BA4A122
+--------------------------------------------------------------------------------
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yxnp.mapper.VirtualOrderMapper">
+
+    <resultMap id="VirtualOrderResultMap" type="com.yxnp.entity.VirtualOrder">
+        <id property="id" column="id"/>
+        <result property="orderNo" column="order_no"/>
+        <result property="supplyInfoId" column="supply_info_id"/>
+        <result property="buyerId" column="buyer_id"/>
+        <result property="farmerId" column="farmer_id"/>
+        <result property="orderAmount" column="order_amount"/>
+        <result property="orderStatus" column="order_status"/>
+        <result property="payStatus" column="pay_status"/>
+        <result property="payMethod" column="pay_method"/>
+        <result property="payTime" column="pay_time"/>
+        <result property="contactName" column="contact_name"/>
+        <result property="contactPhone" column="contact_phone"/>
+        <result property="shippingAddress" column="shipping_address"/>
+        <result property="shipTime" column="ship_time"/>
+        <result property="receiveTime" column="receive_time"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, order_no, supply_info_id, buyer_id, farmer_id, order_amount,
+        order_status, pay_status, pay_method, pay_time, contact_name,
+        contact_phone, shipping_address, ship_time, receive_time,
+        create_time, update_time
+    </sql>
+
+    <insert id="insert" parameterType="com.yxnp.entity.VirtualOrder"
+            useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO virtual_order
+            (order_no, supply_info_id, buyer_id, farmer_id, order_amount,
+             order_status, pay_status, pay_method, pay_time, contact_name,
+             contact_phone, shipping_address, ship_time, receive_time)
+        VALUES
+            (#{orderNo,jdbcType=VARCHAR}, #{supplyInfoId,jdbcType=BIGINT},
+             #{buyerId,jdbcType=BIGINT}, #{farmerId,jdbcType=BIGINT},
+             #{orderAmount,jdbcType=DECIMAL}, #{orderStatus,jdbcType=TINYINT},
+             #{payStatus,jdbcType=TINYINT}, #{payMethod,jdbcType=VARCHAR},
+             #{payTime,jdbcType=TIMESTAMP}, #{contactName,jdbcType=VARCHAR},
+             #{contactPhone,jdbcType=VARCHAR}, #{shippingAddress,jdbcType=VARCHAR},
+             #{shipTime,jdbcType=TIMESTAMP}, #{receiveTime,jdbcType=TIMESTAMP})
+    </insert>
+
+    <select id="selectById" parameterType="java.lang.Long" resultMap="VirtualOrderResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM virtual_order
+        WHERE id = #{id,jdbcType=BIGINT}
+    </select>
+
+    <select id="selectByOrderNo" parameterType="java.lang.String" resultMap="VirtualOrderResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM virtual_order
+        WHERE order_no = #{orderNo,jdbcType=VARCHAR}
+    </select>
+
+    <select id="selectSupplyForOrder" parameterType="java.lang.Long"
+            resultType="com.yxnp.dto.OrderSupplySnapshot">
+        SELECT
+            s.id AS id,
+            s.farmer_id AS farmerId,
+            s.product_name AS productName,
+            s.price AS price,
+            s.unit AS unit,
+            s.audit_status AS auditStatus,
+            s.shelf_status AS shelfStatus,
+            f.role AS farmerRole,
+            f.status AS farmerStatus
+        FROM supply_info s
+        INNER JOIN sys_user f ON f.id = s.farmer_id
+        WHERE s.id = #{supplyInfoId,jdbcType=BIGINT}
+        LOCK IN SHARE MODE
+    </select>
+
+</mapper>
+<<<<<<<<<< END FILE 02 >>>>>>>>>>
+
+>>>>>>>>>> BEGIN FILE 03 <<<<<<<<<<
+[03] 新增 | src/main/resources/mapper/VirtualOrderItemMapper.xml | 43 行 | 1854 字节
+SHA-256: 4222A5975A089F7D37CFA6DF91A104F0526B055ACF19612DD4760B470BAE73AF
+--------------------------------------------------------------------------------
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yxnp.mapper.VirtualOrderItemMapper">
+
+    <resultMap id="VirtualOrderItemResultMap" type="com.yxnp.entity.VirtualOrderItem">
+        <id property="id" column="id"/>
+        <result property="orderId" column="order_id"/>
+        <result property="supplyInfoId" column="supply_info_id"/>
+        <result property="productName" column="product_name"/>
+        <result property="productPrice" column="product_price"/>
+        <result property="quantity" column="quantity"/>
+        <result property="unit" column="unit"/>
+        <result property="subtotal" column="subtotal"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, order_id, supply_info_id, product_name, product_price,
+        quantity, unit, subtotal, create_time
+    </sql>
+
+    <insert id="insert" parameterType="com.yxnp.entity.VirtualOrderItem"
+            useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO virtual_order_item
+            (order_id, supply_info_id, product_name, product_price, quantity, unit, subtotal)
+        VALUES
+            (#{orderId,jdbcType=BIGINT}, #{supplyInfoId,jdbcType=BIGINT},
+             #{productName,jdbcType=VARCHAR}, #{productPrice,jdbcType=DECIMAL},
+             #{quantity,jdbcType=DECIMAL}, #{unit,jdbcType=VARCHAR},
+             #{subtotal,jdbcType=DECIMAL})
+    </insert>
+
+    <select id="selectByOrderId" parameterType="java.lang.Long" resultMap="VirtualOrderItemResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM virtual_order_item
+        WHERE order_id = #{orderId,jdbcType=BIGINT}
+        LIMIT 1
+    </select>
+
+</mapper>
+<<<<<<<<<< END FILE 03 >>>>>>>>>>
+
+>>>>>>>>>> BEGIN FILE 04 <<<<<<<<<<
+[04] 新增 | src/main/java/com/yxnp/controller/VirtualOrderController.java | 48 行 | 2107 字节
+SHA-256: 6077B0F0BA1D2E4997D441E2EF7D5AC3F89A33780D152B7D3C8C77F815502FD3
+--------------------------------------------------------------------------------
+package com.yxnp.controller;
+
+import com.yxnp.common.ApiResponse;
+import com.yxnp.dto.OrderCreateRequest;
+import com.yxnp.dto.OrderCreateResult;
+import com.yxnp.dto.OrderDetailResponse;
+import com.yxnp.security.AuthSessionConstants;
+import com.yxnp.security.LoginUser;
+import com.yxnp.security.RequireRole;
+import com.yxnp.service.VirtualOrderService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 采购商创建单商品订单接口。
+ * 当前只提供创建订单，后续状态流转接口不在本阶段实现范围。
+ */
+@RestController
+@RequestMapping("/api/orders")
+public class VirtualOrderController {
+
+    public static final String IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
+
+    private final VirtualOrderService virtualOrderService;
+
+    public VirtualOrderController(VirtualOrderService virtualOrderService) {
+        this.virtualOrderService = virtualOrderService;
+    }
+
+    @PostMapping
+    @RequireRole(2)
+    public ResponseEntity<ApiResponse<OrderDetailResponse>> createOrder(
+            @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,
+            @RequestHeader(value = IDEMPOTENCY_KEY_HEADER, required = false) String idempotencyKey,
+            @RequestBody OrderCreateRequest request) {
+        OrderCreateResult result = virtualOrderService.createOrder(
+                loginUser.getUserId(), idempotencyKey, request);
+        HttpStatus status = result.isReplayed() ? HttpStatus.OK : HttpStatus.CREATED;
+        String message = result.isReplayed() ? "订单已创建，返回原订单" : "订单创建成功";
+        return ResponseEntity.status(status).body(ApiResponse.ok(message, result.getOrder()));
+    }
+}
+<<<<<<<<<< END FILE 04 >>>>>>>>>>
+
+>>>>>>>>>> BEGIN FILE 05 <<<<<<<<<<
+[05] 新增 | src/main/java/com/yxnp/mapper/VirtualOrderMapper.java | 21 行 | 559 字节
+SHA-256: CCD3E34F13808E7E60716ECABC8FDB73CB8990DEBEB8D5622FFB48AA08EF4F3E
+--------------------------------------------------------------------------------
+package com.yxnp.mapper;
+
+import com.yxnp.dto.OrderSupplySnapshot;
+import com.yxnp.entity.VirtualOrder;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+/**
+ * 订单主表及创建订单所需只读数据的 Mapper。
+ */
+@Mapper
+public interface VirtualOrderMapper {
+
+    int insert(VirtualOrder order);
+
+    VirtualOrder selectById(@Param("id") Long id);
+
+    VirtualOrder selectByOrderNo(@Param("orderNo") String orderNo);
+
+    OrderSupplySnapshot selectSupplyForOrder(@Param("supplyInfoId") Long supplyInfoId);
+}
+<<<<<<<<<< END FILE 05 >>>>>>>>>>
+
+>>>>>>>>>> BEGIN FILE 06 <<<<<<<<<<
+[06] 新增 | src/main/java/com/yxnp/mapper/VirtualOrderItemMapper.java | 16 行 | 396 字节
+SHA-256: CC6DFD6FA0BCC0E1F235B6E1069EAE5DDD54AA00522E33F17AC24FFC84E2D12D
+--------------------------------------------------------------------------------
+package com.yxnp.mapper;
+
+import com.yxnp.entity.VirtualOrderItem;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+/**
+ * 订单明细 Mapper。每个订单只允许插入一条明细。
+ */
+@Mapper
+public interface VirtualOrderItemMapper {
+
+    int insert(VirtualOrderItem item);
+
+    VirtualOrderItem selectByOrderId(@Param("orderId") Long orderId);
+}
+<<<<<<<<<< END FILE 06 >>>>>>>>>>
+
+>>>>>>>>>> BEGIN FILE 07 <<<<<<<<<<
+[07] 修改 | src/main/java/com/yxnp/exception/GlobalExceptionHandler.java | 67 行 | 3024 字节
+SHA-256: B155FC30C671FA4B73900CD4CB42218C90C1E02AE7D3F5DA32F1D3663469631A
+--------------------------------------------------------------------------------
+package com.yxnp.exception;
+
+import com.yxnp.common.ApiResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.BindException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+
+/**
+ * 统一异常处理，所有响应都不包含堆栈、密码、SQL 参数或内部连接信息。
+ */
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(AuthException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAuthException(AuthException ex) {
+        HttpStatus status;
+        if (AuthException.CODE_INVALID_CREDENTIALS.equals(ex.getCode())) {
+            status = HttpStatus.UNAUTHORIZED;
+        } else if (AuthException.CODE_ACCOUNT_DISABLED.equals(ex.getCode())) {
+            status = HttpStatus.FORBIDDEN;
+        } else {
+            status = HttpStatus.BAD_REQUEST;
+        }
+        return ResponseEntity.status(status).body(ApiResponse.fail(ex.getCode(), ex.getMessage()));
+    }
+
+    @ExceptionHandler(OrderBusinessException.class)
+    public ResponseEntity<ApiResponse<Void>> handleOrderBusinessException(OrderBusinessException ex) {
+        return ResponseEntity.status(ex.getStatus())
+                .body(ApiResponse.fail(ex.getCode(), ex.getMessage()));
+    }
+
+    @ExceptionHandler({
+            HttpMessageNotReadableException.class,
+            MissingServletRequestParameterException.class,
+            MethodArgumentTypeMismatchException.class,
+            BindException.class
+    })
+    public ResponseEntity<ApiResponse<Void>> handleBadRequest(Exception ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ApiResponse.fail(AuthException.CODE_INVALID_REQUEST, "请求参数错误"));
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMethodNotAllowed(
+            HttpRequestMethodNotSupportedException ex) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+                .body(ApiResponse.fail("METHOD_NOT_ALLOWED", "不支持的请求方法"));
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnexpected(Exception ex) {
+        LOGGER.error("未处理的系统异常", ex);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(ApiResponse.fail("INTERNAL_ERROR", "系统内部错误，请稍后重试"));
+    }
+}
+<<<<<<<<<< END FILE 07 >>>>>>>>>>
+
+>>>>>>>>>> BEGIN FILE 08 <<<<<<<<<<
+[08] 新增 | src/main/java/com/yxnp/entity/VirtualOrder.java | 181 行 | 3641 字节
+SHA-256: C5C06DFF435A659EC4A7FA870BB5E49F74449F306E6A52C6D117DA7424720BDC
+--------------------------------------------------------------------------------
+package com.yxnp.entity;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+/**
+ * 订单主表实体，对应 virtual_order。
+ * 一个订单在 virtual_order_item 中最多只能有一条明细。
+ */
+public class VirtualOrder {
+
+    private Long id;
+
+    private String orderNo;
+
+    private Long supplyInfoId;
+
+    private Long buyerId;
+
+    private Long farmerId;
+
+    private BigDecimal orderAmount;
+
+    private Integer orderStatus;
+
+    private Integer payStatus;
+
+    private String payMethod;
+
+    private LocalDateTime payTime;
+
+    private String contactName;
+
+    private String contactPhone;
+
+    private String shippingAddress;
+
+    private LocalDateTime shipTime;
+
+    private LocalDateTime receiveTime;
+
+    private LocalDateTime createTime;
+
+    private LocalDateTime updateTime;
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public String getOrderNo() {
+        return orderNo;
+    }
+
+    public void setOrderNo(String orderNo) {
+        this.orderNo = orderNo;
+    }
+
+    public Long getSupplyInfoId() {
+        return supplyInfoId;
+    }
+
+    public void setSupplyInfoId(Long supplyInfoId) {
+        this.supplyInfoId = supplyInfoId;
+    }
+
+    public Long getBuyerId() {
+        return buyerId;
+    }
+
+    public void setBuyerId(Long buyerId) {
+        this.buyerId = buyerId;
+    }
+
+    public Long getFarmerId() {
+        return farmerId;
+    }
+
+    public void setFarmerId(Long farmerId) {
+        this.farmerId = farmerId;
+    }
+
+    public BigDecimal getOrderAmount() {
+        return orderAmount;
+    }
+
+    public void setOrderAmount(BigDecimal orderAmount) {
+        this.orderAmount = orderAmount;
+    }
+
+    public Integer getOrderStatus() {
+        return orderStatus;
+    }
+
+    public void setOrderStatus(Integer orderStatus) {
+        this.orderStatus = orderStatus;
+    }
+
+    public Integer getPayStatus() {
+        return payStatus;
+    }
+
+    public void setPayStatus(Integer payStatus) {
+        this.payStatus = payStatus;
+    }
+
+    public String getPayMethod() {
+        return payMethod;
+    }
+
+    public void setPayMethod(String payMethod) {
+        this.payMethod = payMethod;
+    }
+
+    public LocalDateTime getPayTime() {
+        return payTime;
+    }
+
+    public void setPayTime(LocalDateTime payTime) {
+        this.payTime = payTime;
+    }
+
+    public String getContactName() {
+        return contactName;
+    }
+
+    public void setContactName(String contactName) {
+        this.contactName = contactName;
+    }
+
+    public String getContactPhone() {
+        return contactPhone;
+    }
+
+    public void setContactPhone(String contactPhone) {
+        this.contactPhone = contactPhone;
+    }
+
+    public String getShippingAddress() {
+        return shippingAddress;
+    }
+
+    public void setShippingAddress(String shippingAddress) {
+        this.shippingAddress = shippingAddress;
+    }
+
+    public LocalDateTime getShipTime() {
+        return shipTime;
+    }
+
+    public void setShipTime(LocalDateTime shipTime) {
+        this.shipTime = shipTime;
+    }
+
+    public LocalDateTime getReceiveTime() {
+        return receiveTime;
+    }
+
+    public void setReceiveTime(LocalDateTime receiveTime) {
+        this.receiveTime = receiveTime;
+    }
+
+    public LocalDateTime getCreateTime() {
+        return createTime;
+    }
+
+    public void setCreateTime(LocalDateTime createTime) {
+        this.createTime = createTime;
+    }
+
+    public LocalDateTime getUpdateTime() {
+        return updateTime;
+    }
+
+    public void setUpdateTime(LocalDateTime updateTime) {
+        this.updateTime = updateTime;
+    }
+}
+<<<<<<<<<< END FILE 08 >>>>>>>>>>
+
+>>>>>>>>>> BEGIN FILE 09 <<<<<<<<<<
+[09] 新增 | src/main/java/com/yxnp/entity/VirtualOrderItem.java | 101 行 | 1968 字节
+SHA-256: 06EE7D3DDFB8C179332FB10468884681BD88572FBBF1DA2677B1BA554A562F9E
+--------------------------------------------------------------------------------
+package com.yxnp.entity;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+/**
+ * 订单明细实体，对应 virtual_order_item。
+ * order_id 上的唯一索引保证一个订单只能对应一条明细。
+ */
+public class VirtualOrderItem {
+
+    private Long id;
+
+    private Long orderId;
+
+    private Long supplyInfoId;
+
+    private String productName;
+
+    private BigDecimal productPrice;
+
+    private BigDecimal quantity;
+
+    private String unit;
+
+    private BigDecimal subtotal;
+
+    private LocalDateTime createTime;
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Long getOrderId() {
+        return orderId;
+    }
+
+    public void setOrderId(Long orderId) {
+        this.orderId = orderId;
+    }
+
+    public Long getSupplyInfoId() {
+        return supplyInfoId;
+    }
+
+    public void setSupplyInfoId(Long supplyInfoId) {
+        this.supplyInfoId = supplyInfoId;
+    }
+
+    public String getProductName() {
+        return productName;
+    }
+
+    public void setProductName(String productName) {
+        this.productName = productName;
+    }
+
+    public BigDecimal getProductPrice() {
+        return productPrice;
+    }
+
+    public void setProductPrice(BigDecimal productPrice) {
+        this.productPrice = productPrice;
+    }
+
+    public BigDecimal getQuantity() {
+        return quantity;
+    }
+
+    public void setQuantity(BigDecimal quantity) {
+        this.quantity = quantity;
+    }
+
+    public String getUnit() {
+        return unit;
+    }
+
+    public void setUnit(String unit) {
+        this.unit = unit;
+    }
+
+    public BigDecimal getSubtotal() {
+        return subtotal;
+    }
+
+    public void setSubtotal(BigDecimal subtotal) {
+        this.subtotal = subtotal;
+    }
+
+    public LocalDateTime getCreateTime() {
+        return createTime;
+    }
+
+    public void setCreateTime(LocalDateTime createTime) {
+        this.createTime = createTime;
+    }
+}
+<<<<<<<<<< END FILE 09 >>>>>>>>>>
+
+>>>>>>>>>> BEGIN FILE 10 <<<<<<<<<<
+[10] 新增 | src/main/java/com/yxnp/dto/OrderCreateRequest.java | 72 行 | 1699 字节
+SHA-256: DE19C5571056F33CCA17EFF81D099A69CC6740EFEC00AFE6E3CD865A03F6D4CA
+--------------------------------------------------------------------------------
+package com.yxnp.dto;
+
+import java.math.BigDecimal;
+
+/**
+ * 采购商创建订单请求。
+ * 有意不包含 buyerId、farmerId、商品名称、单价、订单金额或状态字段。
+ */
+public class OrderCreateRequest {
+
+    private Long supplyInfoId;
+
+    private BigDecimal quantity;
+
+    private String contactName;
+
+    private String contactPhone;
+
+    private String shippingAddress;
+
+    public OrderCreateRequest() {
+    }
+
+    public OrderCreateRequest(Long supplyInfoId, BigDecimal quantity, String contactName,
+                              String contactPhone, String shippingAddress) {
+        this.supplyInfoId = supplyInfoId;
+        this.quantity = quantity;
+        this.contactName = contactName;
+        this.contactPhone = contactPhone;
+        this.shippingAddress = shippingAddress;
+    }
+
+    public Long getSupplyInfoId() {
+        return supplyInfoId;
+    }
+
+    public void setSupplyInfoId(Long supplyInfoId) {
+        this.supplyInfoId = supplyInfoId;
+    }
+
+    public BigDecimal getQuantity() {
+        return quantity;
+    }
+
+    public void setQuantity(BigDecimal quantity) {
+        this.quantity = quantity;
+    }
+
+    public String getContactName() {
+        return contactName;
+    }
+
+    public void setContactName(String contactName) {
+        this.contactName = contactName;
+    }
+
+    public String getContactPhone() {
+        return contactPhone;
+    }
+
+    public void setContactPhone(String contactPhone) {
+        this.contactPhone = contactPhone;
+    }
+
+    public String getShippingAddress() {
+        return shippingAddress;
+    }
+
+    public void setShippingAddress(String shippingAddress) {
+        this.shippingAddress = shippingAddress;
+    }
+}
+<<<<<<<<<< END FILE 10 >>>>>>>>>>
+
+>>>>>>>>>> BEGIN FILE 11 <<<<<<<<<<
+[11] 新增 | src/main/java/com/yxnp/dto/OrderCreateResult.java | 32 行 | 806 字节
+SHA-256: B1EE3FD01783DE3FA1C3D40AC3E29B36EB73045F28D0C48233218797DB2C2047
+--------------------------------------------------------------------------------
+package com.yxnp.dto;
+
+/**
+ * 创建订单的内部结果：区分首次创建和幂等重放，供 Controller 选择 HTTP 状态码。
+ */
+public class OrderCreateResult {
+
+    private final OrderDetailResponse order;
+
+    private final boolean replayed;
+
+    public OrderCreateResult(OrderDetailResponse order, boolean replayed) {
+        this.order = order;
+        this.replayed = replayed;
+    }
+
+    public static OrderCreateResult created(OrderDetailResponse order) {
+        return new OrderCreateResult(order, false);
+    }
+
+    public static OrderCreateResult replayed(OrderDetailResponse order) {
+        return new OrderCreateResult(order, true);
+    }
+
+    public OrderDetailResponse getOrder() {
+        return order;
+    }
+
+    public boolean isReplayed() {
+        return replayed;
+    }
+}
+<<<<<<<<<< END FILE 11 >>>>>>>>>>
+
+>>>>>>>>>> BEGIN FILE 12 <<<<<<<<<<
+[12] 新增 | src/main/java/com/yxnp/dto/OrderDetailResponse.java | 179 行 | 4878 字节
+SHA-256: 65086392FC75BF6856F35218501EF876C6A31EFB6B5A0F310124EFE63BFF73D2
+--------------------------------------------------------------------------------
+package com.yxnp.dto;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.yxnp.entity.VirtualOrder;
+import com.yxnp.entity.VirtualOrderItem;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.Objects;
+
+/**
+ * 订单主表字段和唯一明细的对外响应。
+ * 不包含密码、用户隐私或数据库内部异常信息。
+ */
+public class OrderDetailResponse {
+
+    private final Long orderId;
+
+    private final String orderNo;
+
+    private final Long supplyInfoId;
+
+    private final Long buyerId;
+
+    private final Long farmerId;
+
+    private final BigDecimal orderAmount;
+
+    private final Integer orderStatus;
+
+    private final Integer payStatus;
+
+    private final String payMethod;
+
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private final LocalDateTime payTime;
+
+    private final String contactName;
+
+    private final String contactPhone;
+
+    private final String shippingAddress;
+
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private final LocalDateTime shipTime;
+
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private final LocalDateTime receiveTime;
+
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private final LocalDateTime createTime;
+
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private final LocalDateTime updateTime;
+
+    private final OrderItemResponse item;
+
+    public OrderDetailResponse(Long orderId, String orderNo, Long supplyInfoId, Long buyerId,
+                               Long farmerId, BigDecimal orderAmount, Integer orderStatus,
+                               Integer payStatus, String payMethod, LocalDateTime payTime,
+                               String contactName, String contactPhone, String shippingAddress,
+                               LocalDateTime shipTime, LocalDateTime receiveTime,
+                               LocalDateTime createTime, LocalDateTime updateTime,
+                               OrderItemResponse item) {
+        this.orderId = orderId;
+        this.orderNo = orderNo;
+        this.supplyInfoId = supplyInfoId;
+        this.buyerId = buyerId;
+        this.farmerId = farmerId;
+        this.orderAmount = orderAmount;
+        this.orderStatus = orderStatus;
+        this.payStatus = payStatus;
+        this.payMethod = payMethod;
+        this.payTime = payTime;
+        this.contactName = contactName;
+        this.contactPhone = contactPhone;
+        this.shippingAddress = shippingAddress;
+        this.shipTime = shipTime;
+        this.receiveTime = receiveTime;
+        this.createTime = createTime;
+        this.updateTime = updateTime;
+        this.item = item;
+    }
+
+    public static OrderDetailResponse from(VirtualOrder order, VirtualOrderItem item) {
+        Objects.requireNonNull(order, "order must not be null");
+        Objects.requireNonNull(item, "item must not be null");
+        return new OrderDetailResponse(
+                order.getId(),
+                order.getOrderNo(),
+                order.getSupplyInfoId(),
+                order.getBuyerId(),
+                order.getFarmerId(),
+                order.getOrderAmount(),
+                order.getOrderStatus(),
+                order.getPayStatus(),
+                order.getPayMethod(),
+                order.getPayTime(),
+                order.getContactName(),
+                order.getContactPhone(),
+                order.getShippingAddress(),
+                order.getShipTime(),
+                order.getReceiveTime(),
+                order.getCreateTime(),
+                order.getUpdateTime(),
+                OrderItemResponse.from(item));
+    }
+
+    public Long getOrderId() {
+        return orderId;
+    }
+
+    public String getOrderNo() {
+        return orderNo;
+    }
+
+    public Long getSupplyInfoId() {
+        return supplyInfoId;
+    }
+
+    public Long getBuyerId() {
+        return buyerId;
+    }
+
+    public Long getFarmerId() {
+        return farmerId;
+    }
+
+    public BigDecimal getOrderAmount() {
+        return orderAmount;
+    }
+
+    public Integer getOrderStatus() {
+        return orderStatus;
+    }
+
+    public Integer getPayStatus() {
+        return payStatus;
+    }
+
+    public String getPayMethod() {
+        return payMethod;
+    }
+
+    public LocalDateTime getPayTime() {
+        return payTime;
+    }
+
+    public String getContactName() {
+        return contactName;
+    }
+
+    public String getContactPhone() {
+        return contactPhone;
+    }
+
+    public String getShippingAddress() {
+        return shippingAddress;
+    }
+
+    public LocalDateTime getShipTime() {
+        return shipTime;
+    }
+
+    public LocalDateTime getReceiveTime() {
+        return receiveTime;
+    }
+
+    public LocalDateTime getCreateTime() {
+        return createTime;
+    }
+
+    public LocalDateTime getUpdateTime() {
+        return updateTime;
+    }
+
+    public OrderItemResponse getItem() {
+        return item;
+    }
+}
+<<<<<<<<<< END FILE 12 >>>>>>>>>>
+
+>>>>>>>>>> BEGIN FILE 13 <<<<<<<<<<
+[13] 新增 | src/main/java/com/yxnp/dto/OrderItemResponse.java | 96 行 | 2427 字节
+SHA-256: 8A39F0F59A7C6003C84C7FCE16990A053AEC600D60E168DD5BCB7B809B0EBE92
+--------------------------------------------------------------------------------
+package com.yxnp.dto;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.yxnp.entity.VirtualOrderItem;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.Objects;
+
+/**
+ * 订单唯一明细的对外响应，包含下单时的商品名称、单价、单位和数量快照。
+ */
+public class OrderItemResponse {
+
+    private final Long id;
+
+    private final Long orderId;
+
+    private final Long supplyInfoId;
+
+    private final String productName;
+
+    private final BigDecimal productPrice;
+
+    private final BigDecimal quantity;
+
+    private final String unit;
+
+    private final BigDecimal subtotal;
+
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private final LocalDateTime createTime;
+
+    public OrderItemResponse(Long id, Long orderId, Long supplyInfoId, String productName,
+                             BigDecimal productPrice, BigDecimal quantity, String unit,
+                             BigDecimal subtotal, LocalDateTime createTime) {
+        this.id = id;
+        this.orderId = orderId;
+        this.supplyInfoId = supplyInfoId;
+        this.productName = productName;
+        this.productPrice = productPrice;
+        this.quantity = quantity;
+        this.unit = unit;
+        this.subtotal = subtotal;
+        this.createTime = createTime;
+    }
+
+    public static OrderItemResponse from(VirtualOrderItem item) {
+        Objects.requireNonNull(item, "item must not be null");
+        return new OrderItemResponse(
+                item.getId(),
+                item.getOrderId(),
+                item.getSupplyInfoId(),
+                item.getProductName(),
+                item.getProductPrice(),
+                item.getQuantity(),
+                item.getUnit(),
+                item.getSubtotal(),
+                item.getCreateTime());
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public Long getOrderId() {
+        return orderId;
+    }
+
+    public Long getSupplyInfoId() {
+        return supplyInfoId;
+    }
+
+    public String getProductName() {
+        return productName;
+    }
+
+    public BigDecimal getProductPrice() {
+        return productPrice;
+    }
+
+    public BigDecimal getQuantity() {
+        return quantity;
+    }
+
+    public String getUnit() {
+        return unit;
+    }
+
+    public BigDecimal getSubtotal() {
+        return subtotal;
+    }
+
+    public LocalDateTime getCreateTime() {
+        return createTime;
+    }
+}
+<<<<<<<<<< END FILE 13 >>>>>>>>>>
+
+>>>>>>>>>> BEGIN FILE 14 <<<<<<<<<<
+[14] 新增 | src/main/java/com/yxnp/dto/OrderSupplySnapshot.java | 100 行 | 1946 字节
+SHA-256: 1D9F5503A465EA73675C30A5FB49CED9A0D914E6AA58BF4DD8C14F21530E0ADD
+--------------------------------------------------------------------------------
+package com.yxnp.dto;
+
+import java.math.BigDecimal;
+
+/**
+ * 创建订单时只读查询到的供应信息及供应农户状态。
+ * farmerRole、farmerStatus 来自 sys_user，避免信任客户端提交的身份信息。
+ */
+public class OrderSupplySnapshot {
+
+    private Long id;
+
+    private Long farmerId;
+
+    private String productName;
+
+    private BigDecimal price;
+
+    private String unit;
+
+    private Integer auditStatus;
+
+    private Integer shelfStatus;
+
+    private Integer farmerRole;
+
+    private Integer farmerStatus;
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Long getFarmerId() {
+        return farmerId;
+    }
+
+    public void setFarmerId(Long farmerId) {
+        this.farmerId = farmerId;
+    }
+
+    public String getProductName() {
+        return productName;
+    }
+
+    public void setProductName(String productName) {
+        this.productName = productName;
+    }
+
+    public BigDecimal getPrice() {
+        return price;
+    }
+
+    public void setPrice(BigDecimal price) {
+        this.price = price;
+    }
+
+    public String getUnit() {
+        return unit;
+    }
+
+    public void setUnit(String unit) {
+        this.unit = unit;
+    }
+
+    public Integer getAuditStatus() {
+        return auditStatus;
+    }
+
+    public void setAuditStatus(Integer auditStatus) {
+        this.auditStatus = auditStatus;
+    }
+
+    public Integer getShelfStatus() {
+        return shelfStatus;
+    }
+
+    public void setShelfStatus(Integer shelfStatus) {
+        this.shelfStatus = shelfStatus;
+    }
+
+    public Integer getFarmerRole() {
+        return farmerRole;
+    }
+
+    public void setFarmerRole(Integer farmerRole) {
+        this.farmerRole = farmerRole;
+    }
+
+    public Integer getFarmerStatus() {
+        return farmerStatus;
+    }
+
+    public void setFarmerStatus(Integer farmerStatus) {
+        this.farmerStatus = farmerStatus;
+    }
+}
+<<<<<<<<<< END FILE 14 >>>>>>>>>>
+
+>>>>>>>>>> BEGIN FILE 15 <<<<<<<<<<
+[15] 新增 | src/main/java/com/yxnp/service/VirtualOrderService.java | 20 行 | 679 字节
+SHA-256: 6E8BBE23C5980CD44C78C6878B635BED513F2AEA0EB933E909200DEB63A0167E
+--------------------------------------------------------------------------------
+package com.yxnp.service;
+
+import com.yxnp.dto.OrderCreateRequest;
+import com.yxnp.dto.OrderCreateResult;
+
+/**
+ * 当前阶段仅提供采购商创建单商品订单能力，不提供订单查询和状态流转。
+ */
+public interface VirtualOrderService {
+
+    /**
+     * 创建一条订单及其唯一明细。
+     *
+     * @param currentUserId  现有鉴权机制提供的当前登录用户 ID
+     * @param idempotencyKey 请求头 Idempotency-Key（UUID）
+     * @param request        创建订单请求
+     * @return 首次创建或幂等重放的结果
+     */
+    OrderCreateResult createOrder(Long currentUserId, String idempotencyKey, OrderCreateRequest request);
+}
+<<<<<<<<<< END FILE 15 >>>>>>>>>>
+
+>>>>>>>>>> BEGIN FILE 16 <<<<<<<<<<
+[16] 新增 | src/main/java/com/yxnp/exception/OrderBusinessException.java | 78 行 | 2696 字节
+SHA-256: A00712FBB2CA00F6C17FC1A6BE9B9ABE8282440333E5FD241F7336D22071F558
+--------------------------------------------------------------------------------
+package com.yxnp.exception;
+
+import org.springframework.http.HttpStatus;
+
+/**
+ * 订单业务异常，只携带对外安全的 HTTP 状态、错误码和提示信息。
+ */
+public class OrderBusinessException extends RuntimeException {
+
+    private static final long serialVersionUID = 1L;
+
+    public static final String CODE_INVALID_REQUEST = "INVALID_REQUEST";
+
+    public static final String CODE_IDEMPOTENCY_KEY_REQUIRED = "IDEMPOTENCY_KEY_REQUIRED";
+
+    public static final String CODE_UNAUTHENTICATED = "UNAUTHENTICATED";
+
+    public static final String CODE_ACCOUNT_DISABLED = "ACCOUNT_DISABLED";
+
+    public static final String CODE_FORBIDDEN_ROLE = "FORBIDDEN_ROLE";
+
+    public static final String CODE_SUPPLY_NOT_FOUND = "SUPPLY_NOT_FOUND";
+
+    public static final String CODE_SUPPLY_NOT_AVAILABLE = "SUPPLY_NOT_AVAILABLE";
+
+    public static final String CODE_SELF_PURCHASE_NOT_ALLOWED = "SELF_PURCHASE_NOT_ALLOWED";
+
+    public static final String CODE_IDEMPOTENCY_CONFLICT = "IDEMPOTENCY_CONFLICT";
+
+    public static final String CODE_ORDER_NUMBER_CONFLICT = "ORDER_NUMBER_CONFLICT";
+
+    public static final String CODE_AMOUNT_OUT_OF_RANGE = "AMOUNT_OUT_OF_RANGE";
+
+    private final HttpStatus status;
+
+    private final String code;
+
+    private OrderBusinessException(HttpStatus status, String code, String message) {
+        super(message);
+        this.status = status;
+        this.code = code;
+    }
+
+    public static OrderBusinessException badRequest(String code, String message) {
+        return new OrderBusinessException(HttpStatus.BAD_REQUEST, code, message);
+    }
+
+    public static OrderBusinessException unauthorized() {
+        return new OrderBusinessException(HttpStatus.UNAUTHORIZED, CODE_UNAUTHENTICATED,
+                "未登录或登录状态已失效，请重新登录");
+    }
+
+    public static OrderBusinessException accountDisabled() {
+        return new OrderBusinessException(HttpStatus.FORBIDDEN, CODE_ACCOUNT_DISABLED,
+                "账号已被禁用，无法继续访问");
+    }
+
+    public static OrderBusinessException forbiddenRole() {
+        return new OrderBusinessException(HttpStatus.FORBIDDEN, CODE_FORBIDDEN_ROLE,
+                "无权限访问该资源");
+    }
+
+    public static OrderBusinessException notFound(String code, String message) {
+        return new OrderBusinessException(HttpStatus.NOT_FOUND, code, message);
+    }
+
+    public static OrderBusinessException conflict(String code, String message) {
+        return new OrderBusinessException(HttpStatus.CONFLICT, code, message);
+    }
+
+    public HttpStatus getStatus() {
+        return status;
+    }
+
+    public String getCode() {
+        return code;
+    }
+}
+<<<<<<<<<< END FILE 16 >>>>>>>>>>
+
+>>>>>>>>>> BEGIN FILE 17 <<<<<<<<<<
+[17] 新增 | src/test/java/com/yxnp/service/impl/VirtualOrderServiceImplTest.java | 549 行 | 23309 字节
+SHA-256: C6B7C9C846893331861B4BC2BE1FD4852670D2D53579A3C92656BBD9CC2D8AF7
+--------------------------------------------------------------------------------
+package com.yxnp.service.impl;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.yxnp.dto.OrderCreateRequest;
+import com.yxnp.dto.OrderCreateResult;
+import com.yxnp.dto.OrderDetailResponse;
+import com.yxnp.dto.OrderSupplySnapshot;
+import com.yxnp.entity.SysUser;
+import com.yxnp.entity.VirtualOrder;
+import com.yxnp.entity.VirtualOrderItem;
+import com.yxnp.exception.OrderBusinessException;
+import com.yxnp.mapper.SysUserMapper;
+import com.yxnp.mapper.VirtualOrderItemMapper;
+import com.yxnp.mapper.VirtualOrderMapper;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.SimpleTransactionStatus;
+
+class VirtualOrderServiceImplTest {
+
+    private static final Long BUYER_ID = 4L;
+
+    private static final Long FARMER_ID = 2L;
+
+    private static final Long SUPPLY_ID = 1L;
+
+    private static final String KEY = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
+
+    private static final String EXPECTED_ORDER_NO = "YXNPFF072D2A9CE5130BCC9741B1C129";
+
+    private static final LocalDateTime CREATED = LocalDateTime.of(2026, 12, 22, 14, 0, 0);
+
+    private VirtualOrderMapper orderMapper;
+
+    private VirtualOrderItemMapper itemMapper;
+
+    private SysUserMapper userMapper;
+
+    private PlatformTransactionManager transactionManager;
+
+    private VirtualOrderServiceImpl service;
+
+    private SysUser buyer;
+
+    private OrderSupplySnapshot supply;
+
+    private AtomicReference<VirtualOrder> capturedOrder;
+
+    private AtomicReference<VirtualOrderItem> capturedItem;
+
+    @BeforeEach
+    void setUp() {
+        orderMapper = mock(VirtualOrderMapper.class);
+        itemMapper = mock(VirtualOrderItemMapper.class);
+        userMapper = mock(SysUserMapper.class);
+        transactionManager = mock(PlatformTransactionManager.class);
+        when(transactionManager.getTransaction(any(TransactionDefinition.class)))
+                .thenAnswer(invocation -> new SimpleTransactionStatus());
+
+        buyer = user(BUYER_ID, 2, 1);
+        supply = supply(1, 1, 1, 1, new BigDecimal("3.80"));
+        capturedOrder = new AtomicReference<VirtualOrder>();
+        capturedItem = new AtomicReference<VirtualOrderItem>();
+
+        when(userMapper.selectCurrentUserById(BUYER_ID)).thenReturn(buyer);
+        when(orderMapper.selectByOrderNo(anyString())).thenReturn(null);
+        when(orderMapper.selectSupplyForOrder(SUPPLY_ID)).thenReturn(supply);
+        doAnswer(invocation -> {
+            VirtualOrder order = invocation.getArgument(0);
+            order.setId(88L);
+            order.setCreateTime(CREATED);
+            order.setUpdateTime(CREATED);
+            capturedOrder.set(order);
+            return 1;
+        }).when(orderMapper).insert(any(VirtualOrder.class));
+        doAnswer(invocation -> {
+            VirtualOrderItem item = invocation.getArgument(0);
+            item.setId(99L);
+            item.setCreateTime(CREATED);
+            capturedItem.set(item);
+            return 1;
+        }).when(itemMapper).insert(any(VirtualOrderItem.class));
+        when(orderMapper.selectById(88L)).thenAnswer(invocation -> capturedOrder.get());
+        when(itemMapper.selectByOrderId(88L)).thenAnswer(invocation -> capturedItem.get());
+
+        service = new VirtualOrderServiceImpl(orderMapper, itemMapper, userMapper, transactionManager);
+    }
+
+    @Test
+    void createsOrderWithServerSidePriceAndSnapshots() {
+        OrderCreateResult result = service.createOrder(BUYER_ID, KEY, request("20.00"));
+
+        assertThat(result.isReplayed()).isFalse();
+        OrderDetailResponse response = result.getOrder();
+        assertThat(response.getOrderId()).isEqualTo(88L);
+        assertThat(response.getOrderNo()).isEqualTo(EXPECTED_ORDER_NO).hasSize(32);
+        assertThat(response.getBuyerId()).isEqualTo(BUYER_ID);
+        assertThat(response.getFarmerId()).isEqualTo(FARMER_ID);
+        assertThat(response.getSupplyInfoId()).isEqualTo(SUPPLY_ID);
+        assertThat(response.getOrderAmount()).isEqualByComparingTo("76.00");
+        assertThat(response.getOrderStatus()).isZero();
+        assertThat(response.getPayStatus()).isZero();
+        assertThat(response.getPayMethod()).isEqualTo("SIMULATED");
+        assertThat(response.getPayTime()).isNull();
+        assertThat(response.getCreateTime()).isEqualTo(CREATED);
+        assertThat(response.getItem().getOrderId()).isEqualTo(88L);
+        assertThat(response.getItem().getProductName()).isEqualTo("徐闻菠萝");
+        assertThat(response.getItem().getProductPrice()).isEqualByComparingTo("3.80");
+        assertThat(response.getItem().getQuantity()).isEqualByComparingTo("20.00");
+        assertThat(response.getItem().getUnit()).isEqualTo("斤");
+        assertThat(response.getItem().getSubtotal()).isEqualByComparingTo("76.00");
+
+        VirtualOrder savedOrder = capturedOrder.get();
+        VirtualOrderItem savedItem = capturedItem.get();
+        assertThat(savedOrder.getBuyerId()).isEqualTo(BUYER_ID);
+        assertThat(savedOrder.getFarmerId()).isEqualTo(FARMER_ID);
+        assertThat(savedOrder.getOrderAmount()).isEqualByComparingTo("76.00");
+        assertThat(savedOrder.getPayTime()).isNull();
+        assertThat(savedOrder.getShipTime()).isNull();
+        assertThat(savedOrder.getReceiveTime()).isNull();
+        assertThat(savedItem.getSubtotal()).isEqualByComparingTo(savedOrder.getOrderAmount());
+
+        verify(orderMapper, times(1)).insert(any(VirtualOrder.class));
+        verify(itemMapper, times(1)).insert(any(VirtualOrderItem.class));
+        verify(transactionManager).commit(any(TransactionStatus.class));
+        verify(transactionManager, never()).rollback(any(TransactionStatus.class));
+    }
+
+    @Test
+    void replaysExistingOrderForSameIdempotencyKey() {
+        VirtualOrder existing = existingOrder();
+        VirtualOrderItem existingItem = existingItem();
+        when(orderMapper.selectByOrderNo(EXPECTED_ORDER_NO)).thenReturn(existing);
+        when(itemMapper.selectByOrderId(50L)).thenReturn(existingItem);
+
+        OrderCreateResult result = service.createOrder(BUYER_ID, KEY, request("20.00"));
+
+        assertThat(result.isReplayed()).isTrue();
+        assertThat(result.getOrder().getOrderId()).isEqualTo(50L);
+        assertThat(result.getOrder().getOrderNo()).isEqualTo(EXPECTED_ORDER_NO);
+        verify(orderMapper, never()).insert(any(VirtualOrder.class));
+        verify(itemMapper, never()).insert(any(VirtualOrderItem.class));
+        verify(transactionManager, never()).getTransaction(any(TransactionDefinition.class));
+    }
+
+    @Test
+    void rejectsIdempotencyKeyReuseWithDifferentRequest() {
+        VirtualOrder existing = existingOrder();
+        when(orderMapper.selectByOrderNo(EXPECTED_ORDER_NO)).thenReturn(existing);
+        when(itemMapper.selectByOrderId(50L)).thenReturn(existingItem());
+
+        expectBusinessError(HttpStatus.CONFLICT, OrderBusinessException.CODE_IDEMPOTENCY_CONFLICT,
+                () -> service.createOrder(BUYER_ID, KEY, request("21.00")));
+
+        verify(orderMapper, never()).insert(any(VirtualOrder.class));
+    }
+
+    @Test
+    void rejectsMissingOrMalformedIdempotencyKey() {
+        expectBusinessError(HttpStatus.BAD_REQUEST,
+                OrderBusinessException.CODE_IDEMPOTENCY_KEY_REQUIRED,
+                () -> service.createOrder(BUYER_ID, null, request("20.00")));
+        expectBusinessError(HttpStatus.BAD_REQUEST,
+                OrderBusinessException.CODE_IDEMPOTENCY_KEY_REQUIRED,
+                () -> service.createOrder(BUYER_ID, "not-a-uuid", request("20.00")));
+
+        verify(orderMapper, never()).selectByOrderNo(anyString());
+    }
+
+    @Test
+    void rejectsUnauthenticatedUser() {
+        when(userMapper.selectCurrentUserById(404L)).thenReturn(null);
+
+        expectBusinessError(HttpStatus.UNAUTHORIZED, OrderBusinessException.CODE_UNAUTHENTICATED,
+                () -> service.createOrder(404L, KEY, request("20.00")));
+
+        verify(orderMapper, never()).insert(any(VirtualOrder.class));
+    }
+
+    @Test
+    void rejectsDisabledBuyer() {
+        buyer.setStatus(0);
+
+        expectBusinessError(HttpStatus.FORBIDDEN, OrderBusinessException.CODE_ACCOUNT_DISABLED,
+                () -> service.createOrder(BUYER_ID, KEY, request("20.00")));
+
+        verify(orderMapper, never()).insert(any(VirtualOrder.class));
+    }
+
+    @Test
+    void rejectsNonBuyerRole() {
+        buyer.setRole(1);
+
+        expectBusinessError(HttpStatus.FORBIDDEN, OrderBusinessException.CODE_FORBIDDEN_ROLE,
+                () -> service.createOrder(BUYER_ID, KEY, request("20.00")));
+
+        verify(orderMapper, never()).insert(any(VirtualOrder.class));
+    }
+
+    @Test
+    void rejectsInvalidBasicRequestFields() {
+        expectBusinessError(HttpStatus.BAD_REQUEST, OrderBusinessException.CODE_INVALID_REQUEST,
+                () -> service.createOrder(BUYER_ID, KEY, null));
+        OrderCreateRequest noSupply = request("20.00");
+        noSupply.setSupplyInfoId(null);
+        expectBusinessError(HttpStatus.BAD_REQUEST, OrderBusinessException.CODE_INVALID_REQUEST,
+                () -> service.createOrder(BUYER_ID, KEY, noSupply));
+
+        OrderCreateRequest blankName = request("20.00");
+        blankName.setContactName("   ");
+        expectBusinessError(HttpStatus.BAD_REQUEST, OrderBusinessException.CODE_INVALID_REQUEST,
+                () -> service.createOrder(BUYER_ID, KEY, blankName));
+
+        OrderCreateRequest longPhone = request("20.00");
+        longPhone.setContactPhone("123456789012345678901");
+        expectBusinessError(HttpStatus.BAD_REQUEST, OrderBusinessException.CODE_INVALID_REQUEST,
+                () -> service.createOrder(BUYER_ID, KEY, longPhone));
+
+        verify(orderMapper, never()).insert(any(VirtualOrder.class));
+    }
+
+    @Test
+    void rejectsNonPositiveQuantity() {
+        for (String value : new String[]{null, "0", "0.00", "-1.00"}) {
+            OrderCreateRequest request = request("20.00");
+            request.setQuantity(value == null ? null : new BigDecimal(value));
+            expectBusinessError(HttpStatus.BAD_REQUEST, OrderBusinessException.CODE_INVALID_REQUEST,
+                    () -> service.createOrder(BUYER_ID, KEY, request));
+        }
+        verify(orderMapper, never()).insert(any(VirtualOrder.class));
+    }
+
+    @Test
+    void rejectsQuantityWithMoreThanTwoDecimals() {
+        expectBusinessError(HttpStatus.BAD_REQUEST, OrderBusinessException.CODE_INVALID_REQUEST,
+                () -> service.createOrder(BUYER_ID, KEY, request("0.001")));
+        verify(orderMapper, never()).insert(any(VirtualOrder.class));
+    }
+
+    @Test
+    void rejectsQuantityAboveDecimalRange() {
+        expectBusinessError(HttpStatus.BAD_REQUEST, OrderBusinessException.CODE_INVALID_REQUEST,
+                () -> service.createOrder(BUYER_ID, KEY, request("100000000.00")));
+        verify(orderMapper, never()).insert(any(VirtualOrder.class));
+    }
+
+    @Test
+    void acceptsQuantityWithTrailingZerosAndNormalizesToTwoDecimals() {
+        OrderCreateResult result = service.createOrder(BUYER_ID, KEY, request("20.000"));
+
+        assertThat(result.getOrder().getItem().getQuantity()).isEqualByComparingTo("20.00");
+        assertThat(capturedItem.get().getQuantity().scale()).isEqualTo(2);
+    }
+
+    @Test
+    void rejectsMissingSupply() {
+        when(orderMapper.selectSupplyForOrder(SUPPLY_ID)).thenReturn(null);
+
+        expectBusinessError(HttpStatus.NOT_FOUND, OrderBusinessException.CODE_SUPPLY_NOT_FOUND,
+                () -> service.createOrder(BUYER_ID, KEY, request("20.00")));
+
+        verify(itemMapper, never()).insert(any(VirtualOrderItem.class));
+        verify(transactionManager).rollback(any(TransactionStatus.class));
+    }
+
+    @Test
+    void rejectsUnapprovedSupply() {
+        supply.setAuditStatus(0);
+        expectSupplyUnavailable();
+    }
+
+    @Test
+    void rejectsOffShelfSupply() {
+        supply.setShelfStatus(0);
+        expectSupplyUnavailable();
+    }
+
+    @Test
+    void rejectsInactiveFarmerSupply() {
+        supply.setFarmerStatus(0);
+        expectSupplyUnavailable();
+    }
+
+    @Test
+    void rejectsNonFarmerOwnerSupply() {
+        supply.setFarmerRole(3);
+        expectSupplyUnavailable();
+    }
+
+    @Test
+    void rejectsZeroNegativeOrNullSupplyPrice() {
+        supply.setPrice(BigDecimal.ZERO);
+        expectSupplyUnavailable();
+
+        when(orderMapper.selectByOrderNo(anyString())).thenReturn(null);
+        supply.setPrice(new BigDecimal("-0.01"));
+        expectSupplyUnavailable();
+
+        when(orderMapper.selectByOrderNo(anyString())).thenReturn(null);
+        supply.setPrice(null);
+        expectSupplyUnavailable();
+    }
+
+    @Test
+    void rejectsSelfPurchase() {
+        supply.setFarmerId(BUYER_ID);
+
+        expectBusinessError(HttpStatus.CONFLICT,
+                OrderBusinessException.CODE_SELF_PURCHASE_NOT_ALLOWED,
+                () -> service.createOrder(BUYER_ID, KEY, request("20.00")));
+
+        verify(orderMapper, never()).insert(any(VirtualOrder.class));
+    }
+
+    @Test
+    void rejectsAmountOverflow() {
+        supply.setPrice(new BigDecimal("99999999.99"));
+
+        expectBusinessError(HttpStatus.BAD_REQUEST, OrderBusinessException.CODE_AMOUNT_OUT_OF_RANGE,
+                () -> service.createOrder(BUYER_ID, KEY, request("99999999.99")));
+
+        verify(orderMapper, never()).insert(any(VirtualOrder.class));
+        verify(transactionManager).rollback(any(TransactionStatus.class));
+    }
+
+    @Test
+    void roundsSubtotalHalfUpAndKeepsOrderAmountConsistent() {
+        supply.setPrice(new BigDecimal("2.22"));
+
+        OrderCreateResult result = service.createOrder(BUYER_ID, KEY, request("1.11"));
+
+        assertThat(result.getOrder().getOrderAmount()).isEqualByComparingTo("2.46");
+        assertThat(result.getOrder().getItem().getSubtotal()).isEqualByComparingTo("2.46");
+        assertThat(result.getOrder().getItem().getProductPrice()).isEqualByComparingTo("2.22");
+    }
+
+    @Test
+    void trimsContactFieldsBeforePersisting() {
+        OrderCreateRequest request = request("20.00");
+        request.setContactName("  林海  ");
+        request.setContactPhone(" 13800000004 ");
+        request.setShippingAddress("  广东省湛江市赤坎区海田路 88 号  ");
+
+        OrderCreateResult result = service.createOrder(BUYER_ID, KEY, request);
+
+        assertThat(result.getOrder().getContactName()).isEqualTo("林海");
+        assertThat(result.getOrder().getContactPhone()).isEqualTo("13800000004");
+        assertThat(result.getOrder().getShippingAddress()).isEqualTo("广东省湛江市赤坎区海田路 88 号");
+    }
+
+    @Test
+    void rollsBackWhenOrderInsertAffectsNoRow() {
+        when(orderMapper.insert(any(VirtualOrder.class))).thenReturn(0);
+
+        assertThatThrownBy(() -> service.createOrder(BUYER_ID, KEY, request("20.00")))
+                .isInstanceOf(IllegalStateException.class);
+
+        verify(itemMapper, never()).insert(any(VirtualOrderItem.class));
+        verify(transactionManager).rollback(any(TransactionStatus.class));
+        verify(transactionManager, never()).commit(any(TransactionStatus.class));
+    }
+
+    @Test
+    void rollsBackWhenOrderInsertThrows() {
+        when(orderMapper.insert(any(VirtualOrder.class)))
+                .thenThrow(new DataAccessResourceFailureException("模拟订单主表插入失败"));
+
+        assertThatThrownBy(() -> service.createOrder(BUYER_ID, KEY, request("20.00")))
+                .isInstanceOf(DataAccessResourceFailureException.class);
+
+        verify(itemMapper, never()).insert(any(VirtualOrderItem.class));
+        verify(transactionManager).rollback(any(TransactionStatus.class));
+        verify(transactionManager, never()).commit(any(TransactionStatus.class));
+    }
+
+    @Test
+    void rollsBackWhenItemInsertThrows() {
+        when(itemMapper.insert(any(VirtualOrderItem.class)))
+                .thenThrow(new DataAccessResourceFailureException("模拟订单明细插入失败"));
+
+        assertThatThrownBy(() -> service.createOrder(BUYER_ID, KEY, request("20.00")))
+                .isInstanceOf(DataAccessResourceFailureException.class);
+
+        verify(orderMapper, times(1)).insert(any(VirtualOrder.class));
+        verify(transactionManager).rollback(any(TransactionStatus.class));
+        verify(transactionManager, never()).commit(any(TransactionStatus.class));
+    }
+
+    @Test
+    void rollsBackWhenItemInsertAffectsNoRow() {
+        when(itemMapper.insert(any(VirtualOrderItem.class))).thenReturn(0);
+
+        assertThatThrownBy(() -> service.createOrder(BUYER_ID, KEY, request("20.00")))
+                .isInstanceOf(IllegalStateException.class);
+
+        verify(orderMapper, times(1)).insert(any(VirtualOrder.class));
+        verify(transactionManager).rollback(any(TransactionStatus.class));
+        verify(transactionManager, never()).commit(any(TransactionStatus.class));
+    }
+
+    @Test
+    void replaysWinnerAfterDuplicateOrderNumberRace() {
+        VirtualOrder winner = existingOrder();
+        VirtualOrderItem winnerItem = existingItem();
+        when(orderMapper.selectByOrderNo(anyString())).thenReturn(null, winner);
+        when(orderMapper.insert(any(VirtualOrder.class)))
+                .thenThrow(new DuplicateKeyException("模拟订单编号唯一键冲突"));
+        when(itemMapper.selectByOrderId(50L)).thenReturn(winnerItem);
+
+        OrderCreateResult result = service.createOrder(BUYER_ID, KEY, request("20.00"));
+
+        assertThat(result.isReplayed()).isTrue();
+        assertThat(result.getOrder().getOrderId()).isEqualTo(50L);
+        verify(orderMapper, times(1)).insert(any(VirtualOrder.class));
+        verify(transactionManager).rollback(any(TransactionStatus.class));
+        verify(transactionManager, never()).commit(any(TransactionStatus.class));
+    }
+
+    @Test
+    void reportsOrderNumberConflictWhenDuplicateWinnerCannotBeLoaded() {
+        when(orderMapper.insert(any(VirtualOrder.class)))
+                .thenThrow(new DuplicateKeyException("模拟订单编号唯一键冲突"));
+
+        expectBusinessError(HttpStatus.CONFLICT,
+                OrderBusinessException.CODE_ORDER_NUMBER_CONFLICT,
+                () -> service.createOrder(BUYER_ID, KEY, request("20.00")));
+
+        verify(transactionManager).rollback(any(TransactionStatus.class));
+    }
+
+    private void expectSupplyUnavailable() {
+        expectBusinessError(HttpStatus.CONFLICT, OrderBusinessException.CODE_SUPPLY_NOT_AVAILABLE,
+                () -> service.createOrder(BUYER_ID, KEY, request("20.00")));
+        verify(orderMapper, never()).insert(any(VirtualOrder.class));
+        verify(transactionManager, atLeastOnce()).rollback(any(TransactionStatus.class));
+        verify(transactionManager, never()).commit(any(TransactionStatus.class));
+    }
+
+    private OrderBusinessException expectBusinessError(HttpStatus status, String code,
+                                                       Executable executable) {
+        try {
+            executable.execute();
+        } catch (OrderBusinessException ex) {
+            assertThat(ex.getStatus()).isEqualTo(status);
+            assertThat(ex.getCode()).isEqualTo(code);
+            assertThat(ex.getMessage()).doesNotContain("password", "jdbc:", "SQL");
+            return ex;
+        } catch (Throwable other) {
+            throw new AssertionError("期望 OrderBusinessException，但实际是 " + other, other);
+        }
+        throw new AssertionError("期望抛出 OrderBusinessException(" + code + ")");
+    }
+
+    private OrderCreateRequest request(String quantity) {
+        return new OrderCreateRequest(SUPPLY_ID, new BigDecimal(quantity), "林海",
+                "13800000004", "广东省湛江市赤坎区海田路 88 号");
+    }
+
+    private SysUser user(Long id, int role, int status) {
+        SysUser user = new SysUser();
+        user.setId(id);
+        user.setUsername("buyer01");
+        user.setRealName("林海");
+        user.setRole(role);
+        user.setStatus(status);
+        return user;
+    }
+
+    private OrderSupplySnapshot supply(int audit, int shelf, int farmerRole, int farmerStatus,
+                                       BigDecimal price) {
+        OrderSupplySnapshot snapshot = new OrderSupplySnapshot();
+        snapshot.setId(SUPPLY_ID);
+        snapshot.setFarmerId(FARMER_ID);
+        snapshot.setProductName("徐闻菠萝");
+        snapshot.setPrice(price);
+        snapshot.setUnit("斤");
+        snapshot.setAuditStatus(audit);
+        snapshot.setShelfStatus(shelf);
+        snapshot.setFarmerRole(farmerRole);
+        snapshot.setFarmerStatus(farmerStatus);
+        return snapshot;
+    }
+
+    private VirtualOrder existingOrder() {
+        VirtualOrder order = new VirtualOrder();
+        order.setId(50L);
+        order.setOrderNo(EXPECTED_ORDER_NO);
+        order.setSupplyInfoId(SUPPLY_ID);
+        order.setBuyerId(BUYER_ID);
+        order.setFarmerId(FARMER_ID);
+        order.setOrderAmount(new BigDecimal("76.00"));
+        order.setOrderStatus(0);
+        order.setPayStatus(0);
+        order.setPayMethod("SIMULATED");
+        order.setContactName("林海");
+        order.setContactPhone("13800000004");
+        order.setShippingAddress("广东省湛江市赤坎区海田路 88 号");
+        order.setCreateTime(CREATED);
+        order.setUpdateTime(CREATED);
+        return order;
+    }
+
+    private VirtualOrderItem existingItem() {
+        VirtualOrderItem item = new VirtualOrderItem();
+        item.setId(60L);
+        item.setOrderId(50L);
+        item.setSupplyInfoId(SUPPLY_ID);
+        item.setProductName("徐闻菠萝");
+        item.setProductPrice(new BigDecimal("3.80"));
+        item.setQuantity(new BigDecimal("20.00"));
+        item.setUnit("斤");
+        item.setSubtotal(new BigDecimal("76.00"));
+        item.setCreateTime(CREATED);
+        return item;
+    }
+
+    @Test
+    void orderNumberRuleIsDeterministicAndBuyerScoped() {
+        String first = VirtualOrderServiceImpl.buildOrderNumber(BUYER_ID, KEY);
+        String second = VirtualOrderServiceImpl.buildOrderNumber(BUYER_ID, KEY);
+        String anotherBuyer = VirtualOrderServiceImpl.buildOrderNumber(5L, KEY);
+
+        assertThat(first).isEqualTo(EXPECTED_ORDER_NO).hasSize(32);
+        assertThat(second).isEqualTo(first);
+        assertThat(anotherBuyer).isNotEqualTo(first);
+        assertThat(anotherBuyer).startsWith("YXNP").hasSize(32);
+    }
+}
+<<<<<<<<<< END FILE 17 >>>>>>>>>>
+
+>>>>>>>>>> BEGIN FILE 18 <<<<<<<<<<
+[18] 新增 | src/test/java/com/yxnp/controller/VirtualOrderControllerSecurityTest.java | 385 行 | 17976 字节
+SHA-256: 5F0F45F22CD8F5EB09649062D1726A12CC3B69B1E5BB0388600FEC6CC2DE29C6
+--------------------------------------------------------------------------------
+package com.yxnp.controller;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yxnp.common.ApiResponse;
+import com.yxnp.dto.OrderCreateRequest;
+import com.yxnp.dto.OrderCreateResult;
+import com.yxnp.dto.OrderDetailResponse;
+import com.yxnp.dto.OrderItemResponse;
+import com.yxnp.entity.SysUser;
+import com.yxnp.entity.VirtualOrder;
+import com.yxnp.entity.VirtualOrderItem;
+import com.yxnp.exception.GlobalExceptionHandler;
+import com.yxnp.exception.OrderBusinessException;
+import com.yxnp.mapper.SysUserMapper;
+import com.yxnp.security.AuthInterceptor;
+import com.yxnp.security.AuthSessionConstants;
+import com.yxnp.security.CsrfInterceptor;
+import com.yxnp.security.CsrfTokenManager;
+import com.yxnp.service.VirtualOrderService;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+class VirtualOrderControllerSecurityTest {
+
+    private static final String KEY = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
+
+    private static final String VALID_BODY =
+            "{\"supplyInfoId\":1,\"quantity\":20.00,\"contactName\":\"林海\","
+                    + "\"contactPhone\":\"13800000004\","
+                    + "\"shippingAddress\":\"广东省湛江市赤坎区海田路 88 号\"}";
+
+    private static final String BODY_WITH_CLIENT_IDENTITY_FIELDS =
+            "{\"supplyInfoId\":1,\"quantity\":20.00,\"contactName\":\"林海\","
+                    + "\"contactPhone\":\"13800000004\","
+                    + "\"shippingAddress\":\"广东省湛江市赤坎区海田路 88 号\","
+                    + "\"buyerId\":999,\"farmerId\":2,\"orderAmount\":0.01,"
+                    + "\"orderStatus\":4,\"payStatus\":1,\"productPrice\":0.01}";
+
+    private VirtualOrderService orderService;
+
+    private SysUserMapper sysUserMapper;
+
+    private CsrfTokenManager csrfTokenManager;
+
+    private MockMvc mockMvc;
+
+    @BeforeEach
+    void setUp() {
+        orderService = mock(VirtualOrderService.class);
+        sysUserMapper = mock(SysUserMapper.class);
+        csrfTokenManager = new CsrfTokenManager();
+        ObjectMapper objectMapper = new ObjectMapper();
+        CsrfInterceptor csrfInterceptor = new CsrfInterceptor(csrfTokenManager, objectMapper);
+        AuthInterceptor authInterceptor = new AuthInterceptor(sysUserMapper, objectMapper);
+
+        when(sysUserMapper.selectCurrentUserById(4L))
+                .thenReturn(user(4L, "buyer01", "林海", 2, 1));
+        when(sysUserMapper.selectCurrentUserById(2L))
+                .thenReturn(user(2L, "farmer01", "陈志强", 1, 1));
+        when(sysUserMapper.selectCurrentUserById(1L))
+                .thenReturn(user(1L, "admin", "系统管理员", 3, 1));
+        when(sysUserMapper.selectCurrentUserById(5L))
+                .thenReturn(user(5L, "buyer02", "吴芳", 2, 1));
+
+        mockMvc = MockMvcBuilders.standaloneSetup(new VirtualOrderController(orderService))
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .addMappedInterceptors(new String[]{"/api/**"}, csrfInterceptor, authInterceptor)
+                .build();
+        mockMvc.getDispatcherServlet().setDispatchOptionsRequest(true);
+    }
+
+    @Test
+    void buyerWithSessionAndCsrfCreatesOrderUsingTrustedIdentity() throws Exception {
+        when(orderService.createOrder(eq(4L), eq(KEY), any(OrderCreateRequest.class)))
+                .thenReturn(OrderCreateResult.created(sampleResponse()));
+        MockHttpSession session = buyerSession(4L);
+
+        MvcResult result = mockMvc.perform(post("/api/orders")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session))
+                        .header("Idempotency-Key", KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY_WITH_CLIENT_IDENTITY_FIELDS))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.code").value("OK"))
+                .andExpect(jsonPath("$.data.orderId").value(88))
+                .andExpect(jsonPath("$.data.buyerId").value(4))
+                .andExpect(jsonPath("$.data.farmerId").value(2))
+                .andExpect(jsonPath("$.data.item.productName").value("徐闻菠萝"))
+                .andReturn();
+
+        assertThat(result.getResponse().getContentType()).startsWith("application/json");
+        ArgumentCaptor<OrderCreateRequest> requestCaptor =
+                ArgumentCaptor.forClass(OrderCreateRequest.class);
+        verify(orderService).createOrder(eq(4L), eq(KEY), requestCaptor.capture());
+        OrderCreateRequest captured = requestCaptor.getValue();
+        assertThat(captured.getSupplyInfoId()).isEqualTo(1L);
+        assertThat(captured.getQuantity()).isEqualByComparingTo("20.00");
+        assertThat(captured.getContactName()).isEqualTo("林海");
+        assertThat(captured.getContactPhone()).isEqualTo("13800000004");
+        assertThat(captured.getShippingAddress()).isEqualTo("广东省湛江市赤坎区海田路 88 号");
+    }
+
+    @Test
+    void replayUsesHttp200InsteadOf201() throws Exception {
+        when(orderService.createOrder(eq(4L), eq(KEY), any(OrderCreateRequest.class)))
+                .thenReturn(OrderCreateResult.created(sampleResponse()))
+                .thenReturn(OrderCreateResult.replayed(sampleResponse()));
+        MockHttpSession session = buyerSession(4L);
+
+        mockMvc.perform(post("/api/orders")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session))
+                        .header("Idempotency-Key", KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_BODY))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.message").value("订单创建成功"))
+                .andExpect(jsonPath("$.data.orderId").value(88));
+
+        mockMvc.perform(post("/api/orders")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session))
+                        .header("Idempotency-Key", KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_BODY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("订单已创建，返回原订单"))
+                .andExpect(jsonPath("$.data.orderId").value(88));
+    }
+
+    @Test
+    void anonymousRequestWithoutCsrfIsRejectedBeforeAuthAndController() throws Exception {
+        mockMvc.perform(post("/api/orders")
+                        .header("Idempotency-Key", KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_BODY))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+
+        verify(orderService, never()).createOrder(any(), anyString(), any());
+        verify(sysUserMapper, never()).selectCurrentUserById(anyLong());
+    }
+
+    @Test
+    void anonymousRequestWithCsrfTokenIsRejectedByAuthInterceptor() throws Exception {
+        MockHttpSession session = csrfOnlySession();
+
+        mockMvc.perform(post("/api/orders")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session))
+                        .header("Idempotency-Key", KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_BODY))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+
+        verify(orderService, never()).createOrder(any(), anyString(), any());
+    }
+
+    @Test
+    void authenticatedBuyerWithoutCsrfIsRejectedBeforeController() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(AuthSessionConstants.AUTH_USER_ID, 4L);
+
+        mockMvc.perform(post("/api/orders")
+                        .session(session)
+                        .header("Idempotency-Key", KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_BODY))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+
+        verify(orderService, never()).createOrder(any(), anyString(), any());
+    }
+
+    @Test
+    void farmerIsRejectedByRequireRoleBeforeController() throws Exception {
+        MockHttpSession session = buyerSession(2L);
+
+        mockMvc.perform(post("/api/orders")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session))
+                        .header("Idempotency-Key", KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_BODY))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+        verify(orderService, never()).createOrder(any(), anyString(), any());
+    }
+
+    @Test
+    void administratorIsRejectedByRequireRoleBeforeController() throws Exception {
+        MockHttpSession session = buyerSession(1L);
+
+        mockMvc.perform(post("/api/orders")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session))
+                        .header("Idempotency-Key", KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_BODY))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+        verify(orderService, never()).createOrder(any(), anyString(), any());
+    }
+
+    @Test
+    void disabledBuyerIsRejectedBeforeController() throws Exception {
+        SysUser disabled = user(4L, "buyer01", "林海", 2, 0);
+        when(sysUserMapper.selectCurrentUserById(4L)).thenReturn(disabled);
+        MockHttpSession session = buyerSession(4L);
+
+        mockMvc.perform(post("/api/orders")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session))
+                        .header("Idempotency-Key", KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_BODY))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCOUNT_DISABLED"));
+
+        verify(orderService, never()).createOrder(any(), anyString(), any());
+    }
+
+    @Test
+    void missingOrInvalidIdempotencyKeyReturnsJson400WithoutInsert() throws Exception {
+        MockHttpSession session = buyerSession(4L);
+        when(orderService.createOrder(eq(4L), eq(null), any(OrderCreateRequest.class)))
+                .thenThrow(OrderBusinessException.badRequest(
+                        OrderBusinessException.CODE_IDEMPOTENCY_KEY_REQUIRED,
+                        "缺少请求头 Idempotency-Key，需为 UUID"));
+
+        mockMvc.perform(post("/api/orders")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_BODY))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REQUIRED"));
+    }
+
+    @Test
+    void orderBusinessErrorStatusAndCodeArePreservedByGlobalHandler() throws Exception {
+        MockHttpSession session = buyerSession(4L);
+        when(orderService.createOrder(eq(4L), eq(KEY), any(OrderCreateRequest.class)))
+                .thenThrow(OrderBusinessException.conflict(
+                        OrderBusinessException.CODE_IDEMPOTENCY_CONFLICT,
+                        "相同 Idempotency-Key 对应的请求内容不一致"));
+
+        mockMvc.perform(post("/api/orders")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session))
+                        .header("Idempotency-Key", KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_BODY))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("IDEMPOTENCY_CONFLICT"))
+                .andExpect(jsonPath("$.data").doesNotExist());
+    }
+
+    @Test
+    void requestDtoDoesNotExposeServerControlledIdentityOrAmountFields() {
+        assertThat(OrderCreateRequest.class.getDeclaredFields())
+                .extracting("name")
+                .containsExactlyInAnyOrder("supplyInfoId", "quantity", "contactName",
+                        "contactPhone", "shippingAddress");
+    }
+
+    @Test
+    void controllerMethodRequiresBuyerRoleAnnotation() throws Exception {
+        com.yxnp.security.RequireRole role = VirtualOrderController.class
+                .getMethod("createOrder", com.yxnp.security.LoginUser.class, String.class,
+                        OrderCreateRequest.class)
+                .getAnnotation(com.yxnp.security.RequireRole.class);
+        assertThat(role).isNotNull();
+        assertThat(role.value()).containsExactly(2);
+    }
+
+    @Test
+    void securityErrorBodiesDoNotExposeSessionIdOrServerDetails() throws Exception {
+        MockHttpSession session = csrfOnlySession();
+        MvcResult result = mockMvc.perform(post("/api/orders")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session))
+                        .header("Idempotency-Key", KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_BODY))
+                .andExpect(status().isUnauthorized())
+                .andReturn();
+        String body = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(body).doesNotContain(session.getId(), "password", "SQL", "jdbc:", "Exception");
+        assertThat(new ObjectMapper().readTree(body).get("data").isNull()).isTrue();
+    }
+
+    private MockHttpSession buyerSession(Long userId) {
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(AuthSessionConstants.AUTH_USER_ID, userId);
+        csrfTokenManager.getOrCreateToken(session);
+        return session;
+    }
+
+    private MockHttpSession csrfOnlySession() {
+        MockHttpSession session = new MockHttpSession();
+        csrfTokenManager.getOrCreateToken(session);
+        return session;
+    }
+
+    private String csrfOf(MockHttpSession session) {
+        return (String) session.getAttribute(AuthSessionConstants.AUTH_CSRF_TOKEN);
+    }
+
+    private SysUser user(Long id, String username, String realName, int role, int status) {
+        SysUser user = new SysUser();
+        user.setId(id);
+        user.setUsername(username);
+        user.setRealName(realName);
+        user.setRole(role);
+        user.setStatus(status);
+        return user;
+    }
+
+    private OrderDetailResponse sampleResponse() {
+        LocalDateTime now = LocalDateTime.of(2026, 12, 22, 14, 0, 0);
+        VirtualOrder order = new VirtualOrder();
+        order.setId(88L);
+        order.setOrderNo("YXNPFF072D2A9CE5130BCC9741B1C129");
+        order.setSupplyInfoId(1L);
+        order.setBuyerId(4L);
+        order.setFarmerId(2L);
+        order.setOrderAmount(new BigDecimal("76.00"));
+        order.setOrderStatus(0);
+        order.setPayStatus(0);
+        order.setPayMethod("SIMULATED");
+        order.setContactName("林海");
+        order.setContactPhone("13800000004");
+        order.setShippingAddress("广东省湛江市赤坎区海田路 88 号");
+        order.setCreateTime(now);
+        order.setUpdateTime(now);
+        VirtualOrderItem item = new VirtualOrderItem();
+        item.setId(99L);
+        item.setOrderId(88L);
+        item.setSupplyInfoId(1L);
+        item.setProductName("徐闻菠萝");
+        item.setProductPrice(new BigDecimal("3.80"));
+        item.setQuantity(new BigDecimal("20.00"));
+        item.setUnit("斤");
+        item.setSubtotal(new BigDecimal("76.00"));
+        item.setCreateTime(now);
+        OrderItemResponse itemResponse = OrderItemResponse.from(item);
+        return new OrderDetailResponse(88L, order.getOrderNo(), 1L, 4L, 2L,
+                new BigDecimal("76.00"), 0, 0, "SIMULATED", null, "林海",
+                "13800000004", "广东省湛江市赤坎区海田路 88 号", null, null,
+                now, now, itemResponse);
+    }
+}
+<<<<<<<<<< END FILE 18 >>>>>>>>>>
+
+================================================================================
+全文结束（共 18 个文件）
+================================================================================

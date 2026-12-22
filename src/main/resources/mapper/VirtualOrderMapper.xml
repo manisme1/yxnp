@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yxnp.mapper.VirtualOrderMapper">
+
+    <resultMap id="VirtualOrderResultMap" type="com.yxnp.entity.VirtualOrder">
+        <id property="id" column="id"/>
+        <result property="orderNo" column="order_no"/>
+        <result property="supplyInfoId" column="supply_info_id"/>
+        <result property="buyerId" column="buyer_id"/>
+        <result property="farmerId" column="farmer_id"/>
+        <result property="orderAmount" column="order_amount"/>
+        <result property="orderStatus" column="order_status"/>
+        <result property="payStatus" column="pay_status"/>
+        <result property="payMethod" column="pay_method"/>
+        <result property="payTime" column="pay_time"/>
+        <result property="contactName" column="contact_name"/>
+        <result property="contactPhone" column="contact_phone"/>
+        <result property="shippingAddress" column="shipping_address"/>
+        <result property="shipTime" column="ship_time"/>
+        <result property="receiveTime" column="receive_time"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, order_no, supply_info_id, buyer_id, farmer_id, order_amount,
+        order_status, pay_status, pay_method, pay_time, contact_name,
+        contact_phone, shipping_address, ship_time, receive_time,
+        create_time, update_time
+    </sql>
+
+    <insert id="insert" parameterType="com.yxnp.entity.VirtualOrder"
+            useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO virtual_order
+            (order_no, supply_info_id, buyer_id, farmer_id, order_amount,
+             order_status, pay_status, pay_method, pay_time, contact_name,
+             contact_phone, shipping_address, ship_time, receive_time)
+        VALUES
+            (#{orderNo,jdbcType=VARCHAR}, #{supplyInfoId,jdbcType=BIGINT},
+             #{buyerId,jdbcType=BIGINT}, #{farmerId,jdbcType=BIGINT},
+             #{orderAmount,jdbcType=DECIMAL}, #{orderStatus,jdbcType=TINYINT},
+             #{payStatus,jdbcType=TINYINT}, #{payMethod,jdbcType=VARCHAR},
+             #{payTime,jdbcType=TIMESTAMP}, #{contactName,jdbcType=VARCHAR},
+             #{contactPhone,jdbcType=VARCHAR}, #{shippingAddress,jdbcType=VARCHAR},
+             #{shipTime,jdbcType=TIMESTAMP}, #{receiveTime,jdbcType=TIMESTAMP})
+    </insert>
+
+    <select id="selectById" parameterType="java.lang.Long" resultMap="VirtualOrderResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM virtual_order
+        WHERE id = #{id,jdbcType=BIGINT}
+    </select>
+
+    <select id="selectByOrderNo" parameterType="java.lang.String" resultMap="VirtualOrderResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM virtual_order
+        WHERE order_no = #{orderNo,jdbcType=VARCHAR}
+    </select>
+
+    <select id="selectSupplyForOrder" parameterType="java.lang.Long"
+            resultType="com.yxnp.dto.OrderSupplySnapshot">
+        SELECT
+            s.id AS id,
+            s.farmer_id AS farmerId,
+            s.product_name AS productName,
+            s.price AS price,
+            s.unit AS unit,
+            s.audit_status AS auditStatus,
+            s.shelf_status AS shelfStatus,
+            f.role AS farmerRole,
+            f.status AS farmerStatus
+        FROM supply_info s
+        INNER JOIN sys_user f ON f.id = s.farmer_id
+        WHERE s.id = #{supplyInfoId,jdbcType=BIGINT}
+        LOCK IN SHARE MODE
+    </select>
+
+</mapper>

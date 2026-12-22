@@ -1,0 +1,259 @@
+粤乡农品农产品供需对接管理系统
+第四阶段第4项：独立 MySQL 测试环境建设报告（阶段 B）
+生成日期：2026-12-22
+项目目录：C:\Users\HUAWEI\IdeaProjects\yxnp
+
+======================================================================
+0. 阶段 B 结论
+======================================================================
+阶段 B 已完成，未发现阻断项，可以进入阶段 C 真实 MySQL 集成验收。
+
+- 已创建独立测试数据库：yxnp_order_test。
+  字符集 utf8mb4，排序规则 utf8mb4_general_ci，与演示库 yxnp 完全独立。
+- 已创建专用测试账号：yxnp_order_tester。
+  仅授予 yxnp_order_test.* 的 SELECT、INSERT 权限；无全局权限、无 GRANT OPTION、无 yxnp 权限。
+- 已使用与 sql/02_create_tables.sql 等价的结构建立七张表：
+  sys_user、product_category、supply_info、purchase_demand、consult_message、virtual_order、virtual_order_item。
+- 七张表核验：7 张表、81 个字段、12 个外键、4 个业务唯一索引；全部 InnoDB，排序规则均为 utf8mb4_general_ci。
+- 已插入带 TEST_ORDER_ 标识的专用测试数据：3 个用户、1 个分类、5 条供应信息；
+  测试开始前 virtual_order=0、virtual_order_item=0。
+- 已验证测试账号连接的是 yxnp_order_test，且不能读取 yxnp.sys_user。
+- 没有修改原始 SQL、生产源码、pom.xml、application.yml、Git 历史或 MySQL 全局配置。
+- 没有执行过 DROP DATABASE，没有删除或覆盖同名数据库。
+- 本报告不记录任何数据库连接口令。
+
+======================================================================
+1. 数据库创建结果
+======================================================================
+数据库名：yxnp_order_test
+字符集：utf8mb4
+排序规则：utf8mb4_general_ci
+存储引擎：InnoDB（七张业务表）
+创建前检查：yxnp_order_test 不存在；yxnp_order_tester 不存在。
+创建方式：只读检查后，由 MySQL root 仅执行测试环境管理所需的 CREATE DATABASE、CREATE USER、GRANT 和测试库初始化。
+测试库没有复制 yxnp 的演示数据；没有执行过 DROP DATABASE。
+当前库清单（测试后复核）：information_schema、mysql、performance_schema、sys、yxnp、yxnp_order_test。
+
+======================================================================
+2. 测试账号与权限清单
+======================================================================
+账号名：yxnp_order_tester
+实际创建了两个本地登录来源，以便 JDBC 的 127.0.0.1 与本地连接均受控：
+  'yxnp_order_tester'@'127.0.0.1'
+  'yxnp_order_tester'@'localhost'
+账号口令为测试专用随机口令，仅在临时环境变量/临时文件中使用，未写入项目文件、Git、报告或终端输出。
+
+SHOW GRANTS FOR 'yxnp_order_tester'@'127.0.0.1'：
+  GRANT USAGE ON *.* TO 'yxnp_order_tester'@'127.0.0.1'
+  GRANT SELECT, INSERT ON `yxnp_order_test`.* TO 'yxnp_order_tester'@'127.0.0.1'
+
+SHOW GRANTS FOR 'yxnp_order_tester'@'localhost'：
+  GRANT USAGE ON *.* TO 'yxnp_order_tester'@'localhost'
+  GRANT SELECT, INSERT ON `yxnp_order_test`.* TO 'yxnp_order_tester'@'localhost'
+
+权限最小化检查（root 查询 mysql.db）：
+  Db=yxnp_order_test, User=yxnp_order_tester, Host=127.0.0.1：
+    Select_priv=Y, Insert_priv=Y, Update_priv=N, Delete_priv=N,
+    Create_priv=N, Drop_priv=N, Grant_priv=N
+  Db=yxnp_order_test, User=yxnp_order_tester, Host=localhost：
+    同上。
+  mysql.tables_priv 中该账号记录数：0。
+  mysql.columns_priv 中该账号记录数：0。
+未授予全局权限（仅隐式 USAGE）、GRANT OPTION、CREATE/DROP/ALTER、UPDATE、DELETE，也未授予 yxnp 或任何其他业务库的权限。
+
+======================================================================
+3. 七张表结构初始化与核验
+======================================================================
+结构来源：sql/02_create_tables.sql。
+测试初始化文件：sql/test/01_create_test_tables.sql（13905 字节）。
+- 只把 USE 目标固定为 yxnp_order_test；七张表定义、字段、类型、默认值、中文注释、主键、外键、索引均与正式项目 SQL 一致。
+- 原始 sql/01_create_database.sql、sql/02_create_tables.sql、sql/03_demo_data.sql 未修改。
+- 使用 CREATE TABLE IF NOT EXISTS；没有 DROP 或覆盖已有表。
+- 没有对七张业务表结构做适配性修改；没有增加库存字段、支付字段或其他业务扩展字段。
+
+执行结果核验：
+  表数量：7
+  BASE TABLE：consult_message、product_category、purchase_demand、supply_info、sys_user、virtual_order、virtual_order_item
+  字段数：81
+  外键约束：12
+  非主键唯一索引：4
+  触发器（初始化完成时）：0
+  ENGINE：全部 InnoDB
+  TABLE_COLLATION：全部 utf8mb4_general_ci
+  yxnp_order_test 字符集：utf8mb4 / utf8mb4_general_ci
+
+订单相关关键约束：
+  virtual_order：主键 id；唯一索引 uk_virtual_order_order_no(order_no)；
+    supply_info_id、buyer_id、farmer_id、order_status、pay_status 等索引；
+    supply_info_id、buyer_id、farmer_id 三个外键。
+  virtual_order_item：主键 id；唯一索引 uk_virtual_order_item_order_id(order_id)（保证一单一明细）；
+    supply_info_id 索引；order_id、supply_info_id 两个外键；外键 ON DELETE RESTRICT。
+  主表与明细的金额、单价为 DECIMAL，订单状态和支付状态使用 tinyint，具体值与正式 SQL 一致。
+
+本次用于核验的 SQL 方向：
+  SELECT TABLE_NAME, ENGINE, TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA='yxnp_order_test';
+  SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='yxnp_order_test';
+  SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='yxnp_order_test' AND CONSTRAINT_TYPE='FOREIGN KEY';
+  SELECT COUNT(DISTINCT INDEX_NAME) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='yxnp_order_test' AND NON_UNIQUE=0 AND INDEX_NAME<>'PRIMARY';
+
+======================================================================
+4. 测试数据方案与清单
+======================================================================
+数据前缀：TEST_ORDER_；主键从 20001 起，与 yxnp 演示数据的 ID 区间完全分离。
+种子文件：sql/test/02_seed_test_data.sql（2561 字节）。
+登录密码使用 BCrypt（$2a$10$，60 位）保存，测试口令为独立随机口令，不保存明文，不复用真实用户/演示用户密码。
+种子文件中的 BCrypt 哈希由 Spring Security Crypto 的 BCryptPasswordEncoder 生成。
+
+sys_user（3 条，均 status=1）：
+  20001  TEST_ORDER_buyer    采购商  role=2  TEST_ORDER_采购商  19900002001
+  20002  TEST_ORDER_farmer   农户    role=1  TEST_ORDER_农户    19900002002
+  20003  TEST_ORDER_admin    管理员  role=3  TEST_ORDER_管理员  19900002003
+  password 列均为 60 位 BCrypt 哈希，前缀 $2a$10$。
+
+product_category（1 条）：
+  20001  TEST_ORDER_测试分类  sort_order=900  status=1
+
+supply_info（5 条，farmer_id 均为 20002，category_id 均为 20001）：
+  20001  TEST_ORDER_红富士苹果   price=10.00  单位=箱   audit_status=1  shelf_status=1  有效在售
+  20002  TEST_ORDER_待审核梨     price=8.00   单位=箱   audit_status=0  shelf_status=1  待审核
+  20003  TEST_ORDER_已驳回香蕉   price=6.50   单位=箱   audit_status=2  shelf_status=1  已驳回
+  20004  TEST_ORDER_已下架葡萄   price=15.00  单位=箱   audit_status=1  shelf_status=0  已下架
+  20005  TEST_ORDER_故障注入大米 price=5.50   单位=袋   audit_status=1  shelf_status=1  故障注入专用有效商品
+
+purchase_demand：0 条；consult_message：0 条；virtual_order：0 条；virtual_order_item：0 条。
+初始数据基线（阶段 B 完成、阶段 C 开始前）：
+  sys_user=3, product_category=1, supply_info=5,
+  purchase_demand=0, consult_message=0, virtual_order=0, virtual_order_item=0。
+
+测试数据均保留在 yxnp_order_test 中；阶段 C 结束后最终状态见《第四阶段第4项_订单创建真实MySQL集成最终验收报告.txt》。
+阶段 C 的测试数据累计为 virtual_order=62、virtual_order_item=62、SUM(order_amount)=1510.00；
+这些是多次实际测试运行（含早期测试客户端问题修复轮次）产生的真实测试数据，未执行 DELETE/TRUNCATE 清理。
+
+======================================================================
+5. 独立测试配置
+======================================================================
+文件：src/test/resources/application-test.yml（620 字节）
+SHA-256：8A4851B379D1F73CDAA031E945BF7C7F246AE6301E3A0A7A3B77D45364F33AC1
+仅在 @ActiveProfiles("test") 时加载，不激活时不影响正常 Spring Boot 启动。
+
+关键配置：
+  spring.datasource.url：
+    jdbc:mysql://127.0.0.1:3306/yxnp_order_test?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+  spring.datasource.username：yxnp_order_tester
+  spring.datasource.password：${YXNP_TEST_DB_PASSWORD}
+  spring.datasource.driver-class-name：com.mysql.cj.jdbc.Driver
+  hikari.pool-name：YxnpOrderTestHikariPool
+  hikari.maximum-pool-size：10
+  spring.sql.init.mode：never
+未修改 src/main/resources/application.yml，未修改 pom.xml，未将密码写入任何 YAML。
+
+数据库安全断言（只存在于测试代码）：
+  src/test/java/com/yxnp/integration/OrderMySqlIT.java 的 IsolationGuardConfig（ApplicationRunner）在 Spring 上下文启动时
+  用 JDBC 执行 SELECT DATABASE() 和 SELECT CURRENT_USER()，要求
+  database=yxnp_order_test 且 current_user 以 yxnp_order_tester@ 开头，否则抛 IllegalStateException，测试上下文无法启动。
+  @BeforeAll 再次断言 database 和 current_user；test01 再次执行 SELECT DATABASE()、SELECT CURRENT_USER()、USER()、SHOW GRANTS。
+  断言失败时不会继续执行订单测试。
+
+实际启动断言证据（最终集成测试日志 ORDER_IT_STARTUP_GUARD）：
+  database=yxnp_order_test current_user=yxnp_order_tester@127.0.0.1
+模拟连接参数：
+  应用账号为 yxnp_order_tester，JDBC 使用 127.0.0.1；MySQL 返回 current_user=yxnp_order_tester@127.0.0.1，
+  USER()=yxnp_order_tester@localhost。测试期间没有使用 root 作为 Spring Boot 数据源账号。
+
+======================================================================
+6. 数据库隔离验证结果
+======================================================================
+6.1 专用测试账号实际连接与身份
+  SELECT DATABASE()       => yxnp_order_test
+  SELECT CURRENT_USER()   => yxnp_order_tester@127.0.0.1
+  SELECT USER()           => yxnp_order_tester@localhost
+
+6.2 实际权限（SHOW GRANTS）
+  只有：
+    GRANT USAGE ON *.* TO 'yxnp_order_tester'@'127.0.0.1'
+    GRANT SELECT, INSERT ON `yxnp_order_test`.* TO 'yxnp_order_tester'@'127.0.0.1'
+  无 GRANT OPTION、无其他数据库权限。
+  （@localhost 账号同样只有 USAGE 和 yxnp_order_test.* 的 SELECT、INSERT。）
+
+6.3 访问 yxnp 的实际权限测试
+  使用 yxnp_order_tester 连接后执行：
+    SELECT COUNT(*) FROM yxnp.sys_user;
+  实际结果：
+    ERROR 1142 (42000): SELECT command denied to user 'yxnp_order_tester'@'localhost' for table 'sys_user'
+  测试账号不能读取 yxnp 的任何表；从 mysql.db 看其对 yxnp 没有任何库级权限，
+  对 yxnp 没有 UPDATE、DELETE、CREATE、DROP、ALTER 权限，因此不能修改或删除 yxnp 数据。
+  未对 yxnp 发起任何写尝试。
+
+6.4 可以访问测试库
+  已实际查询 yxnp_order_test 的七张表，读取到测试用户、测试分类、测试商品；
+  阶段 C 中真实应用使用 yxnp_order_tester 通过 MyBatis 对 yxnp_order_test.virtual_order、virtual_order_item
+  完成 INSERT，证实授权范围内的测试写入可用。
+
+6.5 隔离结论
+  PASS。测试应用只连接 yxnp_order_test；测试账号只能访问 yxnp_order_test；
+  没有授予 yxnp 权限；未使用 root 运行 Spring Boot 或执行订单创建测试。
+  root 仅用于数据库创建、账号授权、测试种子初始化、故障注入触发器管理和只读基线核验。
+
+======================================================================
+7. 测试数据库初始数据基线（B 阶段完成时）
+======================================================================
+记录文件（临时证据目录）：
+  C:\Users\HUAWEI\AppData\Local\Temp\dsh-QqATMY\yxnp-integration-20261222\test-data-baseline.txt
+  C:\Users\HUAWEI\AppData\Local\Temp\dsh-QqATMY\yxnp-integration-20261222\tester-after-final.txt
+  C:\Users\HUAWEI\AppData\Local\Temp\dsh-QqATMY\yxnp-integration-20261222\after-all-baselines.txt
+
+计数：
+  sys_user=3
+  product_category=1
+  supply_info=5
+  purchase_demand=0
+  consult_message=0
+  virtual_order=0
+  virtual_order_item=0
+  SUM(order_amount)=0.00
+  SUM(subtotal)=0.00
+
+测试库最终（阶段 C 完成后）：
+  sys_user=3
+  product_category=1
+  supply_info=5
+  purchase_demand=0
+  consult_message=0
+  virtual_order=62
+  virtual_order_item=62
+  SUM(order_amount)=1510.00
+  CHECKSUM TABLE yxnp_order_test.sys_user=4254116710
+  CHECKSUM TABLE yxnp_order_test.supply_info=1358603421
+  CHECKSUM TABLE yxnp_order_test.virtual_order=202635800
+  CHECKSUM TABLE yxnp_order_test.virtual_order_item=1427863271
+  information_schema.TRIGGERS（yxnp_order_test）=0
+
+======================================================================
+8. Git 变化
+======================================================================
+任务开始时：分支 dev4-4；HEAD 11abba0c263e9d58f61ee538cf1576e79837eced。
+开始前 git status --short --untracked-files=all 已包含：
+  M src/main/java/com/yxnp/exception/GlobalExceptionHandler.java
+  以及此前工作区已有的订单模块 17 个未跟踪文件、两个根目录 TXT 审核文档。
+这些已有内容未被覆盖、删除或还原。
+
+阶段 B 新增的文件（均由本任务创建）：
+  docs/第四阶段第4项_独立MySQL测试环境准备报告.txt
+  docs/第四阶段第4项_独立MySQL测试环境建设报告.txt（本报告）
+  sql/test/01_create_test_tables.sql
+  sql/test/02_seed_test_data.sql
+  src/test/resources/application-test.yml
+  src/test/java/com/yxnp/integration/OrderMySqlIT.java
+修改文件：无（未修改生产源码、pom、application.yml 或原始 SQL）。
+删除文件：无。
+未执行 git add、commit、push、merge、rebase、reset、clean、restore、checkout。
+
+======================================================================
+9. 未解决问题 / 阻断项
+======================================================================
+阶段 B 无未解决问题，无阻断项。
+说明：测试账号拥有 yxnp_order_test.* 的 SELECT、INSERT，范围是整个独立测试库；
+未授予 yxnp 或其他库的权限，也未授予 UPDATE/DELETE/DDL/GRANT OPTION。
+测试数据按要求保留，未做 DELETE/TRUNCATE；临时故障注入触发器由阶段 C 创建并在测试后删除。
+阶段 C 的真实 MySQL 集成验收结果见：
+  docs\第四阶段第4项_订单创建真实MySQL集成最终验收报告.txt

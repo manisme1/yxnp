@@ -1,0 +1,445 @@
+粤乡农品农产品供需对接管理系统
+第四阶段第4项：订单创建真实 MySQL 集成最终验收报告
+生成日期：2026-12-22
+项目目录：C:\Users\HUAWEI\IdeaProjects\yxnp
+
+======================================================================
+0. 最终结论（摘要）
+======================================================================
+验收建议：建议通过第四阶段第4项（订单创建）真实 MySQL 集成验收。
+本次授权范围内的真实订单创建、商品有效性、身份权限、数量与金额校验、快照保存、
+事务一致性、事务回滚、幂等、并发和数据完整性测试均取得实际通过证据；数据库隔离和
+演示库保护证据完整；未发现阻断项。
+
+关键数字：
+  真实 MySQL 集成测试：12 个测试方法，12 PASS，0 FAIL，0 ERROR，0 SKIPPED，Maven 退出码 0。
+  原有默认自动化单元测试：81 个测试，81 PASS，0 FAIL，0 ERROR，0 SKIPPED，Maven 退出码 0。
+  独立测试库 yxnp_order_test 最终：virtual_order=62，virtual_order_item=62，SUM(order_amount)=1510.00。
+  演示库 yxnp：7 张业务表记录数保持 5/5/6/3/3/5/5，SUM(order_amount)=458.00，
+  四张关键表 CHECKSUM 与任务开始前完全一致；没有执行任何写入 yxnp 的操作。
+  本轮未修改任何生产业务代码；新增代码均为测试代码/测试配置/测试 SQL/报告。
+  本轮没有 git add、commit、push、merge、rebase、reset、clean、restore 或 checkout。
+
+======================================================================
+1. 环境信息
+======================================================================
+操作系统：Windows 10（PowerShell）
+JDK：1.8.0_261（D:\jdk8）
+Maven：3.6.3（D:\maven363-iot，JAVA_HOME=d:/jdk8）
+Spring Boot：2.7.18
+MyBatis Starter：2.3.2
+MySQL Server：5.7.33（MySQL Community Server）
+MySQL 客户端：D:\mysql57\bin\mysql.exe（5.7.33）
+Thymeleaf：由 Spring Boot 2.7.18 管理
+测试数据库名：yxnp_order_test
+测试数据库字符集/排序规则：utf8mb4 / utf8mb4_general_ci
+测试账号：yxnp_order_tester（@127.0.0.1 和 @localhost 两个本地来源，权限相同）
+演示数据库名：yxnp（仅只读核验，未修改）
+Git 分支：dev4-4
+HEAD：11abba0c263e9d58f61ee538cf1576e79837eced
+远程仓库：origin https://github.com/manisme1/yxnp
+说明：本报告不记录任何数据库连接口令。
+
+======================================================================
+2. 文件变更
+======================================================================
+任务开始前已有的工作区变化（不属于本次新增）：
+  M src/main/java/com/yxnp/exception/GlobalExceptionHandler.java
+  ?? src/main/java/com/yxnp/controller/VirtualOrderController.java
+  ?? src/main/java/com/yxnp/dto/OrderCreateRequest.java
+  ?? src/main/java/com/yxnp/dto/OrderCreateResult.java
+  ?? src/main/java/com/yxnp/dto/OrderDetailResponse.java
+  ?? src/main/java/com/yxnp/dto/OrderItemResponse.java
+  ?? src/main/java/com/yxnp/dto/OrderSupplySnapshot.java
+  ?? src/main/java/com/yxnp/entity/VirtualOrder.java
+  ?? src/main/java/com/yxnp/entity/VirtualOrderItem.java
+  ?? src/main/java/com/yxnp/exception/OrderBusinessException.java
+  ?? src/main/java/com/yxnp/mapper/VirtualOrderItemMapper.java
+  ?? src/main/java/com/yxnp/mapper/VirtualOrderMapper.java
+  ?? src/main/java/com/yxnp/service/VirtualOrderService.java
+  ?? src/main/java/com/yxnp/service/impl/VirtualOrderServiceImpl.java
+  ?? src/main/resources/mapper/VirtualOrderItemMapper.xml
+  ?? src/main/resources/mapper/VirtualOrderMapper.xml
+  ?? src/test/java/com/yxnp/controller/VirtualOrderControllerSecurityTest.java
+  ?? src/test/java/com/yxnp/service/impl/VirtualOrderServiceImplTest.java
+  ?? 第四阶段第3项第二批_登录鉴权完整代码.txt
+  ?? 第四阶段第4项_订单完整代码汇总.txt
+  这些已有内容未被覆盖、删除或还原。
+
+本次新增文件（7 个）：
+  docs/第四阶段第4项_独立MySQL测试环境准备报告.txt（阶段 A）
+  docs/第四阶段第4项_独立MySQL测试环境建设报告.txt（阶段 B）
+  docs/第四阶段第4项_订单创建真实MySQL集成最终验收报告.txt（本报告）
+  sql/test/01_create_test_tables.sql
+  sql/test/02_seed_test_data.sql
+  src/test/resources/application-test.yml
+  src/test/java/com/yxnp/integration/OrderMySqlIT.java
+
+本次修改文件：无。
+本次删除文件：0。
+上述新增中，前 6 个文件在阶段 B 结束前产生；OrderMySqlIT.java 是本轮专门编写的真实 MySQL 集成测试。
+没有修改生产 Java 源码、pom.xml、src/main/resources/application.yml、原始三个 SQL 初始化文件或登录鉴权模块。
+
+部分关键新增文件的 SHA-256（改动完成后计算）：
+  sql/test/01_create_test_tables.sql  495043BE8F526581131B4C98C9C3D424E34F8A5767607F8BFD679471EAA26855
+  sql/test/02_seed_test_data.sql      CEA7F62283B9E767E44B996D49DEA4506EAEED6639833B148828F292A88EA891
+  src/test/resources/application-test.yml  8A4851B379D1F73CDAA031E945BF7C7F246AE6301E3A0A7A3B77D45364F33AC1
+  src/test/java/com/yxnp/integration/OrderMySqlIT.java  6C85D3EE4AEC30DF10E4C718B4B95312897538D63DA6116DCBB38141EEB9EB94
+
+======================================================================
+3. 数据库环境
+======================================================================
+3.1 独立测试数据库创建结果
+  已创建 yxnp_order_test，字符集 utf8mb4，排序规则 utf8mb4_general_ci，与 yxnp 完全独立。
+  创建前已确认不存在同名数据库；没有执行 DROP DATABASE 或覆盖已有库。
+  当前数据库清单：information_schema、mysql、performance_schema、sys、yxnp、yxnp_order_test。
+
+3.2 专用测试账号及权限
+  yxnp_order_tester 已创建，登录来源为 @127.0.0.1 和 @localhost（权限相同）。
+  权限只有：
+    GRANT USAGE ON *.* TO 'yxnp_order_tester'@'127.0.0.1'
+    GRANT SELECT, INSERT ON `yxnp_order_test`.* TO 'yxnp_order_tester'@'127.0.0.1'
+  以及同样内容的 @localhost 版本。
+  无 GRANT OPTION，无全局业务权限，无其他数据库权限，无 UPDATE/DELETE/CREATE/DROP/ALTER 权限。
+  口令是独立随机测试口令，通过临时环境变量注入，未写入项目文件、Git、application-test.yml、报告或终端输出。
+
+3.3 权限隔离证据
+  tester 实际查询：
+    SELECT DATABASE()      => yxnp_order_test
+    SELECT CURRENT_USER()  => yxnp_order_tester@127.0.0.1
+    USER()                 => yxnp_order_tester@localhost
+  tester 实际读取 yxnp 被拒绝：
+    SELECT COUNT(*) FROM yxnp.sys_user;
+    ERROR 1142 (42000): SELECT command denied to user 'yxnp_order_tester'@'localhost' for table 'sys_user'
+  root 查询 mysql.db：yxnp_order_tester 在 yxnp_order_test 上仅 Select_priv=Y、Insert_priv=Y；
+  Update_priv、Delete_priv、Create_priv、Drop_priv、Grant_priv 均为 N；mysql.tables_priv=0、mysql.columns_priv=0。
+  Spring Boot 集成测试数据源使用 yxnp_order_tester，未使用 root；root 只用于建库建号、种子初始化、
+  只读基线核验和张量故障注入触发器的管理，并记录了 root@localhost 的实际执行身份。
+  真实 MySQL 集成测试启动断言结果：
+    ORDER_IT_STARTUP_GUARD database=yxnp_order_test current_user=yxnp_order_tester@127.0.0.1
+  不符合上述身份时 ApplicationRunner 会抛异常终止 Spring 上下文，测试不会继续执行。
+
+3.4 七张表结构
+  使用与 sql/02_create_tables.sql 等价的测试结构创建：sys_user、product_category、supply_info、
+  purchase_demand、consult_message、virtual_order、virtual_order_item。
+  核验结果：7 张表、81 个字段、12 个外键、4 个业务唯一索引，全部 InnoDB，全部 utf8mb4_general_ci。
+  字段、类型、默认值、中文注释、主键、外键及索引与项目正式 SQL 一致；未修改正式表结构，未增加库存字段。
+  订单关键约束：virtual_order.order_no 唯一（uk_virtual_order_order_no）；
+  virtual_order_item.order_id 唯一（uk_virtual_order_item_order_id，保证一单一明细）；
+  其余外键及索引按项目 SQL 原样保留。
+
+3.5 专用测试数据（全部带 TEST_ORDER_ 标识，主键从 20001 起）
+  sys_user：
+    20001  TEST_ORDER_buyer    角色 2（采购商） status=1
+    20002  TEST_ORDER_farmer   角色 1（农户）   status=1
+    20003  TEST_ORDER_admin    角色 3（管理员） status=1
+    密码为 BCrypt（$2a$10$，60 位），独立随机测试口令，不复用真实用户或演示用户密码。
+  product_category：
+    20001  TEST_ORDER_测试分类  sort_order=900  status=1
+  supply_info（farmer_id=20002, category_id=20001）：
+    20001  TEST_ORDER_红富士苹果   10.00 元/箱  audit_status=1  shelf_status=1  有效在售
+    20002  TEST_ORDER_待审核梨      8.00 元/箱  audit_status=0  shelf_status=1  待审核
+    20003  TEST_ORDER_已驳回香蕉    6.50 元/箱  audit_status=2  shelf_status=1  已驳回
+    20004  TEST_ORDER_已下架葡萄   15.00 元/箱  audit_status=1  shelf_status=0  已下架
+    20005  TEST_ORDER_故障注入大米  5.50 元/袋  audit_status=1  shelf_status=1  故障注入专用有效商品
+  purchase_demand、consult_message 均为 0 条；测试数据从不复制 yxnp 的演示数据。
+  种子文件：sql/test/02_seed_test_data.sql；测试建表文件：sql/test/01_create_test_tables.sql。
+
+3.6 初始数据基线与最终数据基线
+  阶段 B 完成时（测试开始前）：
+    sys_user=3, product_category=1, supply_info=5, purchase_demand=0, consult_message=0,
+    virtual_order=0, virtual_order_item=0, SUM(order_amount)=0.00。
+  阶段 C 完成时：
+    sys_user=3, product_category=1, supply_info=5, purchase_demand=0, consult_message=0,
+    virtual_order=62, virtual_order_item=62, SUM(order_amount)=1510.00, SUM(subtotal)=1510.00。
+    yxnp_order_test.virtual_order CHECKSUM=202635800，virtual_order_item CHECKSUM=1427863271；
+    sys_user CHECKSUM=4254116710，supply_info CHECKSUM=1358603421。
+    information_schema.TRIGGERS（yxnp_order_test）=0；表的最终状态全部 order_status=0、pay_status=0。
+  62 条订单来自 6 次实际测试运行（其中 2 次全套成功，前几次为测试客户端/测试辅助代码问题后的真实重跑）；
+  按“测试数据默认保留、不得 DELETE/TRUNCATE”的要求全部保留，未做清理。
+
+3.7 测试配置
+  文件：src/test/resources/application-test.yml（620 字节）。
+  JDBC URL：jdbc:mysql://127.0.0.1:3306/yxnp_order_test?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+  用户名：yxnp_order_tester；密码：${YXNP_TEST_DB_PASSWORD}（只从临时环境变量读取）。
+  Hikari 池名：YxnpOrderTestHikariPool；spring.sql.init.mode=never。
+  该配置只在 @ActiveProfiles("test") 时加载；未修改生产 application.yml，未修改 pom.xml。
+
+======================================================================
+4. 订单功能测试结果（真实 MySQL 集成）
+======================================================================
+执行方式：@SpringBootTest(webEnvironment=RANDOM_PORT) + @ActiveProfiles("test")，
+通过真实 HTTP 请求调用 POST /api/orders，经过真实 Session/Cookie、CSRF 拦截器、AuthInterceptor、
+@RequireRole(2)、Controller、Service、MyBatis Mapper XML、MySQL 5.7.33 和 InnoDB 事务。
+没有用 Mockito 模拟数据库；测试使用 yxnp_order_tester，绝不使用 root 运行 Spring Boot 或订单创建。
+真实测试日志：C:\Users\HUAWEI\AppData\Local\Temp\dsh-QqATMY\yxnp-integration-20261222\mvn-order-mysql-it-final.log
+
+4.1 正常订单创建 —— PASS
+  真实请求：采购商 20001 在登录会话 + X-CSRF-Token 下 POST /api/orders，
+  Idempotency-Key 为 UUID；请求体 supplyInfoId=20001、quantity=3、联系人/电话/地址为 TEST_ORDER_ 测试值。
+  实际 HTTP 201，JSON success=true、code=OK、message=订单创建成功；最终一轮 orderId=58，
+  orderNo=YXNP9A8D51E8B737888F1F5001D3278A。
+  数据库核对：virtual_order 存在 1 条（id=58），virtual_order_item 正好 1 条（order_id=58）。
+  buyer_id=20001、farmer_id=20002、supply_info_id=20001；product_name=TEST_ORDER_红富士苹果、
+  product_price=10.00、unit=箱、quantity=3.00、subtotal=30.00、order_amount=30.00；
+  order_status=0、pay_status=0、pay_method=SIMULATED、pay_time=NULL；payTime/shipTime/receiveTime 为空；
+  contact_name/contact_phone/shipping_address 与请求一致；order_no 32 位且符合 YXNP+28 位大写十六进制规则。
+  金额使用 BigDecimal 精确比较（30.00 = 10.00 × 3.00）。
+
+4.2 商品有效性 —— PASS
+  不存在的商品 999999：HTTP 404 SUPPLY_NOT_FOUND。待审核 20002、已驳回 20003、已下架 20004：
+  HTTP 409 SUPPLY_NOT_AVAILABLE；商品 ID 为 0：HTTP 400 INVALID_REQUEST。
+  所有拒绝场景前后 virtual_order / virtual_order_item 行数未增加，未产生订单或明细。
+  有效在售 20001 以及故障注入用的有效商品 20005 能成功进入创建流程。
+
+4.3 身份与权限 —— PASS
+  没有会话与 CSRF：HTTP 403 CSRF_INVALID（CSRF 拦截器先执行）。
+  匿名会话（GET /api/auth/csrf 获取匿名 token）调用订单接口：HTTP 401 UNAUTHENTICATED，
+  且响应 JSON 为 {"success":false,"code":"UNAUTHENTICATED","message":"未登录或登录状态已失效，请重新登录","data":null}。
+  登录农户（20002）：HTTP 403 FORBIDDEN；登录管理员（20003）：HTTP 403 FORBIDDEN。
+  登录采购商但携带错误 X-CSRF-Token：HTTP 403 CSRF_INVALID。
+  登录采购商（20001）携带正确 CSRF：HTTP 201，数据库 buyer_id=20001；
+  请求体伪造 buyerId/role/status 均被忽略，身份来自 Session 对应的数据库用户。
+  未登录或权限不足的请求未产生任何订单或明细。
+
+4.4 数量校验、金额计算与前端伪造字段 —— PASS
+  被拒绝并返回 HTTP 400 INVALID_REQUEST、且未产生记录的输入：
+    quantity=0、quantity=-1、quantity=1.234（超过两位小数）、quantity=100000000.00（超出数量字段上限）、
+    quantity=null、quantity 为字符串 "not-a-number"。
+  已审核通过的现有业务规则是“数量 > 0 且最多两位小数”，不是只允许整数；
+  因此 quantity=1.5 被接受，HTTP 201，subtotal=15.00、order_amount=15.00，数据库实际保存 quantity=1.50，测试 PASS。
+  金额由后端按数据库商品单价 × 数量计算，使用 BigDecimal，并 setScale(2, HALF_UP)；
+  商品价格/名称/单位/小计/总额均由数据库商品与服务端计算决定。
+  前端伪造字段测试：请求 JSON 携带伪造的 buyerId=20003、farmerId=20003、role=3、status=1、
+  productName=FORGED_PRODUCT_NAME、productPrice=0.01、unit=克、orderAmount=0.01、subtotal=0.01、
+  orderNo=YXNPFORGED、orderStatus=4、payStatus=1、payMethod=CASH。
+  结果：HTTP 201；数据库 buyer_id=20001、farmer_id=20002、product_name=TEST_ORDER_红富士苹果、
+  product_price=10.00、unit=箱、subtotal=20.00、order_amount=20.00、order_status=0、pay_status=0、
+  pay_method=SIMULATED；伪造值未生效。测试 PASS。
+
+4.5 快照保存 —— PASS
+  每一条测试订单的明细商品名称、商品单价、单位与创建时 supply_info 完全一致；
+  订单金额等于明细 subtotal，等于 product_price × quantity 四舍五入到分；
+  主表与明细通过 order_id 正确关联，明细 supply_info_id 与主表一致。
+  test12 最终校验 snapshotMismatch=0、amountMismatch=0。
+
+4.6 事务一致性 —— PASS
+  OrderService 使用 TransactionTemplate（PROPAGATION_REQUIRED）在同一事务内：
+    校验买家 → 查询有效供应 → 插入 virtual_order → 用主键回填 order_id → 插入唯一明细 → 回读主表/明细 → 返回结果。
+  最终完整性校验：62 条主表、62 条明细，一条订单主表恰好一条明细；
+  没有孤立主表、没有孤立明细；没有 amount 或 snapshot 不一致；
+  全部 order_status=0、pay_status=0、pay_method=SIMULATED、pay_time IS NULL。
+
+4.7 真实 MySQL 事务回滚 —— PASS
+  故障注入：仅在 yxnp_order_test.virtual_order_item 上由 root 通过独立 JDBC 连接临时创建
+  BEFORE INSERT 触发器，SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='TEST_ORDER_fault_injection'。
+  实际执行身份：root@localhost。应用数据源仍为 yxnp_order_tester。
+  通过真实 HTTP 调用 POST /api/orders 创建数量 2 的订单，明细插入触发 SQLException。
+  实际接口响应：HTTP 500，JSON {"success":false,"code":"INTERNAL_ERROR","message":"系统内部错误，请稍后重试","data":null}。
+  数据库核对：virtual_order 行数未增加、virtual_order_item 行数未增加，事务整体回滚；
+  未出现主表有记录而明细缺失的情况。接口响应未泄露 SQL 或故障注入消息（无 TEST_ORDER_fault_injection、无 SQLSTATE）。
+  测试 finally 及 afterAll 都检查并确认临时触发器已删除：触发器数量 0，最终 again 0。
+  说明：tester 无权限查询 information_schema.TRIGGERS 的其他定义行，故障注入断言/清理使用 root 管理连接，
+  这是授权范围内的临时测试设施；没有修改生产业务代码制造回滚，没有修改全局 MySQL 配置。
+
+4.8 幂等 —— PASS（现有实现，无需新增代码）
+  审计现有实现：请求头 Idempotency-Key 必须是标准 UUID，缺失/空/格式非法 → HTTP 400 IDEMPOTENCY_KEY_REQUIRED。
+  order_no = 'YXNP' + SHA-256(String.valueOf(buyerId) + ':' + 小写幂等键) 的前 14 字节大写十六进制（共 32 位）。
+  同一个 buyerId + key 会得到相同 order_no，数据库 uk_virtual_order_order_no 唯一索引兜底。
+  事务插入前先按该 orderNo 查询；事务内重复插入遇 DuplicateKeyException 后回滚并重新查询胜出的订单。
+  同 key 同请求重复提交：第一次 HTTP 201，第二次 HTTP 200，message=订单已创建，返回原订单，orderId/orderNo 相同。
+  同 key 不同请求内容（quantity 4→5）：HTTP 409 IDEMPOTENCY_CONFLICT，未产生新订单/明细。
+  不同 key 同请求：HTTP 201，创建不同 orderId/orderNo 的新订单。
+  同 key 并发：见 4.9。
+  test08、test09 全部 PASS。
+  未引入 Redis，未引入新幂等字段，未修改表结构。
+
+4.9 并发 —— PASS
+  同一 buyerId 同一 Idempotency-Key 并发 2 个真实 HTTP 请求：
+    实际结果 HTTP 201 与 200 各一个，返回相同 orderNo、同一 orderId；
+    virtual_order 只增加 1 行、virtual_order_item 只增加 1 行；按该 orderNo 查询两表均只有 1 条。
+  同一 buyerId 的不同 Idempotency-Key 并发 4 个真实请求：
+    4 个均 HTTP 201，orderNo 与 orderId 均为 4 个不同值，virtual_order 增加 4 行、明细增加 4 行。
+  测试前后没有重复订单、孤儿明细或数据不一致；最终一轮未出现死锁或未处理的事务异常。
+  并发测试使用 CountDownLatch 对齐启动时间，真实请求落到真实 MySQL 唯一索引与事务。
+
+4.10 数据完整性 —— PASS
+  test12 直接查询 yxnp_order_test 校验：
+    virtual_order=62、virtual_order_item=62；
+    一单一明细：无主表无明细、无明细无主表、无 order_id 对应多于 1 条的明细；
+    所有订单 order_status=0、pay_status=0、pay_method=SIMULATED、pay_time IS NULL；
+    order_amount=subtotal=ROUND(product_price*quantity,2)，快照匹配 supply_info，quantity>0；
+    order_no 均为 32 位 YXNP+28 位大写十六进制且唯一；
+    最终触发器数=0，测试账号没有连接到其他数据库（tester_connections_other_db=0）。
+  最终日志摘要：orders=62 items=62 orphanOrders=0 orphanItems=0 oneItemPerOrder=true
+                amountMismatch=0 snapshotMismatch=0 triggers=0。
+
+4.11 接口与数据库映射核验
+  实体/请求/响应字段映射与 MyBatis XML 由真实集成测试逐项验证：
+    virtual_order 金额、订单编号、买家/农户、状态、支付方式、时间字段正确写入并回读；
+    virtual_order_item 的商品名称、单价、数量、单位、subtotal、order_id 均正确写入并回读。
+  Mapper XML 使用参数绑定，没有拼接外部输入；本轮未修改订单业务代码。
+
+======================================================================
+5. 测试结果汇总、命令与退出码
+======================================================================
+5.1 最终结果
+  [PASS] 默认 Maven 单元测试：81 tests，0 failures，0 errors，0 skipped，BUILD SUCCESS，exit 0。
+         类分布：ApiResponseTest 2、PasswordConfigTest 1、VirtualOrderControllerSecurityTest 13、
+         UserProfileResponseTest 3、SysUserMapperXmlTest 3、AuthServiceImplTest 8、
+         VirtualOrderServiceImplTest 29、AuthSecurityFlowTest 22（共 81）。
+         这些是 Mock/单元测试，不计入真实 MySQL 集成测试数量。
+  [PASS] 真实 MySQL 集成测试：12 tests，0 failures，0 errors，0 skipped，BUILD SUCCESS，exit 0。
+         类：com.yxnp.integration.OrderMySqlIT；耗时 8.123 s（Maven 总耗时 14.996 s）。
+  [PASS] 测试编译：mvn -DskipTests test-compile，exit 0，编译 9 个测试源码。
+  [PASS] 真实 MySQL 集成测试没有使用 Mockito 模拟数据库；没有使用 root 运行 Spring Boot；数据源账号 yxnp_order_tester。
+  未执行/证据不足（授权范围内）：0 项（NOT TESTED）。支付、退款、取消、物流、库存等项目规则内明确不开发的
+  功能不在本轮范围，不以任何形式计为 PASS。
+
+5.2 实际命令与退出码
+  1) D:\maven363-iot\bin\mvn.cmd -DskipTests test-compile
+     -> exit 0，BUILD SUCCESS，Total time 6.475 s（Compiling 9 source files）。
+  2) D:\maven363-iot\bin\mvn.cmd test
+     -> exit 0，Tests run: 81, Failures: 0, Errors: 0, Skipped: 0，BUILD SUCCESS，Total time 6.128 s。
+  3) 通过临时环境变量注入 YXNP_TEST_DB_PASSWORD、YXNP_TEST_LOGIN_PASSWORD、YXNP_TEST_ADMIN_PASSWORD、
+     YXNP_DB_PASSWORD（占位哨兵）后：
+     D:\maven363-iot\bin\mvn.cmd -Dtest=OrderMySqlIT test
+     -> exit 0，Tests run: 12, Failures: 0, Errors: 0, Skipped: 0，BUILD SUCCESS，Total time 14.996 s。
+     该命令运行真实 Spring Boot（随机端口）、真实 MyBatis、真实 MySQL 5.7.33、真实 Session 登录。
+     类名以 IT 结尾，默认 surefire 的 mvn test 不运行它；未修改 pom、未新增 Failsafe。
+  4) 最终只读复核（使用 mysql 客户端/root 连接，仅 SELECT/CHECKSUM/SHOW）
+     -> 命令退出码 0，结果见第 6 节。
+
+5.3 调试过程中的测试侧失败（已修复，未改生产代码）
+  第 1 轮：12 tests，2 failures。
+    - test04 匿名请求 401 响应体读为空：经诊断，服务端实际发送 Content-Type=application/json;charset=UTF-8、
+      Content-Length=118 的 JSON；原因是测试客户端 HttpURLConnection 调用了 setFixedLengthStreamingMode，
+      JDK8 在 streaming 模式下对 401 的 getErrorStream() 返回 null（测试客户端限制，不是生产缺陷）。
+      移除测试客户端 streaming 模式后，实测响应体正确为 UNAUTHENTICATED JSON。
+    - test07 触发器数量从 tester 的 information_schema.TRIGGERS 视图读为 0：tester 没有该元数据权限，
+      改为使用 root 管理连接核验触发器数量/清理；这不是生产代码缺陷。
+  第 2 轮：test12 编译失败，原因仅在于测试方法未声明 throws Exception；补上后通过。
+  第 3~5 轮：12 tests，1 failure，仍是 test04 的测试客户端 streaming 模式造成（以及诊断后还原）。
+  第 6 轮：移除 streaming 模式后 12 tests，0 failures，全部 PASS。
+  第 7 轮（最终）：清理仅测试代码中的诊断输出后再次 12 tests，0 failures，全部 PASS。
+  以上修改全部只发生在 src/test/java/com/yxnp/integration/OrderMySqlIT.java 的测试客户端/测试辅助逻辑中；
+  没有修改任何生产业务代码、配置或数据库结构。
+  完整调试日志保留于临时证据目录：
+    C:\Users\HUAWEI\AppData\Local\Temp\dsh-QqATMY\yxnp-integration-20261222\mvn-order-mysql-it.log
+    ...\mvn-order-mysql-it-run2.log、-run3.log、-run4.log、-run5.log、-run6.log、-final.log
+  最终成功日志：
+    C:\Users\HUAWEI\AppData\Local\Temp\dsh-QqATMY\yxnp-integration-20261222\mvn-order-mysql-it-final.log
+  单元测试日志：
+    C:\Users\HUAWEI\AppData\Local\Temp\dsh-QqATMY\yxnp-integration-20261222\mvn-unit-test-final.log
+
+5.4 12 个真实 MySQL 集成测试方法及结果
+  test01_isolationGrantsAndSchemaAreVerified                         PASS
+  test02_normalCreatePersistsOrderAndSingleItem                      PASS
+  test03_invalidSupplyStatesAreRejectedWithoutWrites                  PASS
+  test04_onlyLoggedInBuyerCanCreateAndCsrfIsRequired                  PASS
+  test05_quantityValidationAndApprovedDecimalRule                     PASS
+  test06_forgedClientFieldsAreIgnoredAndServerValuesWin               PASS
+  test07_itemInsertFailureRollsBackWholeOrderTransaction              PASS
+  test08_idempotentReplayConflictAndDifferentKey                      PASS
+  test09_missingAndMalformedIdempotencyKeysAreRejected                PASS
+  test10_concurrentSameIdempotencyKeyCreatesExactlyOneOrder           PASS
+  test11_concurrentDifferentIdempotencyKeysCreateDistinctOrders       PASS
+  test12_finalDataIntegrityAndDemoSchemaBaseline                      PASS
+
+======================================================================
+6. 数据库保护证明（yxnp 演示库）
+======================================================================
+6.1 是否访问 yxnp
+  是；仅以 root 读取基线/复核以及用 yxnp_order_tester 做一次被数据库拒绝的只读权限测试。
+  未对 yxnp 执行 INSERT、UPDATE、DELETE、DROP、TRUNCATE、ALTER、CREATE 或任何表结构/数据修改。
+  未对 yxnp 执行任何测试初始化脚本；测试脚本 sql/test 中 USE 的都是 yxnp_order_test。
+
+6.2 记录数（任务开始前 vs 任务结束后）
+  表                    开始前   结束后
+  sys_user                5        5
+  product_category        5        5
+  supply_info             6        6
+  purchase_demand         3        3
+  consult_message         3        3
+  virtual_order           5        5
+  virtual_order_item      5        5
+  全部一致。
+
+6.3 订单金额合计
+  SUM(order_amount)：458.00 -> 458.00（无变化）。
+
+6.4 数据指纹 CHECKSUM TABLE（任务开始前 vs 任务结束后）
+  yxnp.sys_user             56727139 -> 56727139
+  yxnp.supply_info         3280526160 -> 3280526160
+  yxnp.virtual_order        227434622 -> 227434622
+  yxnp.virtual_order_item  1261877512 -> 1261877512
+  全部一致；数据库字符集/排序规则 utf8mb4 / utf8mb4_general_ci 未变。
+
+6.5 隔离结论
+  yxnp_order_test 与 yxnp 是两个独立数据库；测试账号的 SHOW GRANTS 只有 yxnp_order_test.* 的 SELECT、INSERT；
+  mysql.db 无 yxnp 或任何其他业务库的库级授权，无全局业务权限，无 GRANT OPTION。
+  实际执行 SELECT COUNT(*) FROM yxnp.sys_user 得到 ERROR 1142，证明无法读取 yxnp。
+  yxnp 无 UPDATE/DELETE/DDL 权限；从权限清单和 SHOW GRANTS 可证不能修改/删除 yxnp 数据。
+  Spring Boot 只使用 yxnp_order_tester 指向 yxnp_order_test；root 从未作为测试应用数据源账号。
+  root 只用于：建库/建账号/授权、插入 yxnp_order_test 种子、保存/查询 yxnp 只读基线、
+  yxnp_order_test 的临时故障触发器管理、最终只读复核。
+  最终测试连接清理检查：测试账号没有连接到其他数据库（tester_connections_other_db=0）。
+
+6.6 测试数据保留与临时触发器
+  测试数据保留：virtual_order=62、virtual_order_item=62；未执行 TRUNCATE/DELETE。
+  故障注入触发器仅存在于 yxnp_order_test.virtual_order_item，测试方法 finally 中删除；
+  afterAll 及阶段 E 复核均确认 information_schema.TRIGGERS（yxnp_order_test）=0。
+
+6.7 其他约束
+  未修改 MySQL 全局配置；未修改正式数据库结构；未修改/缩小任何现有演示数据；
+  未搭建真实支付、退款、物流、取消订单或库存逻辑。
+
+======================================================================
+7. Git 保护证明
+======================================================================
+开始前：
+  git branch --show-current => dev4-4
+  git rev-parse HEAD => 11abba0c263e9d58f61ee538cf1576e79837eced
+  git log --oneline -5 => 11abba0 第四阶段第四项；813c371 测试
+  git remote -v => origin https://github.com/manisme1/yxnp（fetch/push）
+  git status --short --untracked-files=all：1 个已修改（GlobalExceptionHandler.java）和 19 个未跟踪项
+  （17 个既有订单模块文件、2 个根目录的 TXT 审核报告），与阶段 A 报告记录一致。
+
+结束后：
+  git branch --show-current => dev4-4（未变）
+  git rev-parse HEAD => 11abba0c263e9d58f61ee538cf1576e79837eced（未变）
+  git log --oneline -5 => 11abba0 第四阶段第四项；813c371 测试（无新提交）
+  git remote -v => 与开始前相同
+  git status --short --untracked-files=all：
+    开始前的 1 个已修改项和 19 个未跟踪项全部保留；
+    另新增 7 个本任务文件：3 个 docs 报告、sql/test/01_create_test_tables.sql、
+    sql/test/02_seed_test_data.sql、src/test/resources/application-test.yml、
+    src/test/java/com/yxnp/integration/OrderMySqlIT.java。
+    本轮没有删除文件，没有修改既有文件，没有修改任何生产业务代码。
+  是否提交：否；是否推送：否；没有执行 merge/rebase/reset/clean/restore/checkout。
+  本次任务开始前的未提交改动全部保留，未覆盖或还原。
+
+======================================================================
+8. 最终结论与遗留风险
+======================================================================
+最终结论：建议通过第四阶段第4项（订单创建）的真实 MySQL 集成验收。
+已实际验证并 PASS 的核心包括：
+  真实 Spring Boot + MyBatis + MySQL 5.7.33 正常订单创建；
+  商品有效性；身份与角色权限；CSRF 与 Session 认证；
+  数量/金额校验与服务端防伪造；快照保存；一单一明细；
+  真实 MySQL 触发器故障注入下的事务回滚；
+  现有幂等机制（同键重复、不同内容冲突、不同键、新键、缺失/非法键）；
+  同键并发与不同键并发；最终数据完整性；数据库隔离与 yxnp 零变化。
+
+遗留/注意：
+  - 测试库内保留了 62 条由测试产生的订单及明细（含多次测试运行数据），这是按“不得 DELETE/TRUNCATE”要求保留的；
+    如需干净环境应在后续单独方案中处理，本任务未删除。
+  - 本轮真实 MySQL 集成测试通过显式 `-Dtest=OrderMySqlIT test` 执行，默认 `mvn test` 只运行 81 个单元测试；
+    两者分开统计，未把 Mock 测试计入真实数据库测试。
+  - 本轮未实现真实支付、退款、取消订单、物流或库存逻辑；这些属于原项目规则明确不开发项，不是本次验收失败项。
+  - 无阻断项、无未解决的授权范围内测试失败。只读证据与最终成功日志位于：
+    C:\Users\HUAWEI\AppData\Local\Temp\dsh-QqATMY\yxnp-integration-20261222\
+    （mvn-order-mysql-it-final.log、mvn-unit-test-final.log、after-all-baselines.txt、
+      tester-after-final.txt、tester-yxnp-read-denied.txt、test-data-baseline.txt、git-before.txt、git-after.txt 等）
+
+报告结束

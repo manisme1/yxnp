@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yxnp.mapper.VirtualOrderItemMapper">
+
+    <resultMap id="VirtualOrderItemResultMap" type="com.yxnp.entity.VirtualOrderItem">
+        <id property="id" column="id"/>
+        <result property="orderId" column="order_id"/>
+        <result property="supplyInfoId" column="supply_info_id"/>
+        <result property="productName" column="product_name"/>
+        <result property="productPrice" column="product_price"/>
+        <result property="quantity" column="quantity"/>
+        <result property="unit" column="unit"/>
+        <result property="subtotal" column="subtotal"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, order_id, supply_info_id, product_name, product_price,
+        quantity, unit, subtotal, create_time
+    </sql>
+
+    <insert id="insert" parameterType="com.yxnp.entity.VirtualOrderItem"
+            useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO virtual_order_item
+            (order_id, supply_info_id, product_name, product_price, quantity, unit, subtotal)
+        VALUES
+            (#{orderId,jdbcType=BIGINT}, #{supplyInfoId,jdbcType=BIGINT},
+             #{productName,jdbcType=VARCHAR}, #{productPrice,jdbcType=DECIMAL},
+             #{quantity,jdbcType=DECIMAL}, #{unit,jdbcType=VARCHAR},
+             #{subtotal,jdbcType=DECIMAL})
+    </insert>
+
+    <select id="selectByOrderId" parameterType="java.lang.Long" resultMap="VirtualOrderItemResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM virtual_order_item
+        WHERE order_id = #{orderId,jdbcType=BIGINT}
+        LIMIT 1
+    </select>
+
+</mapper>
