@@ -1,16 +1,19 @@
 package com.yxnp.service.impl;
 
 import com.yxnp.dto.LoginRequest;
+import com.yxnp.dto.RegisterRequest;
 import com.yxnp.entity.SysUser;
 import com.yxnp.exception.AuthException;
 import com.yxnp.mapper.SysUserMapper;
 import com.yxnp.security.LoginUser;
 import com.yxnp.service.AuthService;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 登录认证服务实现。
+ * 登录认证与用户注册服务实现。
  * 使用 BCrypt 校验密码；用户不存在时仍执行一次 dummy BCrypt 校验，
  * 不区分用户不存在和密码错误，也不记录明文密码或哈希。
  */
@@ -26,6 +29,20 @@ public class AuthServiceImpl implements AuthService {
     private static final int MAX_USERNAME_LENGTH = 50;
 
     private static final int ACTIVE_STATUS = 1;
+
+    private static final int ROLE_FARMER = 1;
+
+    private static final int ROLE_BUYER = 2;
+
+    private static final int MIN_PASSWORD_LENGTH = 8;
+
+    private static final int MAX_PASSWORD_LENGTH = 50;
+
+    private static final int MAX_REAL_NAME_LENGTH = 50;
+
+    private static final int MAX_PHONE_LENGTH = 20;
+
+    private static final int MAX_EMAIL_LENGTH = 100;
 
     private final SysUserMapper sysUserMapper;
 
@@ -69,6 +86,98 @@ public class AuthServiceImpl implements AuthService {
         }
         if (!Integer.valueOf(ACTIVE_STATUS).equals(user.getStatus())) {
             throw AuthException.accountDisabled();
+        }
+        return LoginUser.fromSysUser(user);
+    }
+
+    /**
+     * 校验注册请求、检查用户名是否已存在，使用 BCrypt 编码密码后插入用户。
+     * 预查之后仍可能发生并发唯一键冲突，此类异常转换为统一的用户名已存在错误。
+     *
+     * @param registerRequest 注册请求
+     * @return 不含密码的用户资料
+     */
+    @Override
+    @Transactional
+    public LoginUser register(RegisterRequest registerRequest) {
+        if (registerRequest == null) {
+            throw AuthException.invalidRequest("注册请求不能为空");
+        }
+
+        String username = registerRequest.getUsername();
+        if (username == null || username.trim().isEmpty()) {
+            throw AuthException.invalidRequest("用户名不能为空");
+        }
+        username = username.trim();
+        if (username.length() > MAX_USERNAME_LENGTH) {
+            throw AuthException.invalidRequest("用户名长度不能超过 50 个字符");
+        }
+
+        String rawPassword = registerRequest.getPassword();
+        if (rawPassword == null || rawPassword.isEmpty()) {
+            throw AuthException.invalidRequest("密码不能为空");
+        }
+        if (rawPassword.length() < MIN_PASSWORD_LENGTH
+                || rawPassword.length() > MAX_PASSWORD_LENGTH) {
+            throw AuthException.invalidRequest("密码长度必须为 8 至 50 个字符");
+        }
+
+        String realName = registerRequest.getRealName();
+        if (realName == null || realName.trim().isEmpty()) {
+            throw AuthException.invalidRequest("真实姓名不能为空");
+        }
+        realName = realName.trim();
+        if (realName.length() > MAX_REAL_NAME_LENGTH) {
+            throw AuthException.invalidRequest("真实姓名长度不能超过 50 个字符");
+        }
+
+        Integer role = registerRequest.getRole();
+        if (role == null || (role.intValue() != ROLE_FARMER
+                && role.intValue() != ROLE_BUYER)) {
+            throw AuthException.invalidRequest("注册角色仅支持 1（农户）或 2（采购商）");
+        }
+
+        String phone = registerRequest.getPhone() == null
+                ? null : registerRequest.getPhone().trim();
+        if (phone != null && phone.isEmpty()) {
+            phone = null;
+        }
+        if (phone != null && phone.length() > MAX_PHONE_LENGTH) {
+            throw AuthException.invalidRequest("手机号长度不能超过 20 个字符");
+        }
+
+        String email = registerRequest.getEmail() == null
+                ? null : registerRequest.getEmail().trim();
+        if (email != null && email.isEmpty()) {
+            email = null;
+        }
+        if (email != null && email.length() > MAX_EMAIL_LENGTH) {
+            throw AuthException.invalidRequest("电子邮箱长度不能超过 100 个字符");
+        }
+
+        if (sysUserMapper.selectByUsernameForLogin(username) != null) {
+            throw AuthException.usernameAlreadyExists();
+        }
+
+        SysUser user = new SysUser();
+        user.setUsername(username);
+        user.setPassword(passwordEncoder.encode(rawPassword));
+        user.setRealName(realName);
+        user.setRole(role);
+        user.setPhone(phone);
+        user.setEmail(email);
+        user.setStatus(ACTIVE_STATUS);
+
+        try {
+            int insertedRows = sysUserMapper.insertSysUser(user);
+            if (insertedRows != 1) {
+                throw new IllegalStateException("注册用户写入行数异常");
+            }
+            if (user.getId() == null) {
+                throw new IllegalStateException("注册用户ID回填失败");
+            }
+        } catch (DuplicateKeyException ex) {
+            throw AuthException.usernameAlreadyExists();
         }
         return LoginUser.fromSysUser(user);
     }

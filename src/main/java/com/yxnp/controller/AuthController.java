@@ -3,6 +3,7 @@ package com.yxnp.controller;
 import com.yxnp.common.ApiResponse;
 import com.yxnp.dto.CsrfTokenResponse;
 import com.yxnp.dto.LoginRequest;
+import com.yxnp.dto.RegisterRequest;
 import com.yxnp.dto.UserProfileResponse;
 import com.yxnp.exception.AuthException;
 import com.yxnp.security.AuthSessionConstants;
@@ -14,7 +15,9 @@ import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
@@ -92,6 +95,21 @@ public class AuthController {
         session.setAttribute(AuthSessionConstants.AUTH_LOGIN_TIME,
                 Long.valueOf(System.currentTimeMillis()));
         return ApiResponse.ok(UserProfileResponse.from(loginUser));
+    }
+
+    /**
+     * 匿名注册农户或采购商账号；不建立登录 Session。
+     * 该 POST 必须经过 CSRF 校验，并在 AuthInterceptor 中按精确路径放行。
+     *
+     * @param registerRequest 注册请求
+     * @return 201 与不含密码的用户资料
+     */
+    @PostMapping("/register")
+    public ResponseEntity<ApiResponse<UserProfileResponse>> register(
+            @RequestBody RegisterRequest registerRequest) {
+        LoginUser loginUser = authService.register(registerRequest);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok("注册成功", UserProfileResponse.from(loginUser)));
     }
 
     /**

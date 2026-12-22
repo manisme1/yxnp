@@ -24,7 +24,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AuthException.class)
     public ResponseEntity<ApiResponse<Void>> handleAuthException(AuthException ex) {
         HttpStatus status;
-        if (AuthException.CODE_INVALID_CREDENTIALS.equals(ex.getCode())) {
+        if (AuthException.CODE_USERNAME_ALREADY_EXISTS.equals(ex.getCode())) {
+            status = HttpStatus.CONFLICT;
+        } else if (AuthException.CODE_INVALID_CREDENTIALS.equals(ex.getCode())) {
             status = HttpStatus.UNAUTHORIZED;
         } else if (AuthException.CODE_ACCOUNT_DISABLED.equals(ex.getCode())) {
             status = HttpStatus.FORBIDDEN;

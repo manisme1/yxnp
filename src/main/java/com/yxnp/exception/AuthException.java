@@ -14,6 +14,8 @@ public class AuthException extends RuntimeException {
 
     public static final String CODE_ACCOUNT_DISABLED = "ACCOUNT_DISABLED";
 
+    public static final String CODE_USERNAME_ALREADY_EXISTS = "USERNAME_ALREADY_EXISTS";
+
     private final String code;
 
     public AuthException(String code, String message) {
@@ -51,5 +53,14 @@ public class AuthException extends RuntimeException {
      */
     public static AuthException accountDisabled() {
         return new AuthException(CODE_ACCOUNT_DISABLED, "账号已被禁用，无法登录");
+    }
+
+    /**
+     * 构造注册用户名已存在异常。
+     *
+     * @return 用户名已存在异常
+     */
+    public static AuthException usernameAlreadyExists() {
+        return new AuthException(CODE_USERNAME_ALREADY_EXISTS, "用户名已存在");
     }
 }

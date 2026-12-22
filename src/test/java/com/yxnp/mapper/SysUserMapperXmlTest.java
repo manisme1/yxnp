@@ -6,9 +6,13 @@ import java.io.InputStream;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
+import com.yxnp.entity.SysUser;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
+import org.apache.ibatis.executor.keygen.Jdbc3KeyGenerator;
 import org.apache.ibatis.io.Resources;
 import org.apache.ibatis.mapping.MappedStatement;
+import org.apache.ibatis.mapping.ParameterMapping;
 import org.apache.ibatis.mapping.ResultMapping;
 import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.BeforeAll;
@@ -37,9 +41,10 @@ class SysUserMapperXmlTest {
     }
 
     @Test
-    void mybatisParsesBothMapperStatements() {
+    void mybatisParsesAllMapperStatements() {
         assertThat(configuration.hasStatement(NAMESPACE + "selectByUsernameForLogin")).isTrue();
         assertThat(configuration.hasStatement(NAMESPACE + "selectCurrentUserById")).isTrue();
+        assertThat(configuration.hasStatement(NAMESPACE + "insertSysUser")).isTrue();
     }
 
     @Test
@@ -73,6 +78,30 @@ class SysUserMapperXmlTest {
                 .getResultMap(NAMESPACE + "loginUserResultMap")
                 .getResultMappings();
         assertThat(loginMappings).extracting(ResultMapping::getProperty).contains("password");
+    }
+
+    @Test
+    void insertSqlExplicitlyListsRegistrationFieldsAndUsesGeneratedKeys() {
+        MappedStatement insert = configuration.getMappedStatement(NAMESPACE + "insertSysUser");
+        assertThat(insert.getKeyGenerator()).isInstanceOf(Jdbc3KeyGenerator.class);
+        assertThat(insert.getKeyProperties()).containsExactly("id");
+        assertThat(insert.getParameterMap().getType()).isEqualTo(SysUser.class);
+
+        String sql = insert.getBoundSql(new SysUser()).getSql()
+                .toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+        assertThat(sql).contains("insert into sys_user");
+        assertThat(sql).contains(
+                "(username, password, real_name, role, phone, email, status)");
+        assertThat(sql).contains("values (?, ?, ?, ?, ?, ?, ?)");
+        assertThat(sql).doesNotContain("${");
+        assertThat(sql).doesNotContain("avatar")
+                .doesNotContain("create_time")
+                .doesNotContain("update_time");
+
+        List<String> properties = insert.getBoundSql(new SysUser()).getParameterMappings()
+                .stream().map(ParameterMapping::getProperty).collect(Collectors.toList());
+        assertThat(properties).containsExactly(
+                "username", "password", "realName", "role", "phone", "email", "status");
     }
 
     private static String boundSql(String statementId, java.util.Map<String, Object> parameterObject) {

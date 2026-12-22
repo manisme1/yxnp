@@ -4,8 +4,8 @@ import com.yxnp.entity.SysUser;
 import org.apache.ibatis.annotations.Param;
 
 /**
- * 系统用户查询 Mapper。
- * 只包含登录认证和当前用户查询所需的 SELECT。
+ * 系统用户 Mapper。
+ * 包含登录认证、当前用户查询以及注册所需的 SELECT/INSERT。
  */
 public interface SysUserMapper {
 
@@ -25,4 +25,12 @@ public interface SysUserMapper {
      * @return 用户信息；不存在时返回 null
      */
     SysUser selectCurrentUserById(@Param("id") Long id);
+
+    /**
+     * 插入新注册用户，并把数据库生成的自增 ID 回填到 user.id。
+     *
+     * @param user 待插入的用户；password 必须已是 BCrypt 哈希
+     * @return 受影响的行数
+     */
+    int insertSysUser(SysUser user);
 }

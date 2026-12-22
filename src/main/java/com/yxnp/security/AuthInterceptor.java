@@ -92,7 +92,8 @@ public class AuthInterceptor implements HandlerInterceptor {
     private boolean isPublicApi(String method, String path) {
         return ("GET".equals(method)
                 && ("/api/auth/csrf".equals(path) || "/api/db/counts".equals(path)))
-                || ("POST".equals(method) && "/api/auth/login".equals(path));
+                || ("POST".equals(method)
+                && ("/api/auth/login".equals(path) || "/api/auth/register".equals(path)));
     }
 
     private Long readUserId(HttpSession session) {

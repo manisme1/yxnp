@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<!-- 系统用户登录认证与当前用户查询的只读 SQL。 -->
+<!-- 系统用户登录认证、当前用户查询以及注册写入 SQL。 -->
 <mapper namespace="com.yxnp.mapper.SysUserMapper">
 
     <resultMap id="loginUserResultMap" type="com.yxnp.entity.SysUser">
@@ -46,5 +46,13 @@
         WHERE id = #{id}
         LIMIT 1
     </select>
+
+    <insert id="insertSysUser" parameterType="com.yxnp.entity.SysUser"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_user
+            (username, password, real_name, role, phone, email, status)
+        VALUES
+            (#{username}, #{password}, #{realName}, #{role}, #{phone}, #{email}, #{status})
+    </insert>
 
 </mapper>

@@ -1,6 +1,7 @@
 package com.yxnp.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -23,6 +24,7 @@ import com.yxnp.common.DatabaseTableCountResult;
 import com.yxnp.controller.AuthController;
 import com.yxnp.controller.DatabaseTableCountController;
 import com.yxnp.dto.LoginRequest;
+import com.yxnp.dto.RegisterRequest;
 import com.yxnp.entity.SysUser;
 import com.yxnp.exception.AuthException;
 import com.yxnp.exception.GlobalExceptionHandler;
@@ -44,6 +46,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -64,6 +67,11 @@ class AuthSecurityFlowTest {
 
     private static final String LOGIN_JSON =
             "{\"username\":\"buyer01\",\"password\":\"Correct#123\"}";
+
+    private static final String REGISTER_JSON =
+            "{\"username\":\"new_farmer\",\"password\":\"Register#2026\","
+                    + "\"realName\":\"张三\",\"role\":1,\"phone\":\"13800000000\","
+                    + "\"email\":\"new@example.com\"}";
 
     private AuthService authService;
 
@@ -304,6 +312,145 @@ class AuthSecurityFlowTest {
         assertThat(session.getAttribute(AuthSessionConstants.AUTH_USER_ID)).isEqualTo(4L);
         assertThat(csrfOf(session)).isEqualTo(token);
         verifyNoInteractions(sysUserMapper);
+    }
+
+    @Test
+    void anonymousRegisterWithCsrfReturns201ProfileAndDoesNotLogIn() throws Exception {
+        MockHttpSession session = newCsrfSession();
+        String sessionId = session.getId();
+        String token = csrfOf(session);
+        when(authService.register(any(RegisterRequest.class)))
+                .thenReturn(new LoginUser(31L, "new_farmer", "张三", 1, 1));
+
+        MvcResult result = mockMvc.perform(post("/api/auth/register")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(REGISTER_JSON))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.code").value("OK"))
+                .andExpect(jsonPath("$.message").value("注册成功"))
+                .andExpect(jsonPath("$.data.userId").value(31))
+                .andExpect(jsonPath("$.data.username").value("new_farmer"))
+                .andExpect(jsonPath("$.data.role").value(1))
+                .andExpect(jsonPath("$.data.roleName").value("农户"))
+                .andExpect(jsonPath("$.data.status").value(1))
+                .andExpect(jsonPath("$.data.password").doesNotExist())
+                .andReturn();
+
+        ArgumentCaptor<RegisterRequest> captor = ArgumentCaptor.forClass(RegisterRequest.class);
+        verify(authService).register(captor.capture());
+        assertThat(captor.getValue().getUsername()).isEqualTo("new_farmer");
+        assertThat(captor.getValue().getRole()).isEqualTo(1);
+        assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .doesNotContain("Register#2026")
+                .doesNotContain("$2a$")
+                .doesNotContain("password");
+        assertThat(session.getId()).isEqualTo(sessionId);
+        assertThat(session.getAttribute(AuthSessionConstants.AUTH_USER_ID)).isNull();
+        assertThat(session.getAttribute(AuthSessionConstants.AUTH_LOGIN_TIME)).isNull();
+        assertThat(csrfOf(session)).isEqualTo(token);
+        assertThat(session.isInvalid()).isFalse();
+        verify(authService, never()).authenticate(any(LoginRequest.class));
+
+        mockMvc.perform(get("/api/auth/me").session(session))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void registerWithoutCsrfTokenIsRejectedBeforeAuthAndService() throws Exception {
+        MockHttpSession session = newCsrfSession();
+        clearInvocations(authInterceptorSpy);
+
+        mockMvc.perform(post("/api/auth/register")
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(REGISTER_JSON))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+
+        verify(authInterceptorSpy, never()).preHandle(any(), any(), any());
+        verifyNoInteractions(authService);
+        assertThat(session.getAttribute(AuthSessionConstants.AUTH_USER_ID)).isNull();
+    }
+
+    @Test
+    void registerWithWrongCsrfTokenIsRejectedBeforeAuthAndService() throws Exception {
+        MockHttpSession session = newCsrfSession();
+        clearInvocations(authInterceptorSpy);
+
+        mockMvc.perform(post("/api/auth/register")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session) + "x")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(REGISTER_JSON))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+
+        verify(authInterceptorSpy, never()).preHandle(any(), any(), any());
+        verifyNoInteractions(authService);
+    }
+
+    @Test
+    void anonymousRegistrationWhitelistDoesNotOpenSiblingPath() throws Exception {
+        MockHttpSession session = newCsrfSession();
+
+        mockMvc.perform(post("/api/auth/register/extra")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+
+        verifyNoInteractions(authService);
+    }
+
+    @Test
+    void registerExistingUsernameReturnsConflictWithStableSafeError() throws Exception {
+        MockHttpSession session = newCsrfSession();
+        when(authService.register(any(RegisterRequest.class)))
+                .thenThrow(AuthException.usernameAlreadyExists());
+
+        MvcResult result = mockMvc.perform(post("/api/auth/register")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(REGISTER_JSON))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("USERNAME_ALREADY_EXISTS"))
+                .andExpect(jsonPath("$.message").value("用户名已存在"))
+                .andReturn();
+
+        assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .doesNotContain("SQLException")
+                .doesNotContain("Duplicate entry")
+                .doesNotContain("Register#2026");
+        assertThat(session.getAttribute(AuthSessionConstants.AUTH_USER_ID)).isNull();
+    }
+
+    @Test
+    void registerAdminRoleIsRejectedWithBadRequest() throws Exception {
+        MockHttpSession session = newCsrfSession();
+        when(authService.register(any(RegisterRequest.class)))
+                .thenThrow(AuthException.invalidRequest(
+                        "注册角色仅支持 1（农户）或 2（采购商）"));
+
+        mockMvc.perform(post("/api/auth/register")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(REGISTER_JSON.replace("\"role\":1", "\"role\":3")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+                .andExpect(jsonPath("$.message").value(
+                        "注册角色仅支持 1（农户）或 2（采购商）"));
     }
 
     @Test
@@ -556,6 +703,11 @@ class AuthSecurityFlowTest {
         public ApiResponse<String> probe() {
             probeCount.incrementAndGet();
             return ApiResponse.ok("probe");
+        }
+
+        @PostMapping("/api/auth/register/extra")
+        public ApiResponse<String> registerExtra() {
+            return ApiResponse.ok("should-not-be-public");
         }
 
         @RequireRole({2, 3})
