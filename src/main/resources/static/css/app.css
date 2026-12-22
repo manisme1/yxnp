@@ -1,0 +1,83 @@
+/* 粤乡农品第三阶段基础环境验证首页样式，不依赖外部资源。 */
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    color: #173c2e;
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+    background: linear-gradient(145deg, #edf7ee 0%, #f7fbf4 55%, #e3f1e8 100%);
+}
+
+.page {
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 72px 24px;
+}
+
+.eyebrow {
+    margin: 0 0 12px;
+    color: #5f8b71;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+}
+
+h1 {
+    margin: 0 0 32px;
+    font-size: clamp(28px, 4vw, 42px);
+    line-height: 1.35;
+}
+
+.status-card {
+    padding: 28px 30px;
+    border: 1px solid #cfe4d5;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.86);
+    box-shadow: 0 18px 50px rgba(43, 91, 62, 0.08);
+}
+
+.status-title {
+    margin: 0 0 22px;
+    color: #1e6d45;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.status-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 18px;
+    margin: 0;
+}
+
+.status-list div {
+    padding-top: 14px;
+    border-top: 1px solid #dfece3;
+}
+
+.status-list dt {
+    margin-bottom: 6px;
+    color: #688574;
+    font-size: 13px;
+}
+
+.status-list dd {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 700;
+}
+
+.hint,
+.api-hint {
+    margin: 22px 0 0;
+    color: #607c6b;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.api-hint a {
+    color: #1c7049;
+}

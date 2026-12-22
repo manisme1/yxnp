@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 系统用户登录认证与当前用户查询的只读 SQL。 -->
+<mapper namespace="com.yxnp.mapper.SysUserMapper">
+
+    <resultMap id="loginUserResultMap" type="com.yxnp.entity.SysUser">
+        <id column="id" property="id"/>
+        <result column="username" property="username"/>
+        <result column="password" property="password"/>
+        <result column="real_name" property="realName"/>
+        <result column="role" property="role"/>
+        <result column="phone" property="phone"/>
+        <result column="email" property="email"/>
+        <result column="avatar" property="avatar"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <resultMap id="currentUserResultMap" type="com.yxnp.entity.SysUser">
+        <id column="id" property="id"/>
+        <result column="username" property="username"/>
+        <result column="real_name" property="realName"/>
+        <result column="role" property="role"/>
+        <result column="phone" property="phone"/>
+        <result column="email" property="email"/>
+        <result column="avatar" property="avatar"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <select id="selectByUsernameForLogin" resultMap="loginUserResultMap">
+        SELECT id, username, password, real_name, role, phone, email, avatar,
+               status, create_time, update_time
+        FROM sys_user
+        WHERE username = #{username}
+        LIMIT 1
+    </select>
+
+    <select id="selectCurrentUserById" resultMap="currentUserResultMap">
+        SELECT id, username, real_name, role, phone, email, avatar,
+               status, create_time, update_time
+        FROM sys_user
+        WHERE id = #{id}
+        LIMIT 1
+    </select>
+
+</mapper>

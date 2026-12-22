@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>粤乡农品农产品供需对接管理系统</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+</head>
+<body>
+<main class="page">
+    <p class="eyebrow">粤乡农品 · 基础环境</p>
+    <h1 th:text="${systemName}">粤乡农品农产品供需对接管理系统</h1>
+
+    <section class="status-card">
+        <p class="status-title" th:if="${databaseHealth.status == 'UP'}">系统基础环境运行正常</p>
+        <p class="status-title" th:if="${databaseHealth.status != 'UP'}">系统基础环境异常：数据库连接失败</p>
+        <dl class="status-list">
+            <div>
+                <dt>数据库</dt>
+                <dd th:text="${databaseHealth.database != null ? databaseHealth.database : '未连接'}">yxnp</dd>
+            </div>
+            <div>
+                <dt>MySQL 版本</dt>
+                <dd th:text="${databaseHealth.mysqlVersion != null ? databaseHealth.mysqlVersion : '未获取'}">5.7.33</dd>
+            </div>
+            <div>
+                <dt>业务表数量</dt>
+                <dd th:text="${databaseHealth.businessTableCount != null ? databaseHealth.businessTableCount : '未获取'}">7</dd>
+            </div>
+        </dl>
+    </section>
+
+    <p class="hint">当前为第三阶段基础环境验证首页，暂不提供登录或业务功能。</p>
+    <p class="api-hint">数据库只读检查接口：<a href="/health/db">/health/db</a></p>
+</main>
+</body>
+</html>

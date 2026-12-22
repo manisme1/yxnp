@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 第三阶段数据库健康检查与业务表记录数统计的只读 SQL，不包含任何业务表写操作。 -->
+<mapper namespace="com.yxnp.mapper.DatabaseHealthMapper">
+
+    <select id="selectDatabaseName" resultType="java.lang.String">
+        SELECT DATABASE()
+    </select>
+
+    <select id="selectMysqlVersion" resultType="java.lang.String">
+        SELECT VERSION()
+    </select>
+
+    <select id="selectBusinessTableCount" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM information_schema.TABLES
+        WHERE TABLE_SCHEMA = DATABASE()
+          AND TABLE_TYPE = 'BASE TABLE'
+    </select>
+
+    <select id="countSysUser" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM sys_user
+    </select>
+
+    <select id="countProductCategory" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM product_category
+    </select>
+
+    <select id="countSupplyInfo" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM supply_info
+    </select>
+
+    <select id="countPurchaseDemand" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM purchase_demand
+    </select>
+
+    <select id="countConsultMessage" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM consult_message
+    </select>
+
+    <select id="countVirtualOrder" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM virtual_order
+    </select>
+
+    <select id="countVirtualOrderItem" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM virtual_order_item
+    </select>
+
+</mapper>

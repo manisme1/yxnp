@@ -1,0 +1,138 @@
+package com.yxnp.controller;
+
+import com.yxnp.common.ApiResponse;
+import com.yxnp.dto.CsrfTokenResponse;
+import com.yxnp.dto.LoginRequest;
+import com.yxnp.dto.UserProfileResponse;
+import com.yxnp.exception.AuthException;
+import com.yxnp.security.AuthSessionConstants;
+import com.yxnp.security.CsrfTokenManager;
+import com.yxnp.security.LoginUser;
+import com.yxnp.service.AuthService;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 登录鉴权接口控制器。
+ */
+@RestController
+@RequestMapping("/api/auth")
+public class AuthController {
+
+    private final AuthService authService;
+
+    private final CsrfTokenManager csrfTokenManager;
+
+    private final String cookieName;
+
+    private final String cookiePath;
+
+    private final boolean cookieHttpOnly;
+
+    private final boolean cookieSecure;
+
+    private final String cookieSameSite;
+
+    public AuthController(AuthService authService,
+                          CsrfTokenManager csrfTokenManager,
+                          @Value("${server.servlet.session.cookie.name:JSESSIONID}") String cookieName,
+                          @Value("${server.servlet.session.cookie.path:/}") String cookiePath,
+                          @Value("${server.servlet.session.cookie.http-only:true}") boolean cookieHttpOnly,
+                          @Value("${server.servlet.session.cookie.secure:false}") boolean cookieSecure,
+                          @Value("${server.servlet.session.cookie.same-site:Lax}") String cookieSameSite) {
+        this.authService = authService;
+        this.csrfTokenManager = csrfTokenManager;
+        this.cookieName = cookieName == null || cookieName.trim().isEmpty() ? "JSESSIONID" : cookieName;
+        this.cookiePath = cookiePath == null || cookiePath.trim().isEmpty() ? "/" : cookiePath;
+        this.cookieHttpOnly = cookieHttpOnly;
+        this.cookieSecure = cookieSecure;
+        this.cookieSameSite = cookieSameSite;
+    }
+
+    /**
+     * 匿名获取 CSRF Token；首次调用时允许创建匿名 Session。
+     *
+     * @param session 当前 Session
+     * @return 仅含 Token 的响应
+     */
+    @GetMapping("/csrf")
+    public ApiResponse<CsrfTokenResponse> csrf(HttpSession session) {
+        return ApiResponse.ok(new CsrfTokenResponse(csrfTokenManager.getOrCreateToken(session)));
+    }
+
+    /**
+     * 登录并建立认证 Session。
+     * 登录成功后轮换 Session ID 与 CSRF Token，并只保存用户 ID 和登录时间。
+     *
+     * @param loginRequest 登录请求
+     * @param request 当前请求
+     * @return 不含密码的用户资料
+     */
+    @PostMapping("/login")
+    public ApiResponse<UserProfileResponse> login(@RequestBody LoginRequest loginRequest,
+                                                  HttpServletRequest request) {
+        LoginUser loginUser = authService.authenticate(loginRequest);
+        HttpSession session = request.getSession(false);
+        if (session == null) {
+            throw AuthException.invalidRequest("登录会话已失效，请重新获取 CSRF Token");
+        }
+        request.changeSessionId();
+        csrfTokenManager.rotateToken(session);
+        session.setAttribute(AuthSessionConstants.AUTH_USER_ID, loginUser.getUserId());
+        session.setAttribute(AuthSessionConstants.AUTH_LOGIN_TIME,
+                Long.valueOf(System.currentTimeMillis()));
+        return ApiResponse.ok(UserProfileResponse.from(loginUser));
+    }
+
+    /**
+     * 返回当前登录用户资料。
+     *
+     * @param loginUser 认证拦截器放入 request attribute 的当前用户
+     * @return 当前用户资料
+     */
+    @GetMapping("/me")
+    public ApiResponse<UserProfileResponse> me(
+            @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser) {
+        return ApiResponse.ok(UserProfileResponse.from(loginUser));
+    }
+
+    /**
+     * 退出登录：使当前 Session 失效，并按 Session Cookie 的实际配置清除 Cookie。
+     *
+     * @param request 当前请求
+     * @param response 当前响应
+     * @return 统一成功响应
+     */
+    @PostMapping("/logout")
+    public ApiResponse<Void> logout(HttpServletRequest request, HttpServletResponse response) {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            try {
+                session.invalidate();
+            } catch (IllegalStateException ignored) {
+                // Session 已失效时继续清除 Cookie。
+            }
+        }
+        ResponseCookie.ResponseCookieBuilder cookieBuilder =
+                ResponseCookie.from(cookieName, "")
+                        .path(cookiePath)
+                        .httpOnly(cookieHttpOnly)
+                        .secure(cookieSecure)
+                        .maxAge(0);
+        if (cookieSameSite != null && !cookieSameSite.trim().isEmpty()) {
+            cookieBuilder.sameSite(cookieSameSite.trim());
+        }
+        response.addHeader(HttpHeaders.SET_COOKIE, cookieBuilder.build().toString());
+        return ApiResponse.ok(null);
+    }
+}
