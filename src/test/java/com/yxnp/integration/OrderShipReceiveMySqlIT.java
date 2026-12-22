@@ -915,6 +915,162 @@ public class OrderShipReceiveMySqlIT {
                 + " orphan=0 duplicate=0 snapshotMismatch=0 triggers=0");
     }
 
+    @Test
+    @Order(14)
+    void test14StateMachineAndUnpaidShipGuardThroughRealHttp() throws Exception {
+        TestSession buyer = login(BUYER1_USERNAME);
+        TestSession farmer = login(FARMER1_USERNAME);
+        long orderId = createOrder(buyer, SUPPLY_FARMER1_ID, "1");
+
+        assertBusinessError(http(farmer, "POST", "/api/orders/" + orderId + "/ship", null, null),
+                409, "ORDER_STATUS_CONFLICT");
+        assertBusinessError(http(buyer, "POST", "/api/orders/" + orderId + "/receive", null, null),
+                409, "ORDER_STATUS_CONFLICT");
+
+        assertSuccess(http(farmer, "POST", "/api/orders/" + orderId + "/confirm", null, null));
+        assertThat(scalar("SELECT order_status FROM virtual_order WHERE id = ?", orderId))
+                .isEqualTo(1);
+
+        assertBusinessError(http(farmer, "POST", "/api/orders/" + orderId + "/ship", null, null),
+                409, "ORDER_STATUS_CONFLICT");
+        assertBusinessError(http(buyer, "POST", "/api/orders/" + orderId + "/receive", null, null),
+                409, "ORDER_STATUS_CONFLICT");
+
+        // 模拟异常数据：状态声称“待发货”，但支付状态仍为0。支付接口尚未实现，
+        // 这里只把本轮新建订单准备成未支付的可发货状态，验证服务端不能把货发出去。
+        assertThat(jdbcTemplate.update("UPDATE virtual_order SET order_status = 2 "
+                + "WHERE id = ? AND order_status = 1 AND pay_status = 0", orderId)).isEqualTo(1);
+        assertBusinessError(http(farmer, "POST", "/api/orders/" + orderId + "/ship", null, null),
+                409, "ORDER_NOT_PAID");
+        assertThat(scalar("SELECT COUNT(*) FROM virtual_order WHERE id = ? "
+                + "AND order_status = 2 AND pay_status = 0 AND ship_time IS NULL", orderId))
+                .isEqualTo(1);
+
+        // 仅本轮新建订单的测试夹具：进入既有的 2=已支付待发货 状态，不代表新增支付业务。
+        assertThat(jdbcTemplate.update("UPDATE virtual_order SET pay_status = 1, pay_time = ? "
+                + "WHERE id = ? AND order_status = 2 AND pay_status = 0",
+                Timestamp.valueOf(LocalDateTime.now()), orderId)).isEqualTo(1);
+        Map<String, Object> paidPending = jdbcTemplate.queryForMap(
+                "SELECT * FROM virtual_order WHERE id = ?", orderId);
+        Map<String, Object> paidPendingItem = jdbcTemplate.queryForMap(
+                "SELECT * FROM virtual_order_item WHERE order_id = ?", orderId);
+
+        assertSuccess(http(farmer, "POST", "/api/orders/" + orderId + "/ship", null, null));
+        Map<String, Object> shipped = jdbcTemplate.queryForMap(
+                "SELECT * FROM virtual_order WHERE id = ?", orderId);
+        assertOnlyFieldsChanged(paidPending, shipped,
+                "order_status", "ship_time", "update_time");
+        assertThat(shipped.get("order_status")).isEqualTo(3);
+        assertThat(shipped.get("ship_time")).isNotNull();
+        assertThat(String.valueOf(jdbcTemplate.queryForMap(
+                "SELECT * FROM virtual_order_item WHERE order_id = ?", orderId)))
+                .isEqualTo(String.valueOf(paidPendingItem));
+        assertBusinessError(http(farmer, "POST", "/api/orders/" + orderId + "/ship", null, null),
+                409, "ORDER_ALREADY_SHIPPED");
+
+        assertSuccess(http(buyer, "POST", "/api/orders/" + orderId + "/receive", null, null));
+        Map<String, Object> received = jdbcTemplate.queryForMap(
+                "SELECT * FROM virtual_order WHERE id = ?", orderId);
+        assertOnlyFieldsChanged(shipped, received,
+                "order_status", "receive_time", "update_time");
+        assertThat(received.get("order_status")).isEqualTo(4);
+        assertThat(received.get("receive_time")).isNotNull();
+        assertThat(received.get("pay_status")).isEqualTo(1);
+        assertThat(paidPending.get("pay_time")).isNotNull();
+        assertBusinessError(http(buyer, "POST", "/api/orders/" + orderId + "/receive", null, null),
+                409, "ORDER_ALREADY_RECEIVED");
+        assertBusinessError(http(farmer, "POST", "/api/orders/" + orderId + "/ship", null, null),
+                409, "ORDER_STATUS_CONFLICT");
+
+        System.out.println("ORDER_ACCEPTANCE_STATE_MACHINE orderId=" + orderId
+                + " 0ship=409/CONFLICT 0receive=409/CONFLICT 1ship=409/CONFLICT "
+                + " 1receive=409/CONFLICT 2pay0ship=409/ORDER_NOT_PAID "
+                + " 2pay1ship=200 3shipAgain=409/ALREADY_SHIPPED "
+                + " 3receive=200 4receiveAgain=409/ALREADY_RECEIVED "
+                + " 4ship=409/CONFLICT payUnchanged=true snapshotUnchanged=true");
+    }
+
+    @Test
+    @Order(15)
+    void test15ForcedRollbackAfterConfirmShipReceiveRestoresDatabase() throws Exception {
+        TestSession buyer = login(BUYER1_USERNAME);
+        TestSession farmer = login(FARMER1_USERNAME);
+        long orderId = createOrder(buyer, SUPPLY_FARMER1_ID, "1");
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+
+        Map<String, Object> pendingBefore = jdbcTemplate.queryForMap(
+                "SELECT * FROM virtual_order WHERE id = ?", orderId);
+        Map<String, Object> pendingItemBefore = jdbcTemplate.queryForMap(
+                "SELECT * FROM virtual_order_item WHERE order_id = ?", orderId);
+        final String confirmFailure = "FORCED_ROLLBACK_AFTER_CONFIRM_" + orderId;
+        try {
+            tx.execute(status -> {
+                OrderDetailResponse response = virtualOrderService.confirmOrder(FARMER1_ID, orderId);
+                assertThat(response.getOrderStatus()).isEqualTo(1);
+                throw new IllegalStateException(confirmFailure);
+            });
+            throw new AssertionError("确认回滚事务未抛出预期异常");
+        } catch (IllegalStateException expected) {
+            assertThat(expected.getMessage()).isEqualTo(confirmFailure);
+        }
+        assertThat(String.valueOf(jdbcTemplate.queryForMap(
+                "SELECT * FROM virtual_order WHERE id = ?", orderId)))
+                .as("确认事务回滚后订单应恢复").isEqualTo(String.valueOf(pendingBefore));
+        assertThat(String.valueOf(jdbcTemplate.queryForMap(
+                "SELECT * FROM virtual_order_item WHERE order_id = ?", orderId)))
+                .isEqualTo(String.valueOf(pendingItemBefore));
+
+        assertSuccess(http(farmer, "POST", "/api/orders/" + orderId + "/confirm", null, null));
+        assertThat(jdbcTemplate.update("UPDATE virtual_order SET order_status = 2, pay_status = 1, "
+                + "pay_time = ? WHERE id = ? AND order_status = 1 AND pay_status = 0",
+                Timestamp.valueOf(LocalDateTime.now()), orderId)).isEqualTo(1);
+        Map<String, Object> paidPendingBefore = jdbcTemplate.queryForMap(
+                "SELECT * FROM virtual_order WHERE id = ?", orderId);
+        final String shipFailure = "FORCED_ROLLBACK_AFTER_SHIP_" + orderId;
+        try {
+            tx.execute(status -> {
+                OrderDetailResponse response = virtualOrderService.shipOrder(FARMER1_ID, orderId);
+                assertThat(response.getOrderStatus()).isEqualTo(3);
+                throw new IllegalStateException(shipFailure);
+            });
+            throw new AssertionError("发货回滚事务未抛出预期异常");
+        } catch (IllegalStateException expected) {
+            assertThat(expected.getMessage()).isEqualTo(shipFailure);
+        }
+        assertThat(String.valueOf(jdbcTemplate.queryForMap(
+                "SELECT * FROM virtual_order WHERE id = ?", orderId)))
+                .as("发货事务回滚后订单应恢复").isEqualTo(String.valueOf(paidPendingBefore));
+
+        assertSuccess(http(farmer, "POST", "/api/orders/" + orderId + "/ship", null, null));
+        Map<String, Object> shippedBefore = jdbcTemplate.queryForMap(
+                "SELECT * FROM virtual_order WHERE id = ?", orderId);
+        final String receiveFailure = "FORCED_ROLLBACK_AFTER_RECEIVE_" + orderId;
+        try {
+            tx.execute(status -> {
+                OrderDetailResponse response = virtualOrderService.receiveOrder(BUYER1_ID, orderId);
+                assertThat(response.getOrderStatus()).isEqualTo(4);
+                throw new IllegalStateException(receiveFailure);
+            });
+            throw new AssertionError("收货回滚事务未抛出预期异常");
+        } catch (IllegalStateException expected) {
+            assertThat(expected.getMessage()).isEqualTo(receiveFailure);
+        }
+        assertThat(String.valueOf(jdbcTemplate.queryForMap(
+                "SELECT * FROM virtual_order WHERE id = ?", orderId)))
+                .as("收货事务回滚后订单应恢复").isEqualTo(String.valueOf(shippedBefore));
+
+        assertSuccess(http(buyer, "POST", "/api/orders/" + orderId + "/receive", null, null));
+        assertThat(scalar("SELECT order_status FROM virtual_order WHERE id = ?", orderId))
+                .isEqualTo(4);
+        assertThat(scalar("SELECT COUNT(*) FROM virtual_order WHERE id = ? "
+                + "AND pay_status = 1 AND ship_time IS NOT NULL AND receive_time IS NOT NULL",
+                orderId)).isEqualTo(1);
+
+        System.out.println("ORDER_ACCEPTANCE_ROLLBACK orderId=" + orderId
+                + " confirmRollbackStatus=0 shipRollbackStatus=2 receiveRollbackStatus=3 "
+                + " fullRowAndItemRestored=true finalHttpReceiveStatus=4");
+    }
+
     private String statusDistribution() {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                 "SELECT order_status, COUNT(*) AS cnt FROM virtual_order "

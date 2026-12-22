@@ -41,6 +41,8 @@ public class OrderBusinessException extends RuntimeException {
 
     public static final String CODE_ORDER_ALREADY_RECEIVED = "ORDER_ALREADY_RECEIVED";
 
+    public static final String CODE_ORDER_NOT_PAID = "ORDER_NOT_PAID";
+
     public static final String CODE_ORDER_STATUS_CONFLICT = "ORDER_STATUS_CONFLICT";
 
     private final HttpStatus status;
@@ -75,6 +77,11 @@ public class OrderBusinessException extends RuntimeException {
     public static OrderBusinessException forbiddenOrder() {
         return new OrderBusinessException(HttpStatus.FORBIDDEN, CODE_ORDER_ACCESS_DENIED,
                 "无权访问该订单");
+    }
+
+    public static OrderBusinessException orderNotPaid() {
+        return new OrderBusinessException(HttpStatus.CONFLICT, CODE_ORDER_NOT_PAID,
+                "订单尚未支付，不能发货");
     }
 
     public static OrderBusinessException notFound(String code, String message) {

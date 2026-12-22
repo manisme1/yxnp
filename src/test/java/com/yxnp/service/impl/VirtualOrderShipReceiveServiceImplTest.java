@@ -112,11 +112,16 @@ class VirtualOrderShipReceiveServiceImplTest {
 
     @Test
     void farmerShipsPaidPendingOrderAndKeepsPaymentFieldsUntouched() {
-        when(orderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(order(ORDER_ID, 2));
+        VirtualOrder pending = order(ORDER_ID, 2);
+        pending.setPayStatus(1);
+        pending.setPayTime(NOW.minusHours(1));
+        when(orderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(pending);
         when(orderMapper.countFarmerOwnedOrder(ORDER_ID, FARMER_ID)).thenReturn(1);
         when(orderMapper.shipPaidOrder(eq(ORDER_ID), eq(FARMER_ID), any(LocalDateTime.class)))
                 .thenReturn(1);
         VirtualOrder shipped = order(ORDER_ID, 3);
+        shipped.setPayStatus(1);
+        shipped.setPayTime(NOW.minusHours(1));
         shipped.setShipTime(NOW);
         when(orderMapper.selectById(ORDER_ID)).thenReturn(shipped);
         when(itemMapper.selectByOrderId(ORDER_ID)).thenReturn(item(ORDER_ID));
@@ -126,8 +131,8 @@ class VirtualOrderShipReceiveServiceImplTest {
         LocalDateTime after = LocalDateTime.now();
 
         assertThat(result.getOrderStatus()).isEqualTo(3);
-        assertThat(result.getPayStatus()).isZero();
-        assertThat(result.getPayTime()).isNull();
+        assertThat(result.getPayStatus()).isEqualTo(1);
+        assertThat(result.getPayTime()).isEqualTo(NOW.minusHours(1));
         assertThat(result.getOrderAmount()).isEqualByComparingTo("76.00");
         ArgumentCaptor<LocalDateTime> captor = ArgumentCaptor.forClass(LocalDateTime.class);
         verify(orderMapper).shipPaidOrder(eq(ORDER_ID), eq(FARMER_ID), captor.capture());
@@ -175,8 +180,22 @@ class VirtualOrderShipReceiveServiceImplTest {
     }
 
     @Test
-    void shipConditionalUpdateLosingRaceIsReportedAsAlreadyShipped() {
+    void shipRejectsUnpaidOrderInPaidPendingStatus() {
         when(orderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(order(ORDER_ID, 2));
+        when(orderMapper.countFarmerOwnedOrder(ORDER_ID, FARMER_ID)).thenReturn(1);
+
+        expectBusinessError(HttpStatus.CONFLICT, "ORDER_NOT_PAID",
+                () -> service.shipOrder(FARMER_ID, ORDER_ID));
+
+        verify(orderMapper, never()).shipPaidOrder(any(), any(), any());
+        verify(transactionManager).rollback(any(TransactionStatus.class));
+    }
+
+    @Test
+    void shipConditionalUpdateLosingRaceIsReportedAsAlreadyShipped() {
+        VirtualOrder pending = order(ORDER_ID, 2);
+        pending.setPayStatus(1);
+        when(orderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(pending);
         when(orderMapper.countFarmerOwnedOrder(ORDER_ID, FARMER_ID)).thenReturn(1);
         when(orderMapper.shipPaidOrder(eq(ORDER_ID), eq(FARMER_ID), any(LocalDateTime.class)))
                 .thenReturn(0);
@@ -270,7 +289,9 @@ class VirtualOrderShipReceiveServiceImplTest {
 
     @Test
     void unexpectedUpdateExceptionRollsBackTransaction() {
-        when(orderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(order(ORDER_ID, 2));
+        VirtualOrder pending = order(ORDER_ID, 2);
+        pending.setPayStatus(1);
+        when(orderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(pending);
         when(orderMapper.countFarmerOwnedOrder(ORDER_ID, FARMER_ID)).thenReturn(1);
         when(orderMapper.shipPaidOrder(eq(ORDER_ID), eq(FARMER_ID), any(LocalDateTime.class)))
                 .thenThrow(new IllegalStateException("simulated database failure"));

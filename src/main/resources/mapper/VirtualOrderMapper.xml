@@ -211,6 +211,7 @@
             o.ship_time = #{shipTime,jdbcType=TIMESTAMP}
         WHERE o.id = #{orderId,jdbcType=BIGINT}
           AND o.order_status = 2
+          AND o.pay_status = 1
           AND EXISTS (
               SELECT 1
               FROM virtual_order_item i

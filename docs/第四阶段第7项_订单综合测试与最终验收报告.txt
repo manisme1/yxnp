@@ -1,0 +1,764 @@
+================================================================
+粤乡农品农产品供需对接管理系统
+第四阶段第7项：订单综合测试与最终验收
+最终验收报告
+================================================================
+报告生成日期：2026-12-22
+项目目录：C:\Users\HUAWEI\IdeaProjects\yxnp
+远程仓库：https://github.com/manisme1/yxnp
+
+================================================================
+【第8项修订说明 — 2026-12-22】
+================================================================
+本文件是第7项的历史验收报告。第8项数据库三环境隔离整改期间，
+只读复核确认：第7项当时 src/main/resources/application.yml 的默认主
+数据源使用 root@localhost 连接正式库 yxnp（口令变量 YXNP_DB_PASSWORD）。
+因此本报告第2节第11点及第25节第5点关于“未将 root 作为 Spring Boot
+数据源 / 不使用root”的表述不准确，已就地修订。该高风险配置现已按
+第8项要求整改为 dev/test/prod 三环境隔离、Profile-aware 密码守卫和
+启动时数据库身份校验，最新结果见
+docs\数据库三环境隔离整改与最终验收报告.txt。
+
+本次修订仅更正原报告的安全描述与历史配置标注，未删除、放宽或改写
+第7项的原业务测试、测试数据或验收证据；也没有把第7项的测试结果
+冒充为第8项整改后的测试结果。
+
+================================================================
+1. 项目基本信息
+================================================================
+项目名称：粤乡农品农产品供需对接管理系统（yxnp）
+验收范围：第四阶段第4项订单创建、第5项订单查询与农户确认、
+          第6项农户发货与采购商收货的系统性综合验收；
+          本项不重新开发已验收功能。
+实际分支：dev4-6
+实际 HEAD：739c51021e8bc540073219be83e0e4ac36e73e28
+提交记录：739c510 第四阶段第六项
+          6424f02 第四阶段第五项
+          11abba0 第四阶段第四项
+任务书预期分支：dev4-5
+任务书预期 HEAD：6424f021d4116d78025ddaf0940b4b2b4515ae96
+
+分支/HEAD 差异说明：
+- 任务开始时的实际分支/HEAD 为 dev4-6 / 739c510，比任务书预期值新。
+- 739c510 是 6424f02 的子提交，提交说明为“第四阶段第六项”；
+  说明前6项成果已由用户提交，而非未知改动。
+- 未执行 checkout、switch、reset、restore 或其他 Git 管理操作。
+- 所有本轮验收针对实际 HEAD 739c510 + 本轮未提交修改进行。
+
+================================================================
+2. 验收结论
+================================================================
+最终验收结论：通过（第7项业务测试的历史结论；原安全表述已按第8项修订，
+详见文首“第8项修订说明”，本结论不替代第8项数据库配置安全验收）
+
+核心依据：
+1. 第4、5、6项原有成果完整保留；新增变更仅涉及未支付发货防护及对应测试。
+2. 订单创建、查询、农户确认、农户发货、采购商收货接口均经单元测试、
+   Controller 安全测试及真实 MySQL 集成测试验证。
+3. Session 身份、角色权限、CSRF、信息泄露防护验证通过。
+4. 幂等创建、真实 MySQL 并发创建/确认/发货/收货验证通过。
+5. 创建、确认、发货、收货失败/强制异常的事务回滚验证通过。
+6. 最终 mvn -DskipTests compile：退出码 0，BUILD SUCCESS。
+7. 最终 mvn test：Tests run: 125, Failures: 0, Errors: 0, Skipped: 0。
+8. 真实 MySQL 集成测试：OrderMySqlIT 12/12、OrderQueryConfirmMySqlIT 8/8、
+   OrderShipReceiveMySqlIT 15/15，共 35 项全部通过，均 0 失败/错误/跳过。
+9. 正式库 yxnp 全程只读；记录数、金额、状态分布、四个关键 CHECKSUM、
+   表结构均与开发前一致。
+10. 测试库原有91条订单/91条明细、历史62条/1510.00、第6项新增55条/894.00
+    完整保留；本轮新增68条/1061.00，测试库最终214条/3984.00。
+11. 未执行任何 Git 管理操作、数据库权限变更或持久性 DDL；数据库密码未写入
+    源码、配置或本报告。【第8项修订】第7项当时默认主数据源仍为 root@yxnp，
+    原文“未将 root 作为 Spring Boot 数据源”不准确；该问题已在第8项整改，
+    详见第8项整改报告。
+12. 本报告文件在创建前确认不存在，未覆盖任何已有文件。
+
+================================================================
+3. 开发前 Git 状态
+================================================================
+3.1 任务开始时的只读检查
+分支：dev4-6
+HEAD：739c51021e8bc540073219be83e0e4ac36e73e28
+git status --short：（无输出，工作区干净）
+git diff --stat：（无输出）
+git diff --cached --stat：（无输出）
+git stash（未执行/无改动）
+未跟踪文件：无
+暂存区修改：无
+
+最近提交（git log --oneline）：
+739c510 第四阶段第六项
+6424f02 第四阶段第五项
+11abba0 第四阶段第四项
+
+3.2 与前6项成果的关系
+- 第4、5、6项的实现和测试均已在 739c510 中；本轮开始前工作区无未提交修改。
+- 本轮未删除、重置、清理或覆盖任何既有文件。
+- 第4、5、6项所有订单 Controller、Service、Mapper、XML、实体、异常处理、
+  鉴权/CSRF 配置及既有测试均保留。
+- 本轮修改的5个文件及新增报告见第22节。
+
+================================================================
+4. 项目环境
+================================================================
+操作系统：Windows 10（amd64）
+JAVA_HOME：D:\jdk8
+Maven 实际使用的 Java：
+  Java version: 1.8.0_261, vendor: Oracle Corporation,
+  runtime: d:\jdk8\jre
+Maven：Apache Maven 3.6.3
+Maven home：D:\maven363-iot\bin\..
+Spring Boot：2.7.18
+MyBatis Spring Boot Starter：2.3.2
+MySQL：5.7.33 (MySQL Community Server (GPL))
+MySQL 客户端：D:\mysql57\bin\mysql.exe
+正式数据库：yxnp（永久只读）
+独立测试数据库：yxnp_order_test
+Spring Boot 测试数据源：yxnp_order_tester@127.0.0.1
+数据源密码：通过 YXNP_TEST_DB_PASSWORD 临时环境变量传递
+登录测试口令：通过 YXNP_TEST_LOGIN_PASSWORD 临时环境变量传递
+测试故障注入管理口令：通过 YXNP_TEST_ADMIN_PASSWORD 临时环境变量传递
+第7项历史配置：正式应用数据库密码通过 YXNP_DB_PASSWORD 传递
+（第8项已废弃该单一变量，改由 dev/test/prod 各自的环境变量提供）
+凭据说明：本报告不包含任何真实数据库密码、登录口令或测试口令。
+
+================================================================
+5. 第4、5、6项成果核验
+================================================================
+5.1 订单状态定义（经数据库字段注释、现有代码和测试核对）
+0：待确认
+1：已确认待支付
+2：已支付待发货
+3：已发货
+4：已完成
+
+当前真实业务操作：
+0→1：农户确认（已有，第5项）
+2→3：农户发货（已有，第6项，本轮补强未支付防护）
+3→4：采购商确认收货（已有，第6项）
+1→2：未实现真实支付接口；本项未开发、未伪造支付；
+      真实 MySQL 测试只对本轮新建订单用 JDBC 夹具准备为状态2、pay_status=1。
+
+5.2 第4项订单创建
+接口：POST /api/orders
+核验结果：原有实现保留，未改变接口/响应合同。
+- 仅采购商角色；身份来自 Session，服务层重新查询用户并校验状态/角色；
+- 商品存在、审核通过、已上架、农户有效；服务端价格与快照；
+- 数量必须>0、最多两位小数、金额使用 BigDecimal；
+- 订单和明细同事务，明细失败整体回滚；
+- Idempotency-Key 必填且为 UUID；重复幂等返回原订单，冲突检测有效；
+- 并发同幂等键只生成一单；不同幂等键分别生成。
+
+5.3 第5项订单查询与确认
+接口：
+GET /api/orders/my
+GET /api/orders/farmer
+GET /api/orders/admin
+GET /api/orders/{orderId}
+POST /api/orders/{orderId}/confirm
+核验结果：原有实现保留。
+- 买家只读本人订单；农户经明细/商品归属关系只读关联订单；
+  管理员按现有规则可读全部订单；
+- 详情查询有订单归属/角色校验，非本人返回业务错误；
+- 分页、状态过滤、排序、管理员订单号模糊查询正常；
+- 明细批量查询，避免N+1；
+- 确认仅处理0→1，使用事务、SELECT...FOR UPDATE、条件 UPDATE、影响行数校验；
+- 重复确认/并发确认409，其他非法确认状态409；更新失败回滚。
+
+5.4 第6项农户发货与采购商收货
+接口：
+GET /api/orders/farmer/shipping
+POST /api/orders/{orderId}/ship
+GET /api/orders/my/shipped
+POST /api/orders/{orderId}/receive
+核验结果：原有实现保留，本轮修复未支付可发货的漏洞。
+- 农户列表固定 order_status=2；采购商已发货列表固定 order_status=3；
+- 发货2→3，收货3→4；Session 身份；角色/归属校验；
+- 用 SELECT...FOR UPDATE + 条件 UPDATE + 实际影响行数；
+- 发货/收货时间由服务端记录；重复/非法状态返回409；
+- 未支付（pay_status=0）即使状态为2也不能发货（本轮新增）；
+- 支付状态、金额、商品快照不被意外修改。
+
+5.5 多商品/多农户模型边界
+- 数据库唯一索引 uk_virtual_order_item_order_id(order_id) 强制一单最多一条明细；
+- virtual_order 仅有单一 supply_info_id 和单一 farmer_id；
+- 因此当前数据模型不能表示一单多农户或一单多商品。
+- 本项沿用既有单订单/单明细/单农户模型，多农户同单场景标记为 N/A（不适用）；
+- 对两个不同农户的独立订单做过跨农户隔离验证，见第9、10、15节。
+- 未擅自变更表结构或改造订单模型。
+
+================================================================
+6. 订单创建综合测试
+================================================================
+结论：通过。
+直接证据：VirtualOrderServiceImplTest 29项、Controller安全测试28项中的创建/安全用例、
+OrderMySqlIT 12项、OrderShipReceiveMySqlIT 状态/回滚用例。
+主要覆盖：
+- 正常创建：OrderMySqlIT#test02_normalCreatePersistsOrderAndSingleItem；
+  金额、单明细及商品快照断言通过。
+- 未登录：test04（无 session 被拒绝）；错误角色：农户/管理员 POST /api/orders 被403拒绝；
+  禁用账号：单元测试和控制器/拦截器测试均覆盖。
+- 无效商品、未审核商品、已下架商品、无效/禁用农户：单元测试各自有拒绝用例，
+  真实 IT test03/test06 覆盖审核/上架/无效商品与客户端伪造字段。
+- 数量：0、负数、超过两位小数、空值、精度边界、金额半入取整均有单元测试；
+  IT test05 验证合法两位小数规则。
+- 商品快照：服务端按供应信息生成商品名、价格、单位等快照；
+  IT test02/test12、单元 tests 断言快照正确、金额=单价×数量。
+- 明细写入失败回滚：单元 rollsBackWhenItemInsertThrows /
+  rollsBackWhenItemInsertAffectsNoRow；真实 IT test07 用临时数据库触发器
+  使明细 INSERT 失败，返回安全500，结果 orderRowsAdded=0、itemRowsAdded=0、
+  triggerRemoved=true（详见第16节）。
+- 幂等：重复请求返回原订单/同订单号，不重复创建；同幂等键并发成功仅1单；
+  幂等键复用但请求体不同409 IDEMPOTENCY_CONFLICT；缺失/格式错误400。
+- 订单和明细一致性：全部新增订单各1条明细；无孤儿、无金额不一致（第21节）。
+- 测试过程中未发现订单创建业务断言失败。
+
+================================================================
+7. 订单查询综合测试
+================================================================
+结论：通过。
+主要覆盖：
+- 采购商自己订单：VirtualOrderQueryServiceImplTest#buyerQueryReturnsRequestedPageWithItemsAndStatistics、
+  buyerCanReadOwnOrderDetailAndCannotReadAnotherBuyersOrder；真实 QCI test03/test04。
+- 农户关联订单：farmerQueryUsesItemOwnershipFilterAndSortOption、
+  farmerCanReadOnlyOrderOwnedThroughItemSupplyAndAdminCanReadAny；
+  真实 IT test03 验证农户只读自己关联订单，不能读其他农户/其他买家订单。
+- 管理员订单：adminQueryPassesStatusAndOrderNoKeyword；
+  真实 QCI test03 验证管理员查询、状态与订单号筛选。
+- 订单详情与非本人/越权：单元 tests；ControllerSecurityTest#detailEndpointUsesVerbatimOrderIdAndTrustedSessionUser、
+  anonymousCannotQueryAnyOrderEndpoint 等；QCI test04。
+- 空查询结果：emptyResultSkipsRecordQuery；空列表不回表查询明细。
+- 分页边界/非法分页：invalidPageSizeAndSortAreRejectedBeforeMapperQueries；
+  invalidStatusFilterIsRejected；真实查询分页、排序、过滤器测试。
+- 排序：newest/oldest 均有测试；真实 QCI test03 验证排序/分页结果。
+- 状态过滤、管理员订单号模糊筛选：单元及真实 IT 均通过。
+- 不存在或非法订单ID：missingOrInvalidOrderIdIsReportedWithoutLeakingInternalError；
+  不泄露内部堆栈/SQL。
+- 未登录访问：AuthSecurityFlowTest 与 ControllerSecurityTest 的匿名查询用例通过。
+- 未发现订单归属/查询权限的高风险问题。
+
+================================================================
+8. 农户确认综合测试
+================================================================
+结论：通过。
+- 正常0→1：VirtualOrderQueryServiceImplTest#farmerConfirmsPendingOrderAndKeepsPaymentStateUntouched；
+  OrderQueryConfirmMySqlIT#test05_confirmEnforcesRoleOwnershipAndOnlyMovesPendingOrder。
+- 重复确认：repeatedConfirmationAndOtherStatusesAreConflicts；真实 HTTP重复确认409
+  ORDER_ALREADY_CONFIRMED。
+- 非本人订单/错误角色/未登录：nonOwnerAndNonFarmerCannotConfirm、
+  wrongRoleAndUnknownOrDisabledSessionUserCannotQuery；QCI test05、ControllerSecurityTest。
+- 并发确认：OrderQueryConfirmMySqlIT#test07：2个真实HTTP请求，HTTP=200,409，
+  成功1、冲突1，错误码 ORDER_ALREADY_CONFIRMED，最终数据库 status=1。
+- 不同订单并发确认：2个请求200,200，管理不同订单，互不影响。
+- 更新失败/异常回滚：本轮 OrderShipReceiveMySqlIT#test15 在真实事务模板中
+  调用 confirmOrder 成功后强制抛异常，订单行+明细行恢复、状态仍0；
+  单元测试对条件更新失败/异常路由也验证 transactionManager.rollback。
+- 其他字段不变：单元断言确认后 pay_status、金额、支付时间为原值，未被确认操作篡改。
+- 禁用农户不能确认：QCI test06，且禁用后旧 Session 被拒绝。
+
+================================================================
+9. 农户发货综合测试
+================================================================
+结论：通过。
+- 正常2→3：OrderShipReceiveMySqlIT#test06、单元
+  farmerShipsPaidPendingOrderAndKeepsPaymentFieldsUntouched；返回 orderStatus=3、
+  ship_time 非空、pay_status=1、金额/快照不变。
+- 状态0不能发货：本轮 test14真实HTTP返回409 ORDER_STATUS_CONFLICT。
+- 状态1不能发货：test14返回409 ORDER_STATUS_CONFLICT。
+- 未支付不能发货：本轮新增单元 shipRejectsUnpaidOrderInPaidPendingStatus
+  （409 ORDER_NOT_PAID，不调用 shipPaidOrder，触发事务回滚）；
+  真实HTTP test14：状态2、pay_status=0 → 409 ORDER_NOT_PAID，ship_time仍为空；
+  再将本轮新订单 pay_status置1后发货200→3。
+- 非本人订单：test05/test09 返回403 ORDER_ACCESS_DENIED；
+  其他农户列表不含该订单；跨农户独立订单互不影响。
+- 重复发货：test06/test14 409 ORDER_ALREADY_SHIPPED。
+- 并发发货：test11，2个请求200,409，1成功1冲突，最终仅一次状态变更。
+- 发货时间正确：断言发货时间非空并在请求前后时间窗口内（服务端生成）。
+- 发货失败回滚：test08 对真实 shipOrder 调用后强制抛异常，状态回2、ship_time为null；
+  本轮 test15 在真实事务模板中重复验证三类状态回滚均完整恢复。
+- 支付状态不变：正常发货/未支付拒绝/并发测试均断言 pay_status、pay_time不变；
+  新增 test14 断言 payUnchanged=true。
+- 金额、商品快照不变：现有 test06/test14/单元断言不变（快照与金额一致）。
+- 修复前问题：旧实现只检查order_status==2，未检查pay_status；本轮见第24节。
+
+================================================================
+10. 采购商收货综合测试
+================================================================
+结论：通过。
+- 正常3→4：OrderShipReceiveMySqlIT#test07，buyerShippedListContains=true，
+  收货后 removedFromShippedList=true，receive_time非空、pay_status=1。
+- 状态0不能收货：本轮 test14 真实HTTP 409 ORDER_STATUS_CONFLICT。
+- 状态1不能收货：test14 409 ORDER_STATUS_CONFLICT。
+- 状态2不能收货：test14/旧 test05 在前置状态2时返回409冲突，不能跳过发货。
+- 非本人订单：test05 返回403 ORDER_ACCESS_DENIED；其他买家看不到其已发货视图。
+- 重复收货：test07/test14 409 ORDER_ALREADY_RECEIVED。
+- 并发收货：test11 在已发货订单上2个请求200,409，成功1冲突1；
+  最终status=4；不同订单并发收货2个请求200,200。
+- 收货时间正确：服务端 LocalDateTime.now，断言非空、处于请求窗口内；
+  收货需在发货之后。
+- 收货失败回滚：本轮 test15 中真实 receiveOrder 调用成功后强制抛异常，
+  回滚后状态3、receive_time为空、行与明细恢复一致；随后真实HTTP收货成功为4。
+- 订单其他字段保持不变：test07/test14/test15 对 pay_status/pay_time、金额、
+  商品快照及订单明细不变进行断言（允许变化的仅有 order_status/receive_time/update_time）。
+- 已完成订单不能重复收货/发货：test14：4→收货 409 ORDER_ALREADY_RECEIVED；
+  4→发货 409 ORDER_STATUS_CONFLICT。
+
+================================================================
+11. 状态流转测试
+================================================================
+真实HTTP状态机证据（本轮新增 OrderShipReceiveMySqlIT#test14，订单231）：
+- 0：发货409/ORDER_STATUS_CONFLICT；收货409/ORDER_STATUS_CONFLICT。
+- 1：发货409/ORDER_STATUS_CONFLICT；收货409/ORDER_STATUS_CONFLICT。
+- 2且pay_status=0：发货409/ORDER_NOT_PAID。
+- 2且pay_status=1：发货200 → 状态3，ship_time记录。
+- 3：再次发货409/ORDER_ALREADY_SHIPPED。
+- 3：收货200 → 状态4，receive_time记录。
+- 4：再次收货409/ORDER_ALREADY_RECEIVED；再次发货409/ORDER_STATUS_CONFLICT。
+- payUnchanged=true；snapshotUnchanged=true。
+- 订单199的原始日志：ORDER_ACCEPTANCE_STATE_MACHINE ... 上述完整串；
+  订单231是 test14 通过真实 HTTP 取得的同一状态矩阵证据（见最终日志）。
+- 1→2 未实现真实支付，任务要求不新增；没有任何新支付接口或伪支付代码。
+- 夹具明确说明：仅对 id>160 的本轮新建订单用 JDBC 设置状态2/pay_status=1；
+  真实业务接口没有由这些夹具提供支付能力，不把夹具误报为真实支付。
+- 数据核查：最终 status=2 或3的订单全部 pay_status=1（TEST_UNPAID_PAID_STAGE=0）。
+- 历史/测试夹具异常：最终有4条 status=4 pay_status=0、ship_time和receive_time均为空：
+  id=97、156在任务开始时已存在；id=178、218来自本轮重跑既有OrderQueryConfirmMySqlIT的
+  查询夹具（其直接JDBC设状态4以验证状态筛选，不调用服务）。此4条不属于
+  ship/receive 业务接口产生的数据；因历史保护规则未修改，详见第25节。
+
+================================================================
+12. Session 和角色权限测试
+================================================================
+结论：通过。
+- 未登录：匿名访问全部受保护订单接口由 AuthInterceptor 拒绝（401），不进入 Controller。
+- 身份来源：Controller 使用 Session 的 LoginUser；服务层重新查询数据库用户；
+  客户端提交 buyerId/farmerId/role 被 DTO 忽略，相关请求 DTO 不含服务端可信身份字段。
+- 角色：采购商不能发货、农户不能收货、管理员不能代发货/代收货；RequireRole 与
+  业务归属校验均有 ControllerSecurityTest 28项和单元测试覆盖。
+- 归属：非本人订单403/ORDER_ACCESS_DENIED；两个农户、两个买家的跨账号测试通过。
+- 禁用账号：禁用后既有 Session 被拒绝且失效；禁用农户不能发货（test10，随后恢复），
+  AuthSecurityFlowTest#disablingUserInvalidatesExistingSessionAndBlocksAccess通过。
+- 管理员：原管理员查询权限保留，未擅自获得代发货或代收货权限。
+- 响应安全：ControllerSecurityTest#securityErrorBodiesDoNotExposeSessionIdOrServerDetails、
+  AuthSecurityFlowTest#unexpectedExceptionReturns500WithoutInternalDetails 等通过；
+  返回统一JSON，不含堆栈、SQL、密码、SessionId或服务器敏感路径。
+
+================================================================
+13. CSRF 安全测试
+================================================================
+结论：通过。
+- 受保护 POST（订单创建、确认、发货、收货等）均要求 CSRF Token；
+  GET/HEAD/OPTIONS 按设计跳过 CSRF（但仍需鉴权）。
+- 缺少CSRF Token：ControllerSecurityTest#authenticatedBuyerWithoutCsrfIsRejectedBeforeController、
+  farmerConfirmRequiresCsrfBeforeController、shipAndReceiveAreRejectedWithoutCsrfBeforeController、
+  anonymousRequestWithoutCsrfIsRejectedBeforeAuthAndController 均通过。
+- CSRF无效/错误顺序：AuthSecurityFlowTest#csrfFailureStopsBeforeAuthInterceptorAndController、
+  csrfTokenManagerReusesRotatesAndUsesConstantTimeMatch 等通过。
+- 正常CSRF：真实登录/CSRF流程中创建、确认、发货、收货成功200/201，
+  真实MySQL集成测试全程使用真实Cookie/Session/CSRF。
+- 登录、退出、登录后轮换和旧Token失效均通过；
+  logoutWithoutCsrfTokenIsRejectedAndKeepsSession 等安全测试通过。
+- 异常响应：统一JSON错误结构，不暴露堆栈、SQLSTATE/触发器名称等内部信息。
+
+================================================================
+14. 幂等性测试
+================================================================
+结论：通过。
+- 首次POST /api/orders返回201；同幂等键、相同请求重放返回200和原订单
+  （同orderId/orderNo），订单与明细不重复；请求体不同返回409 IDEMPOTENCY_CONFLICT。
+- 单元测试：replaysExistingOrderForSameIdempotencyKey、
+  replaysWinnerAfterDuplicateOrderNumberRace、rejectsIdempotencyKeyReuseWithDifferentRequest、
+  rejectsMissingOrMalformedIdempotencyKey、orderNumberRuleIsDeterministicAndBuyerScoped。
+- ControllerSecurityTest#missingOrInvalidIdempotencyKeyReturnsJson400WithoutInsert、
+  replayUsesHttp200InsteadOf201 通过。
+- 真实MySQL：OrderMySqlIT#test08覆盖201→200重放、同键不同请求409、不同键201；
+  test09覆盖缺失/空/格式错误键均400、无写入；
+  test10同幂等键2线程并发只生成1订单1明细；
+  test11不同幂等键4线程并发生成4个不同订单和4条明细。
+- 没有把“同键并发”误当作业务冲突：一个201创建+一个200幂等重放，均返回同一订单。
+
+================================================================
+15. 并发测试（全部为真实MySQL：Spring Boot真实启动 + 真实HTTP/Session/CSRF/MyBatis）
+================================================================
+15.1 订单创建
+- 同幂等键并发：2线程；HTTP=200,201；相同orderNo；ordersAdded=1，itemRows=1；
+  无重复订单/明细（不是两个独立成功，一个是幂等重放）。
+- 不同幂等键并发：4线程；4个HTTP=201；4个不同orderNo；ordersAdded=4，distinct=4。
+- 证据：OrderMySqlIT 日志 ORDER_IT_CONCURRENT_SAME /
+  ORDER_IT_CONCURRENT_SAME_RESULT / ORDER_IT_CONCURRENT_DIFFERENT /
+  ORDER_IT_CONCURRENT_DIFFERENT_RESULT。
+
+15.2 农户确认（OrderQueryConfirmMySqlIT#test07）
+- 同订单并发：2请求；HTTP=200,409；success=1，conflict=1；
+  code=ORDER_ALREADY_CONFIRMED；dbStatus=1。
+- 不同订单并发：2请求；HTTP=200,200；订单ID221、222；dbStatuses=1,1。
+- 证据：ORDER_QCI_CONCURRENT_SAME / ORDER_QCI_CONCURRENT_DIFFERENT。
+
+15.3 农户发货与采购商收货（OrderShipReceiveMySqlIT#test11、#test12）
+- 同订单并发发货：2请求；HTTP=200,409；success=1，conflict=1；
+  code=ORDER_ALREADY_SHIPPED；仅一次成功，随后进入状态3。
+- 同订单并发收货：2请求；HTTP=200,409；success=1，conflict=1；
+  code=ORDER_ALREADY_RECEIVED；finalStatus=4。
+- 不同订单并发发货：2订单、2请求；HTTP=200,200；均成功进入状态3；
+  随后不同订单并发收货：HTTP=200,200；finalStatuses=4,4。
+- 不同农户独立订单：农户2发自己订单200，农户1试图发该订单403 ORDER_ACCESS_DENIED，
+  农户1订单不受影响；test09通过。
+- 意外5xx/失败：0。预期冲突计入 conflict，不计为失败。
+- 证据：ORDER_SR_CONCURRENT_SAME / ORDER_SR_CONCURRENT_DIFF。
+
+15.4 并发后数据
+- 最终全部订单214条、明细214条，金额3984.00；订单与明细一一对应，
+  无重复订单号、无孤儿明细；并发只产生一次有效状态跃迁。
+- 全部并发测试均使用 yxnp_order_test，测试账号 yxnp_order_tester@127.0.0.1；
+  每个测试启动均校验数据库隔离守卫。
+- 未用Mock并发结果冒充真实数据库并发验收。
+
+================================================================
+16. 事务回滚测试
+================================================================
+16.1 创建阶段
+- 单元：rollsBackWhenItemInsertThrows、rollsBackWhenItemInsertAffectsNoRow、
+  rollsBackWhenOrderInsertThrows、rollsBackWhenOrderInsertAffectsNoRow。
+- 真实：OrderMySqlIT#test07_itemInsertFailureRollsBackWholeOrderTransaction：
+  既有回归测试为故障注入在本轮测试库临时创建/删除 trigger（admin连接仅此用途），
+  真实HTTP创建返回500，订单与明细行数都不变，trigger已清理；日志：
+  ORDER_IT_TRIGGER_ROLLBACK orderRowsAdded=0 itemRowsAdded=0 triggerRemoved=true。
+
+16.2 确认阶段
+- 单元：invalidConfirmTargetsAndLostConditionalUpdateAreReportedSafely等；
+- 本轮新增真实事务回滚：OrderShipReceiveMySqlIT#test15 在 Spring TransactionTemplate
+  中调用 confirmOrder 成功→强制抛异常→回滚；结果状态0、订单行和明细行恢复
+  （confirmRollbackStatus=0；fullRowAndItemRestored=true）。
+- QCI旧测试没有将“成功后的强制回滚”作为HTTP层面测试；本轮已补足真实MySQL回滚。
+
+16.3 发货阶段
+- 单元：unexpectedUpdateExceptionRollsBackTransaction等；
+- 既有真实：OrderShipReceiveMySqlIT#test08_transactionRollbackKeepsOrderUnshipped：
+  TransactionTemplate中调用真实shipOrder成功后强制抛异常，回滚后status=2、
+  ship_time=null、整行不变；日志ORDER_SR_ROLLBACK ... unchanged=true。
+- 本轮 test15 再次验证真实shipOrder成功后强制回滚，shipRollbackStatus=2，
+  完整行和明细恢复（fullRowAndItemRestored=true）。
+
+16.4 收货阶段
+- 本轮 test15：shipped状态订单在事务模板中调用真实receiveOrder成功后强制抛异常，
+  回滚后状态3、receive_time=NULL、整行/明细恢复；之后真实HTTP again收货成功=4。
+  receiveRollbackStatus=3；最终 finalHttpReceiveStatus=4。
+
+16.5 事务机制边界
+- 上述真实验证通过REQUIRED传播把service调用加入外层TransactionTemplate，
+  抛异常后Spring事务管理器回滚真实MySQL数据；
+- 单元测试另外验证了service在条件更新异常时调用transactionManager.rollback。
+- 测试结束后 final: triggers=0；tester_connections_other_db=0。
+
+================================================================
+17. Mock/单元测试统计（最终结果）
+================================================================
+命令：mvn test（JAVA_HOME=D:\jdk8）
+退出码：0
+BUILD SUCCESS；最终汇总 Tests run: 125, Failures: 0, Errors: 0, Skipped: 0
+Surefire 报告目录：target\surefire-reports
+各类统计（tests / failures / errors / skipped）：
+- ApiResponseTest                                 2 / 0 / 0 / 0
+- PasswordConfigTest                              1 / 0 / 0 / 0
+- VirtualOrderControllerSecurityTest             28 / 0 / 0 / 0
+- UserProfileResponseTest                         3 / 0 / 0 / 0
+- SysUserMapperXmlTest                            3 / 0 / 0 / 0
+- AuthServiceImplTest                             8 / 0 / 0 / 0
+- VirtualOrderQueryServiceImplTest               15 / 0 / 0 / 0
+- VirtualOrderServiceImplTest                    29 / 0 / 0 / 0
+- VirtualOrderShipReceiveServiceImplTest        14 / 0 / 0 / 0
+- AuthSecurityFlowTest                           22 / 0 / 0 / 0
+合计 125 项；Failures 0；Errors 0；Skipped 0。
+说明：对比修复前基线124项，本轮新增1项未支付发货单元测试
+（shipRejectsUnpaidOrderInPaidPendingStatus）；既有124项全部保留通过。
+最终单元测试日志：stage7-unit-after-fix.log（1022440字节，17:27:17）。
+
+================================================================
+18. 真实 MySQL 集成测试统计
+================================================================
+均真实启动 Spring Boot、真实HTTP、真实Session/Cookie、真实CSRF、真实鉴权、
+真实MyBatis、真实MySQL 5.7.33；使用 yxnp_order_test 和受限测试账号。
+
+最终单独执行（均退出码0，日志已保留）：
+- OrderMySqlIT
+  Surefire tests=12 failures=0 errors=0 skipped=0，time=5.31s
+  日志：stage7-final2-OrderMySqlIT.log（17:27:52）
+  最后数据：orders=195 items=195；孤儿0、重复0、金额不一致0、快照不一致0、triggers=0
+- OrderQueryConfirmMySqlIT
+  Surefire tests=8 failures=0 errors=0 skipped=0，time=6.974s
+  日志：stage7-final2-OrderQueryConfirmMySqlIT.log（17:28:08）
+  ORDER_QCI_FINAL orders=204 items=204 amount=3885.00；original62Intact=true；
+  baselineIntact=true；payMismatch=0；snapshotMismatch=0；triggers=0
+- OrderShipReceiveMySqlIT
+  Surefire tests=15 failures=0 errors=0 skipped=0，time=9.446s
+  日志：stage7-final2-OrderShipReceiveMySqlIT.log（17:28:21）
+  ORDER_SR_FINAL orders=212 items=212 amount=3964.00；baselineUnchanged=true；
+  original62Intact=true；newOrders=8；newAmount=79.00；
+  ORDER_SR_AFTER_ALL orders=214 items=214 amount=3984.00；triggers=0
+
+合计：35项真实MySQL集成测试，0失败、0错误、0跳过。
+修复前历史基线为12/8/13=33项；修复后 Ship 新增 test14、test15 共15项，
+总计35项。最终编译 mvn -DskipTests compile exit0、BUILD SUCCESS（约0.720s），
+最终单元测试与三次真实IT在修复后的同一工作区上顺序执行通过。
+关键原始日志保存在：
+C:\Users\HUAWEI\AppData\Local\Temp\dsh-QqATMY\yxnp-integration-20261222\
+（stage7-*-after-fix.log、stage7-final2-*.log）
+Surefire XML 证据：target\surefire-reports\TEST-*.xml。
+本次还曾运行测试选择器错误导致“No tests were executed!”（见第23节），
+空跑不产生测试结果，不纳入上述统计。
+
+================================================================
+19. 正式数据库保护核验
+================================================================
+核验方式：开发前保存只读快照；最终以只读SQL重新查询。
+正式库：yxnp；任务全过程无写入，无DDL，无权限扩大。
+
+表记录数对比（开发前 → 最终）：
+sys_user                    5 → 5
+product_category            5 → 5
+supply_info                 6 → 6
+purchase_demand             3 → 3
+consult_message             3 → 3
+virtual_order               5 → 5
+virtual_order_item          5 → 5
+订单金额合计             458.00 → 458.00
+订单明细数                     5 → 5
+
+订单状态/支付分布（开发前→最终完全相同）：
+order_status=0,pay_status=0: 1条 76.00
+order_status=1,pay_status=0: 1条 56.00
+order_status=2,pay_status=1: 1条 66.00
+order_status=3,pay_status=1: 1条 120.00
+order_status=4,pay_status=1: 1条 140.00
+
+关键 CHECKSUM TABLE（开发前→最终）：
+yxnp.sys_user             56727139 → 56727139
+yxnp.supply_info          3280526160 → 3280526160
+yxnp.virtual_order        227434622 → 227434622
+yxnp.virtual_order_item   1261877512 → 1261877512
+
+表结构：
+- tables=7, columns=81, foreign keys=12, unique indexes=4（开发前/最终相同）
+- 81条 column 定义与开发前逐行比较差异=0；
+  SHA-256（基线）=4B9E0C16017F700145CB8A519F9F2AF4F395CAA2B94DCAE8881DC4E1CB842821
+  SHA-256（最终）=4B9E0C16017F700145CB8A519F9F2AF4F395CAA2B94DCAE8881DC4E1CB842821
+- 最终索引统计43行（统计口径包含所有索引；本轮未执行DDL，最终只读查询未写）。
+- 所有正式库核验均为 SELECT/SHOW/CHECKSUM，未执行任何 INSERT/UPDATE/DELETE/
+  TRUNCATE/DROP/ALTER/CREATE/REPLACE。
+
+================================================================
+20. 测试数据库历史数据保护核验
+================================================================
+数据库：yxnp_order_test
+开发前基线（2026-12-22 第7项开始）→ 最终（测试执行完成后）：
+virtual_order          146 → 214
+virtual_order_item     146 → 214
+订单金额合计        2923.00 → 3984.00
+id<=70（历史62条）    62条/1510.00 → 62条/1510.00（明细62 → 62）
+id<=101（原91条）     91条/2029.00 → 91条/2029.00（明细91 → 91）
+id<=160（第6项后146）146条/2923.00 → 146条/2923.00（明细146 → 146）
+id>160（本轮新增）    0 → 68条/1061.00（明细68 → 68）
+其中第6项新增55条 = 146-91，金额 2923.00-2029.00=894.00，
+  其明细55条；全部保留且未改变。
+其中本轮新增68条 = 214-146，金额 3984.00-2923.00=1061.00；
+  全部由本轮四类真实集成测试产生，可追溯至日志中的fixture/created输出，
+  如 ORDER_QCI_FIXTURES_CREATED count=9、ORDER_SR_FIXTURES_CREATED count=8。
+本轮未清理、未删除任何历史测试数据。
+
+开发前状态/支付/金额分布：
+0/0 112条 2586.00；1/0 8条 80.00；2/1 9条 81.00；
+3/1 3条 36.00；4/0 2条 20.00；4/1 12条 120.00。
+
+最终状态/支付/金额分布：
+0/0 142条 3270.00；1/0 16条 160.00；2/1 18条 162.00；
+3/1 6条 72.00；4/0 4条 40.00；4/1 28条 280.00。
+最终最低/最高 id：1/232（含回滚消耗的auto_increment间隙；有效订单214条）。
+
+历史数据保护结论：
+- 原有91条订单及91条明细完整保留，金额2029.00不变；
+- 原历史62条及62明细完整保留，金额1510.00不变；
+- 第6项新增55条订单/55明细完整，金额894.00；
+- 没有 DELETE/TRUNCATE/DROP；未改历史数据的金额、支付状态、商品快照；
+- 测试间日志 baselineIntact=true、baselineUnchanged=true、original62Intact=true。
+- 测试前后触发器均为0；最终 TEST_TRIGGERS=0。
+- 测试账号最终 SHOW GRANTS 仍为：
+  USAGE ON *.*
+  SELECT, INSERT ON `yxnp_order_test`.*
+  UPDATE ON `yxnp_order_test`.`virtual_order`
+  UPDATE ON `yxnp_order_test`.`sys_user`
+  本轮未增加任何权限，没有 yxnp 权限。
+
+================================================================
+21. 数据一致性检查
+================================================================
+最终 yxnp_order_test：
+- 订单总数 / 明细总数：214 / 214；订单金额合计 / 明细小计合计：
+  3984.00 / 3984.00。
+- 无孤儿订单（无明细的订单）=0；无孤儿明细=0。
+- 重复订单号组=0；一单多明细的订单=0（数据库唯一索引强制一单≤1明细）。
+- 订单金额与明细小计不一致=0；商品快照与供应信息不一致=0
+  （名称、价格、单位按供应信息比对）。
+- 订单 status=2或3但 pay_status≠1 的订单=0；本轮 id>160 的订单同样为0。
+- 每个新增订单和明细一一对应；未发现金额、快照、状态和归属不一致。
+- 最终触发器=0；无导致长期写锁/未清理测试数据。
+- 特别说明（非阻断，详见25节）：有4条 status=4 且 pay_status=0、
+  ship_time/receive_time为空的测试夹具行：id=97、156（本轮开始前已有）、
+  id=178、218（本轮重跑既有OrderQueryConfirmMySqlIT的“非待确认状态”夹具产生）。
+  它们不是实际 ship/receive 流程的返回结果，也不是新的支付功能证据；
+  因“不得修改历史数据”保留。其余真实业务流转订单的状态/支付/时间一致性已通过。
+
+================================================================
+22. Git 文件变化（只读检查）
+================================================================
+最终分支：dev4-6
+最终 HEAD：739c51021e8bc540073219be83e0e4ac36e73e28
+git diff --cached --stat：空（未暂存本轮修改）
+git status --short（最终，包括本报告）：
+ M src/main/java/com/yxnp/exception/OrderBusinessException.java
+ M src/main/java/com/yxnp/service/impl/VirtualOrderServiceImpl.java
+ M src/main/resources/mapper/VirtualOrderMapper.xml
+ M src/test/java/com/yxnp/integration/OrderShipReceiveMySqlIT.java
+ M src/test/java/com/yxnp/service/impl/VirtualOrderShipReceiveServiceImplTest.java
+?? docs/第四阶段第7项_订单综合测试与最终验收报告.txt
+
+git diff --stat（不含未跟踪报告）：
+5 files changed, 195 insertions(+), 5 deletions(-)
+- 订单业务异常类：+7行（新增ORDER_NOT_PAID代码与工厂方法）
+- VirtualOrderServiceImpl：+5行（PAY_STATUS_PAID常量与pay_status守卫）
+- VirtualOrderMapper.xml：+1行（shipPaidOrder UPDATE增加pay_status=1）
+- OrderShipReceiveMySqlIT：+156行（新增test14/test15）
+- VirtualOrderShipReceiveServiceImplTest：+31/-5行（夹具调整+1未支付单测）
+- 新增验收报告文件（本文件，未跟踪）。
+
+未执行：git add、git commit、git push、git merge、git rebase、git reset、
+git clean、git restore、git checkout、git switch。
+未删除/覆盖既有用户文件；第4-6项既有成果全部保留在当前工作区。
+最终修改的行号/内容见第24节；报告本身不影响任何源码或测试。
+
+================================================================
+23. 首轮测试失败记录
+================================================================
+本轮未出现业务断言失败或测试 ERROR；所有最终测试均0失败/0错误/0跳过。
+需要如实记录的过程事实：
+1. 修复前基线（修改任何源码前）unit 124、OrderMySqlIT 12、
+   OrderQueryConfirmMySqlIT 8、OrderShipReceiveMySqlIT 13 全部通过。
+   说明既有测试没有覆盖“状态2但pay_status=0不允许发货”的漏洞；
+   该漏洞由源码只读审查发现（VirtualOrderServiceImpl.shipOrder未检查pay_status），
+   并非由首轮测试失败暴露。
+2. 在17:27:26左右用PowerShell循环直接调用mvn.cmd时，`-Dtest=$cls`未正确传递，
+   Maven三次以exit1结束并输出“No tests were executed!”。
+   没有执行任何测试、No tests results，占位日志为1290字节，数据库行数未变化。
+   改为引号包裹`"-Dtest=$cls"`后正常运行，全部成功。此为执行命令问题，
+   不是测试失败，也未计入124/125或12/8/15的统计。
+3. 修复+新增测试后的首次真实执行：新增测试第一次即通过（15/15）；
+   最终编译/单元/全部IT顺序重跑全通过。
+4. 前序阶段（第4、5、6项）首轮失败/修复历史分别记录在对应报告中；
+   本轮没有重新引入、也没有修改/删除既有失败测试来掩盖通过。
+
+================================================================
+24. 问题修复记录
+================================================================
+24.1 发现的问题
+- 位置：C:\Users\HUAWEI\IdeaProjects\yxnp\src\main\java\com\yxnp\service\impl\VirtualOrderServiceImpl.java
+  的shipOrder（修复前约262-293行）。
+- 现象：仅检查 order_status==2，未检查 pay_status；状态2但pay_status=0的订单
+  可被发货。对于任务要求“未支付不能发货”不完整。
+- VirtualOrderMapper.xml 的 shipPaidOrder（约208-221行）WHERE也仅有
+  order_status=2和农户归属，没有 pay_status=1 的数据库层兜底。
+
+24.2 修复内容（只改必要文件）
+1) OrderBusinessException.java
+   新增：public static final String CODE_ORDER_NOT_PAID = "ORDER_NOT_PAID";
+   新增工厂：
+     public static OrderBusinessException orderNotPaid() {
+         return new OrderBusinessException(HttpStatus.CONFLICT,
+             CODE_ORDER_NOT_PAID, "订单尚未支付，不能发货");
+     }
+2) VirtualOrderServiceImpl.java
+   新增常量：private static final int PAY_STATUS_PAID = 1;
+   在锁定订单、校验归属、校验订单状态2之后，新增：
+     if (!Integer.valueOf(PAY_STATUS_PAID).equals(locked.getPayStatus())) {
+         throw OrderBusinessException.orderNotPaid();
+     }
+   该分支在事务内、shipPaidOrder之前抛出，不写 ship_time，不改变任何字段。
+3) VirtualOrderMapper.xml
+   shipPaidOrder UPDATE WHERE 增加：
+     AND o.pay_status = 1
+   形成服务层+SQL条件的双重防护，防止并发/绕过场景更新未支付订单。
+4) VirtualOrderShipReceiveServiceImplTest.java
+   - 将合法发货/并发/异常回滚夹具的 pay_status 设为1、pay_time非空；
+     相应把“成功后pay_status=0/pay_time=null”的旧断言修正为真实业务一致值。
+   - 新增单测：shipRejectsUnpaidOrderInPaidPendingStatus
+     期望HttpStatus.CONFLICT、code=ORDER_NOT_PAID、不调用shipPaidOrder，
+     并验证transactionManager.rollback。
+   该类共14项（修复前13项+新增1项）。
+5) OrderShipReceiveMySqlIT.java
+   - 原13项保留；新增@Order(14) test14StateMachineAndUnpaidShipGuardThroughRealHttp
+     和@Order(15) test15ForcedRollbackAfterConfirmShipReceiveRestoresDatabase
+     （具体断言见第11、16节）。
+   - test14验证未支付状态2被拒、支付置1后可发货、重复/非法状态、冻结字段；
+   - test15验证确认真实回滚、发货真实回滚、收货真实回滚与回滚后完整行/明细恢复。
+
+24.3 修复前后回归证据
+- 修复前：unit124、OrderMySqlIT12、QCI8、Ship13全部通过；
+  修复后最终：unit125、OrderMySqlIT12、QCI8、Ship15全部通过。
+- 修复未改变第4、5项成功路径，未放宽/删除任何原有断言（旧测试均保留，
+  仅修正因新增支付前置条件而必须提供合法 pay_status=1 的夹具和断言）。
+- 新增测试前先确认缺陷由状态2+pay0路径；修复后真实HTTP观测到
+  409 ORDER_NOT_PAID，随后pay1→200。
+- 源码变更量见第22节；无DDL、无权限、无数据库结构变更。
+
+================================================================
+25. 未覆盖测试和遗留问题
+================================================================
+1) 一单多明细/一单多农户：数据库UNIQUE(order_id)及主表单农户字段决定
+   当前模型不支持，属于模型边界而非本轮未测遗漏。不虚构多农户单内测试；
+   等价安全性用不同农户的独立订单隔离验证；若未来改成多明细/多农户，
+   必须重新设计履约模型并取得DDL/权限授权。
+2) 1→2真实支付：系统尚未开发支付接口，任务明确禁止伪造或新增支付；
+   本轮仅用JDBC对本轮新建测试订单准备 status=2/pay_status=1，未把夹具
+   误报为真实支付功能；真实支付/退款/物流公司/物流单号不是第7项范围。
+3) 历史测试夹具的状态一致性：见第11、21节。4条 status=4/pay_status=0、
+   无ship_time/receive_time（id=97、156为基线已有，178、218为本轮
+   OrderQueryConfirmMySqlIT查询夹具）不属于真实发货/收货业务流；
+   因不得修改历史测试数据而未修改，不阻断订单创建/查询/确认/发货/收货
+   的实际接口与强制验收项。
+4) 未进行真实网络断开、MySQL进程重启、长时间锁等待/死锁压力测试；
+   未在本项范围，已用事务模板强制异常、真实HTTP并发和真实MySQL验证核心风险。
+5) OrderMySqlIT的既有故障注入测试用admin连接临时创建/删除测试库触发器
+   （仅用于复现“明细插入失败”回滚），本轮未新增该测试、未修改触发器设计；
+    每次运行结束 trigger=0。第7项测试 Profile 的 Spring Boot 数据源是受限测试
+    账号；但第7项当时默认/主数据源仍为 root@yxnp（见文首第8项修订说明）。
+    该高风险配置已在第8项整改，本轮未授予任何新权限。
+6) 上述外无未解决的重大业务、安全或数据完整性问题；无未处理的失败测试/
+   错误/跳过。所有本轮新增数据均为合法测试数据并已记录，不含清理操作。
+
+================================================================
+26. 最终验收结论
+================================================================
+第四阶段第7项最终验收结论：通过。
+
+逐项对照最终验收标准：
+1. 第4、5、6项原有成果完整保留：通过。
+2. 订单核心接口全部正常：通过（创建/查询/确认/发货/收货）。
+3. 订单归属和角色权限正确：通过。
+4. Session鉴权有效：通过。
+5. CSRF保护有效：通过。
+6. 幂等性测试通过：通过。
+7. 真实MySQL并发测试通过：通过（创建/确认/发货/收货，全部真实HTTP）。
+8. 事务回滚测试通过：通过（创建/确认/发货/收货）。
+9. 完整单元测试通过：通过（125/125，0失败/错误/跳过）。
+10. 全部相关真实MySQL集成测试通过：通过（12+8+15=35）。
+11. 正式数据库前后完全一致：通过（七表/金额/状态/CHECKSUM/结构）。
+12. 测试数据库历史数据完整保留：通过（91/91、62/1510、55/894）。
+13. 订单和订单明细数据一致：通过（1:1、金额、快照、无孤儿/重复）。
+14. 没有未解决的重大安全问题：通过（含越权、伪造身份、CSRF、信息泄露验证）。
+    【第8项修订】该项仅指第7项原订单业务测试范围；第7项当时默认主数据源
+    root@yxnp 的配置安全问题不在原测试范围，且原安全描述有误，已由第8项整改。
+15. 没有未经授权的Git操作：通过（无add/commit/push/reset等）。
+16. 没有未经授权的DDL或数据库权限变更：通过（正式库只读；测试账号授权未变）。
+17. 最终验收报告成功生成：通过（本文件，创建前确认不存在）。
+
+剩余说明均为模型边界/历史夹具说明（详见第25节），不影响上述强制验收项。
+综上，第四阶段第7项通过，第四阶段第4、5、6项交付成果及本轮修复后的工作区
+可作为最终验收结果，等待用户确认后续 Git 操作。
+================================================================

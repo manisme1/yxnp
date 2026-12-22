@@ -1,0 +1,105 @@
+粤乡农品项目 · 数据库三环境配置说明
+更新日期：2026-12-22（第四阶段第8项整改）
+适用代码：工作区当前代码（分支 dev4-6，尚未提交本轮整改）
+
+本说明只说明如何配置和启动，不包含任何真实口令。实际口令必须由部署人员从密钥管理平台或本地安全环境注入，不得提交到仓库、写入文档或打印到日志。
+
+一、先看对应关系
+
+环境   Spring Profile   数据库              受限账号           口令环境变量              配置来源
+DEV    dev              yxnp_dev           yxnp_dev_app      YXNP_DEV_DB_PASSWORD     application-dev.yml
+TEST   test             yxnp_order_test    yxnp_order_tester  YXNP_TEST_DB_PASSWORD    src/test/resources/application-test.yml
+PROD   prod             yxnp               yxnp_prod_app     YXNP_PROD_DB_PASSWORD    application-prod.yml
+
+application.yml 只设置 spring.profiles.default=dev，并保留 sql.init.mode=never；不再包含 url、username、password 或旧变量 YXNP_DB_PASSWORD。三份环境配置各自只引用自己的口令环境变量，不能相互替代。
+
+二、Windows PowerShell 下如何启动
+
+1. 开发环境（default 即 dev）
+   $env:YXNP_DEV_DB_PASSWORD = '<由部署人员从安全渠道注入>'
+   mvn spring-boot:run
+   等价显式写法：
+   mvn spring-boot:run -Dspring-boot.run.profiles=dev
+
+2. 测试环境
+   单元测试由 Maven 执行，测试配置在 src/test/resources/application-test.yml（不会进入生产 jar）。真实 MySQL 集成测试还必须临时注入下列变量：
+   $env:YXNP_TEST_DB_PASSWORD = '<测试库 yxnp_order_tester 的口令>'
+   $env:YXNP_TEST_LOGIN_PASSWORD = '<测试账号登录口令>'
+   $env:YXNP_TEST_ADMIN_PASSWORD = '<测试库故障注入所用的测试管理员口令>'
+   mvn test
+   mvn -Dtest=OrderMySqlIT test
+   mvn -Dtest=OrderQueryConfirmMySqlIT test
+   mvn -Dtest=OrderShipReceiveMySqlIT test
+
+   YXNP_TEST_ADMIN_PASSWORD 只用于 OrderMySqlIT 在独立测试库 yxnp_order_test 中做临时触发器故障注入；不是 Spring Boot 数据源口令。测试结束后临时触发器会清除。
+
+3. 生产环境
+   $env:YXNP_PROD_DB_PASSWORD = '<由生产密钥管理平台注入>'
+   mvn spring-boot:run -Dspring-boot.run.profiles=prod
+   若使用 jar：java -jar <应用jar> --spring.profiles.active=prod
+   生产环境必须由部署平台显式选择 prod；仓库内不写 spring.profiles.active=prod。生产账号必须与 DEV/TEST 不同，不得用 root 或 yxnp_order_tester 充当生产数据源账号。
+
+4. 使用完临时变量后，在当前 PowerShell 会话中清理
+   Remove-Item Env:YXNP_DEV_DB_PASSWORD -ErrorAction SilentlyContinue
+   Remove-Item Env:YXNP_PROD_DB_PASSWORD -ErrorAction SilentlyContinue
+   Remove-Item Env:YXNP_TEST_DB_PASSWORD -ErrorAction SilentlyContinue
+   Remove-Item Env:YXNP_TEST_LOGIN_PASSWORD -ErrorAction SilentlyContinue
+   Remove-Item Env:YXNP_TEST_ADMIN_PASSWORD -ErrorAction SilentlyContinue
+
+不要把口令放入命令行参数、提交到 git、截图或写入 application*.yml。不要把另一套环境的口令填给当前变量。
+
+三、启动保护与报错含义
+
+1. 只允许一个业务 Profile
+   DatabaseProfile.resolve(Environment) 读取 spring.profiles.active；若没有，则使用 spring.profiles.default（application.yml 缺省为 dev）。
+   多个业务 Profile（例如 dev,test）会抛：
+     数据库环境必须且只能启用一个 Profile，当前=[dev, test]
+   未知环境（例如 staging）会抛：
+     不支持的数据库 Profile：staging，只允许 dev、test、prod
+   不会自动回落至 dev，更不会读取旧变量 YXNP_DB_PASSWORD。
+
+2. 先检查口令是否存在
+   DatabasePasswordGuard 在建立任何数据库连接前检查当前 Profile 对应的口令变量。缺失、空串、全空白、用错环境的口令，都会让启动失败；异常信息不会打印真实口令。
+
+3. 再检查数据库身份
+   DatabaseIdentityGuard 的数据库身份来自真实 JDBC 连接，不信任 URL、用户名等外部覆盖值：
+     SELECT DATABASE()
+     SELECT CURRENT_USER()
+   两者必须同时匹配当前 Profile 的期望库名和受限账号（账号要求带 @ 主机后缀，例如 yxnp_order_tester@127.0.0.1）。
+   不匹配则抛“数据库身份校验失败：Profile=… 期望数据库=…，实际数据库=…”。
+   校验通过后会记录一条 INFO：数据库身份校验通过：Profile=…，数据库=…，CURRENT_USER=…（只含库名/账号，不含口令）。
+
+4. 常见报错处理
+   - 缺 YXNP_DEV_DB_PASSWORD：当前实际是 dev（含未指定 Profile 的默认启动）。用正确安全渠道注入 DEV 口令；不要改回旧变量。
+   - 缺 YXNP_PROD_DB_PASSWORD：当前实际是 prod。确认部署环境确实要连正式库，再注入 PROD 口令。
+   - 多 Profile / 不支持 Profile：只保留当前环境那一个业务 Profile。
+   - 数据库身份校验失败或连接失败：先确认当前 Profile 的库名、账号真的存在并有权限；不要用 URL/username 覆盖绕过校验。
+
+四、前置数据库与账号（当前尚未由本次整改创建）
+
+已核实的服务器现状（只读元数据）：只有 yxnp、yxnp_order_test 两个业务 schema；只有 root@localhost 以及 yxnp_order_tester 账号；不存在 yxnp_dev 数据库，也不存在 yxnp_dev_app、yxnp_prod_app 账号。
+
+需要由 DBA/项目负责人在最小权限原则下完成：
+- DEV：新建 yxnp_dev（表结构与正式同源，按 01_create_database.sql/02_create_tables.sql 建立；是否装载演示数据由项目决定），创建受限账号 yxnp_dev_app，只授予 yxnp_dev 上的必要业务权限。
+- PROD：在已有 yxnp 上创建受限账号 yxnp_prod_app，只授予 yxnp 上的必要业务权限；不得复用 root、测试账号或 DEV 账号。
+- TEST：保留 yxnp_order_test 与 yxnp_order_tester 现有权限，不变。
+
+建议的最小权限起点（仅为示例，必须由 DBA 审核后在相应环境执行；本次未执行）：
+  CREATE USER 'yxnp_dev_app'@'127.0.0.1' IDENTIFIED BY '<强随机口令>';
+  GRANT SELECT, INSERT, UPDATE ON yxnp_dev.* TO 'yxnp_dev_app'@'127.0.0.1';
+  CREATE USER 'yxnp_prod_app'@'127.0.0.1' IDENTIFIED BY '<强随机口令>';
+  GRANT SELECT, INSERT, UPDATE ON yxnp.* TO 'yxnp_prod_app'@'127.0.0.1';
+账号主机的 @localhost / @127.0.0.1 要与实际 JDBC 连接来源匹配，按部署环境由 DBA 确认；不得直接授 ALL、GRANT OPTION、DELETE 或 DDL 权限（如业务确实需要另行评审）。
+
+五、当前验证边界
+
+- TEST：已用独立测试库做真实 MySQL 集成测试，账号、口令变量、数据库身份均实际验证（见主报告）。
+- DEV / PROD：配置文件和启动保护已经通过单元测试，但真实数据库与账号尚未创建/授权，因此尚未完成“正确口令成功启动”和真实身份成功验证；在没有对应环境口令或账号时，应用应在口令守卫处失败，不能回落到正式库或以 root 启动。
+- root：Spring Boot 数据源配置已不包含 root。仅部分现有测试（OrderMySqlIT 的测试库故障注入，使用 YXNP_TEST_ADMIN_PASSWORD）和 IDE 的 yxnp 数据源仍有人工/测试用途的 root 或管理员入口，不属于应用默认连接；详见主报告。
+
+六、推荐后续验收步骤（需先完成第四节并取得授权）
+
+1. DBA 创建 yxnp_dev、yxnp_dev_app、yxnp_prod_app，并按最小权限授权。
+2. 由部署人员通过安全渠道向进程注入 YXNP_DEV_DB_PASSWORD，执行 mvn spring-boot:run；确认启动日志出现“数据库身份校验通过：Profile=dev，数据库=yxnp_dev，CURRENT_USER=yxnp_dev_app@…”，并验证 /health/db 或 /api/db/counts。
+3. 仅在获得正式库连接授权后，由部署人员注入 YXNP_PROD_DB_PASSWORD，显式 --spring.profiles.active=prod 启动，确认身份对为 yxnp / yxnp_prod_app@…。不得用测试或开发口令替代。
+4. 验证后报告实际库名、账号、Profile、命令时间和结果；没有完成前不得写“DEV/PROD 真实连通通过”。

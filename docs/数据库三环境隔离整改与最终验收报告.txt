@@ -1,0 +1,249 @@
+粤乡农品项目
+第四阶段第8项：数据库三环境隔离整改与最终验收报告
+
+日期：2026-12-22
+工作区：C:\Users\HUAWEI\IdeaProjects\yxnp
+Git：分支 dev4-6，HEAD 739c51021e8bc540073219be83e0e4ac36e73e28（第四阶段第六项）
+报告性质：本轮只做只读核验、除明确授权的最小配置/守卫整改外不做额外开发；不提交、不清理历史数据、不执行数据库结构变更或授权变更。
+
+================================================================
+1. 最终结论
+
+最终结论：部分通过。
+
+代码与配置整改已通过：三套环境配置已拆分；默认启动不再读取原 yxnp/root 数据源，也不再读取旧变量 YXNP_DB_PASSWORD；密码守卫、单 Profile 冲突拦截、数据库身份守卫及测试全部通过；真实 TEST 数据库回归全部通过，正式库 yxnp 未被本轮连接或写入。
+
+不能宣称“真实三环境全场景最终验收通过”：DEV 的 yxnp_dev 数据库和 yxnp_dev_app 账号、PROD 的 yxnp_prod_app 账号当前不存在（只读元数据核对结果）。因此 DEV/PROD 使用正确口令成功启动、真实数据库身份成功匹配以及真实错配拦截，未完成、未验证；它们是外部前置条件阻塞，不是代码测试失败。在这些条件补齐前，本项总体只能判“部分通过”。
+
+历史第7项报告的“通过”是历史范围结论（且原文对 Spring 数据源的 root 描述已不完整），不能作为本项最终结论。已按要求对第7项报告加修订说明；当前结论以本报告为准。
+
+================================================================
+2. 原始问题、核对证据和根因
+
+2.1 原始问题（整改前）
+
+原 src/main/resources/application.yml 的默认主数据源为：
+  url: jdbc:mysql://localhost:3306/yxnp
+  username: root
+  password: ${YXNP_DB_PASSWORD}
+没有业务 Profile；默认启动不带 Profile 时即使用正式库 yxnp 和 root 账号。一旦有数据库访问，主数据源可能以 root 正式账号连接正式库。原 DatabasePasswordGuard 只是要求存在 YXNP_DB_PASSWORD，不区分环境、不区分口令变量，也不核对数据库身份。
+
+原测试之所以看似隔离，是因为测试类上的 @ActiveProfiles("test") 和 src/test/resources/application-test.yml；它只说明测试数据源用 yxnp_order_test，不说明主应用默认数据源安全。这就是第7项报告原表“未使用 root/默认不连接正式库”表述不准确的地方。
+
+2.2 本轮只读复核的依据
+
+- 读到旧配置的 datasource 位于 main 的 application.yml（原 username: root，url 指向 yxnp，password 使用 YXNP_DB_PASSWORD）。
+- 读到数据库存在性：schema 只有 yxnp、yxnp_order_test；mysql.user 中与项目相关的只有 root@localhost、yxnp_order_tester@127.0.0.1、yxnp_order_tester@localhost；不存在 yxnp_dev、yxnp_dev_app、yxnp_prod_app。
+- 读到测试数据源配置 application-test.yml 仍为 127.0.0.1/yxnp_order_test/yxnp_order_tester/YXNP_TEST_DB_PASSWORD。
+
+2.3 仍然存在的 root / 管理员入口（不能声称全项目“无 root”）
+
+已确认并且如实保留：
+- src/test/java/com/yxnp/integration/OrderMySqlIT.java 第521、989行用 DriverManager 连接 127.0.0.1:3306/yxnp_order_test，用户名为 root，口令来自 YXNP_TEST_ADMIN_PASSWORD；只用于既有测试的临时触发器故障注入及清理，测试结束 triggers=0。这是测试管理员入口，不是 Spring Boot 数据源。
+- .idea/dataSources.xml 第4–16行存在名为 yxnp@localhost、jdbc-url 为 jdbc:mysql://localhost:3306/yxnp 的 IDE 数据源。XML 内没有明文 username/password；这是 IDE 数据源，不是 Spring Boot 配置，本轮未操作它。
+- 以上不等于“Spring Boot 主数据源使用 root”。Spring Boot 主配置已无 root。若把 IDE、测试管理员或手工 MySQL 客户端也算入口，则不能说全项目无 root；本报告不这样声称。
+
+================================================================
+3. 整改措施与实现
+
+新增/修改：
+1) config/DatabaseProfile.java：固定 DEV/TEST/PROD 三枚举，分别绑定库名（yxnp_dev/yxnp_order_test/yxnp）、账号（yxnp_dev_app/yxnp_order_tester/yxnp_prod_app）和口令环境变量（YXNP_DEV_DB_PASSWORD/YXNP_TEST_DB_PASSWORD/YXNP_PROD_DB_PASSWORD）。
+2) 将 src/main/resources/application.yml 的数据源配置移除，只保留 spring.profiles.default=dev 及原非数据源设置（sql.init.mode=never 等）；该文件不再出现 root、yxnp 数据源 URL 或旧 YXNP_DB_PASSWORD 口令变量。
+3) 新增 application-dev.yml：jdbc:mysql://localhost:3306/yxnp_dev、yxnp_dev_app、${YXNP_DEV_DB_PASSWORD}、Hikari pool YxnpDevHikariPool。
+4) 新增 application-prod.yml：jdbc:mysql://localhost:3306/yxnp、yxnp_prod_app、${YXNP_PROD_DB_PASSWORD}、Hikari pool YxnpProdHikariPool。
+5) src/test/resources/application-test.yml 保持不变：127.0.0.1/yxnp_order_test/yxnp_order_tester、${YXNP_TEST_DB_PASSWORD}；不放入生产包。
+6) DatabasePasswordGuard 改造：只按当前 Profile 对应的环境变量检查；缺值、空串、全空白拒绝；不接受其它环境口令、不接受旧 YXNP_DB_PASSWORD；错误文本不回显口令。
+7) 新增 DatabaseIdentityGuard：@Component，@DependsOn("databasePasswordGuard")，在 password guard 之后运行；通过真实 JdbcTemplate 执行 SELECT DATABASE() 和 SELECT CURRENT_USER()，分别核对当前 Profile 的期望库名和“账号@主机”；不匹配即 IllegalStateException 阻止启动。校验成功后只记录 Profile/库名/CURRENT_USER 的 INFO 日志，不含口令。
+8) 新增测试：DatabaseProfileConfigurationTest（6）、DatabasePasswordGuardTest（8）、DatabaseIdentityGuardTest（5），共 19 项。
+
+三套配置/设置步骤的完整说明另见同目录《数据库三环境配置说明.txt》。要点：
+- 默认启动 = dev，必须先有 YXNP_DEV_DB_PASSWORD；显式 prod 必须带 --spring.profiles.active=prod 并注入 YXNP_PROD_DB_PASSWORD；测试配置仍由 @ActiveProfiles("test") 使用 YXNP_TEST_DB_PASSWORD。
+- 绝不能把 PROD 口令填进 DEV/TEST 变量，也不能改回旧变量或覆盖 URL/username 绕过身份守卫。
+- DEV/PROD 账号和数据库的创建及授权由 DBA 按最小权限原则完成；本轮未执行。
+
+================================================================
+4. 逐项验收（按任务标准1–17）
+
+以下“通过”指该条现有证据已满足；标注“未验证/阻塞”的条目不得计作全场景通过。
+
+1) 默认启动不得直接连接原 yxnp 正式库
+   判定：通过（配置/守卫层面）
+   证据：application.yml 已无数据源和 root，default=dev；最终代码下不带 env、不带 Profile 执行 mvn spring-boot:run：exit1，日志出现默认 dev、缺 YXNP_DEV_DB_PASSWORD，connLines=0（未出现连接 yxnp 的尝试）。不存在默认回落到 yxnp 或旧数据源的配置。
+
+2) 默认启动不得读取 root 口令
+   判定：通过
+   证据：application.yml 无 username/password、无旧变量；src/main/resources 只有三套受限账号模板，无 root；DatabasePasswordGuard 只读当前 Profile 的变量。旧 YXNP_DB_PASSWORD 仅在负向单测中出现，应用正常路径不再读取它。见第2.3节：测试管理员 root 与 IDE 数据源仍然存在，但不属于 Spring Boot 主数据源。
+
+3) DEV 使用独立 yxnp_dev 配置
+   判定：部分通过（配置通过；真实连通性：未验证/阻塞）
+   证据：application-dev.yml 的 URL 明确为 yxnp_dev、账号 yxnp_dev_app、变量 YXNP_DEV_DB_PASSWORD；DatabaseProfileConfigurationTest.defaultStartupLoadsDevDatabaseConfiguration 与 explicitTest…/explicitProd… 证明三套文件互不混用。
+   阻塞：服务器没有 yxnp_dev schema 与 yxnp_dev_app 账号，无法用正确口令完成真实 DEV 启动。
+
+4) TEST 保留原测试库和受限账号
+   判定：通过
+   证据：application-test.yml 未改；已核对仍为 127.0.0.1/yxnp_order_test/yxnp_order_tester/YXNP_TEST_DB_PASSWORD。SHOW GRANTS 仍只对 yxnp_order_test 有 SELECT、INSERT，对 virtual_order/sys_user 表有 UPDATE（无 yxnp 权限，无 DDL/GRANT）。真实 IT 日志 CURRENT_USER=yxnp_order_tester@127.0.0.1。
+
+5) PROD 使用独立且明确的配置模板
+   判定：部分通过（模板通过；真实连通性：未验证/阻塞）
+   证据：application-prod.yml 为 localhost/yxnp、yxnp_prod_app、YXNP_PROD_DB_PASSWORD，不设默认 active=prod；DatabaseProfileConfigurationTest.explicitProdProfileLoadsOnlyProdDatabaseConfiguration 通过，使用 prod 的无 env 启动实际 exit1 并在口令守卫处停止。
+   阻塞：yxnp_prod_app 账号不存在，且未获得正式库连接授权，不能做真实 prod 成功启动验证。
+
+6) 三套环境口令/账号必须独立
+   判定：通过（配置/守卫）/阻塞（DEV/PROD真实账号）
+   证据：三枚举 mapping 的账号名/口令变量名各不相同；profileConfigFilesReferenceTheirOwnedPasswordEnvironmentVariable 检查各 yml 只引用自己变量；DatabasePasswordGuardTest.rejectsAnotherProfilesPasswordAsSubstitute 证明拿别环境口令会被拒。实际数据库中仅测试账号已存在，DEV/PROD 受限账号待 DBA 创建。
+
+7) DatabasePasswordGuard 按 Profile 检查自己的环境变量
+   判定：通过
+   证据：DatabasePasswordGuardTest 8项通过：各profile接受自身口令、默认dev、缺值/空串/空白拒绝、交叉口令拒绝、多profile拒绝、未知profile不回落旧变量、异常不含真实口令；最终真实启动：默认无env、prod无env、test无env均在 DatabasePasswordGuard 阶段 exit1 且缺对应变量（connLines=0）。
+
+8) 多 Profile 冲突必须阻止启动
+   判定：通过
+   证据：最终真实启动 mvn spring-boot:run -Dspring-boot.run.profiles=dev,test：exit1，日志“数据库环境必须且只能启用一个 Profile，当前=[dev, test]”，connLines=0；未知 staging：exit1，“不支持的数据库 Profile：staging，只允许 dev、test、prod”。单测 multipleBusinessProfilesConflictAndBlockStartup、unknownProfileDoesNotSilentlyFallBackToDev 通过。
+
+9) DatabaseIdentityGuard 必须实际检查数据库和账号并阻止错配
+   判定：通过（TEST 真实 + 单测）；DEV/PROD 真实成功验证仍阻塞
+   证据：源码用 SELECT DATABASE() 与 SELECT CURRENT_USER() 实际比对；@DependsOn("databasePasswordGuard") 保证先验口令后验身份；成功日志在三个 IT 日志中均可检索 CURRENT_USER=yxnp_order_tester@127.0.0.1。
+   DatabaseIdentityGuardTest 5项全部通过：各profile匹配通过、错库名拒绝、错账号拒绝、仅前缀但无@的账号拒绝、外部覆盖 URL/username 不能绕过（externallyOverriddenUrlAndUsernameCannotBypassIdentityCheck）。未能在真实DEV/PROD做正向身份验证（账号/库不存在），也没有真实错配库可测（未创建/修改账号，也不连接正式库做负测试）。
+
+10) 外部配置覆盖不能绕过数据库身份校验
+    判定：通过（单元验证）
+    证据：DatabaseIdentityGuardTest.externallyOverriddenUrlAndUsernameCannotBypassIdentityCheck 通过：即使外部属性把 URL/username 改成 root/正式库，守卫仍以实际连接的 DATABASE()/CURRENT_USER() 判定；对照 Spring 配置加载测试也确认测试数据源独立。该条没有在真实 DEV/PROD 上制造绕过尝试（无授权、无账号）。
+
+11) 原有125个单元测试不能回退
+    判定：通过
+    证据：最终 mvn test：exit0，tests=144，failures=0，errors=0，skipped=0，BUILD SUCCESS；144 = 原125 + 本轮新增19。前有 mvn -DskipTests compile exit0、BUILD SUCCESS。最终 log：临时目录 yxnp-stage8-20261222\unit-final2.log。
+
+12) 原有三套真实 MySQL 集成测试全部通过
+    判定：通过
+    证据（最终代码，真实 Spring Boot+MyBatis+MySQL，受限测试账号）：
+      OrderMySqlIT：12 tests，0 failures/errors/skipped，5.168s，exit0；
+      OrderQueryConfirmMySqlIT：8 tests，0 failures/errors/skipped，5.884s，exit0；
+      OrderShipReceiveMySqlIT：15 tests，0 failures/errors/skipped，8.277s，exit0。
+    合计35项全部通过。前两套未改其业务代码；第三套为既有第7项补齐未支付/回滚断言后全通过。三套都加载数据库身份守卫并以 test 账号执行。
+
+13) “未支付不能发货”必须做完整回归
+    判定：通过
+    证据：第7项原先 shipOrder 只判 order_status=2、允许 pay_status=0 的订单发货；本轮在 VirtualOrderServiceImpl 加 PAY_STATUS_PAID=1 检查（锁定订单归属校验后、状态检查通过后），在 VirtualOrderMapper.xml 的 UPDATE 增加 o.pay_status=1，条件和顺序双重防线。新增单测 shipRejectsUnpaidOrderInPaidPendingStatus：状态2/pay0不调用 shipPaidOrder、事务回滚；真实HTTP集成 OrderShipReceiveMySqlIT 的状态机用订单327验证 2+pay0 发货→409 ORDER_NOT_PAID，2+pay1可发货→200，重复发货→409 ORDER_ALREADY_SHIPPED，3→收货200变4，重复→409 ORDER_ALREADY_RECEIVED，状态0/1提前发货或收货→409 ORDER_STATUS_CONFLICT。虚拟订单发货/收货服务单元测试最终14项全部通过；三套真实IT合计35项通过。
+
+14) 正式 yxnp 数据库数据不得受影响
+    判定：通过（本次未读写 yxnp 业务对象）
+    证据：所有真实IT只指向独立 yxnp_order_test，测试前后对数据作范围核对；正式 yxnp 未被本轮的数据库测试连接。为核对账号/schema，曾用本机 root 对 MySQL 服务器做只读全局元数据查询（mysql.user、information_schema.SCHEMATA），不选库、DATABASE()=NULL、未 USE/查询 yxnp 中任何表；不属于连接 yxnp 执行数据库操作。本轮未执行任何会写 yxnp 的 SQL/接口。
+    测试库新增均来自既有真实HTTP IT，仅新增；未删除原数据：阶段8起始214 orders/214 items/3984.00，最终304/304/5457.00；原62（id<=70）仍62/1510，原91（id<=101）仍91/2029，阶段7起点214（id<=232）仍214/3984；新增90单/90明细/1473.00，最终max id=328。无孤儿0、无重复订单明细、无残留触发器。
+    最终状态分布：0=187(4296.00)、1=28(280.00)、2=27(243.00)、3=9(108.00)、4=53(530.00)。7表、81列、12外键、4唯一索引结构未变。本轮无删数据、无删库/表操作。
+
+15) Git 未提交修改和历史校验基线不得被破坏或清理
+    判定：通过
+    证据：HEAD仍739c51021e8bc540073219be83e0e4ac36e73e28，分支dev4-6；未add/commit/reset/checkout/stash。工作区中历史5个第7项修改文件仍在：OrderBusinessException.java、VirtualOrderServiceImpl.java、VirtualOrderMapper.xml、OrderShipReceiveMySqlIT.java、VirtualOrderShipReceiveServiceImplTest.java；旧第7项报告仍在（本轮只作修订说明，未删除）。原第7项基线完整；新的未跟踪文件是隔离整改及报告。
+    最终以文末“最终文件与Git核验”的 git status 输出为准。
+
+16) 若发现总报告错误，应如实写入修订
+    判定：通过
+    证据：docs\第四阶段第7项_订单综合测试与最终验收报告.txt 原有45555字节（sha256前12位4E2DE4…）已增补“第8项修订说明—2026-12-22”，指出旧 application.yml 默认以 root@localhost→yxnp 和 YXNP_DB_PASSWORD 指向正式库；原文“未将 root 作为 Spring Boot 数据源”的判断不准确，已整改；保留历史业务测试证据，并在第2节/5.11/25.5/26.14等处加历史适用范围注记。修订后文件47403字节。旧“第7项通过”只为历史范围，本报告为最新结论。
+
+17) 本轮最终报告和配置说明必须完整生成
+    判定：通过
+    证据：本文件 docs\数据库三环境隔离整改与最终验收报告.txt 生成，并附 docs\数据库三环境配置说明.txt（环境映射、变量设置方式、最小账号权限建议、启动/校验方法、异常处理、当前阻塞、后续验收步骤）。两文件均不含真实数据库/登录口令。
+
+================================================================
+5. 关键执行命令与证据
+
+以下命令均在 2026-12-22 的最终一轮执行；测试环境变量由部署/测试人员临时注入，不打印值。
+
+5.1 编译与单元测试
+  mvn -DskipTests compile                        → exit0，BUILD SUCCESS，3.627s
+  mvn test                                       → exit0，144 tests，0 failures/errors/skipped，6.653s，BUILD SUCCESS
+  日志：C:\Users\HUAWEI\AppData\Local\Temp\dsh-QqATMY\yxnp-stage8-20261222\compile-final2.log
+        ...\unit-final2.log
+
+5.2 真实 MySQL 集成测试（每套实际Spring Boot随机端口+真实MySQL+HTTP）
+  mvn -Dtest=OrderMySqlIT test                   → exit0，12 tests，0失败，5.168s，总8.379s
+  mvn -Dtest=OrderQueryConfirmMySqlIT test       → exit0，8 tests，0失败，5.884s，总9.076s
+  mvn -Dtest=OrderShipReceiveMySqlIT test        → exit0，15 tests，0失败，8.277s，总11.915s
+  日志：同一目录的 OrderMySqlIT-final2.log、OrderQueryConfirmMySqlIT-final2.log、OrderShipReceiveMySqlIT-final2.log
+  身份证据：每套日志均含 DatabaseIdentityGuard 的 CURRENT_USER=yxnp_order_tester@127.0.0.1 行（日志中文在终端显示乱码时，ASCII 字段仍可检索核对）。
+  重要实际值：
+   - OrderShipReceiveMySqlIT：normal 319、拒发后接收、重复 ship 409 ORDER_ALREADY_SHIPPED、重复 receive 409 ORDER_ALREADY_RECEIVED、收发并发 same order 323 仅一成功、不同订单324/325都成功、状态机全链通过；回滚订单321强制异常后 status2 且 ship_time 为空；confirm回滚订单328全行与明细完整恢复；最终订单数304/304、5457.00。
+   - OrderQueryConfirmMySqlIT：9个新夹具310–318，结束后总数294、5358.00；历史62/91完好、孤儿0、重复0、payMismatch0、snapshotMismatch0、triggers0；tester_connections_other_db=0。
+   - OrderMySqlIT：11个新订单，结束 orders=285；0失败；原有失败注入触发器清空。
+
+5.3 实际启动拒绝（最终代码，默认/无口令/多Profile/未知Profile）
+  不带 Profile、不带 env 的 mvn spring-boot:run：
+     exit1；No active profile set, falling back to default profile: "dev"；
+     缺 YXNP_DEV_DB_PASSWORD；connLines0。
+  prod（无 env）：exit1，active prod，缺 YXNP_PROD_DB_PASSWORD；connLines0。
+  test（无 env）：exit1，active test，缺 YXNP_TEST_DB_PASSWORD；connLines0。
+  dev,test：exit1，“数据库环境必须且只能启用一个 Profile，当前=[dev, test]”；connLines0。
+  staging：exit1，“不支持的数据库 Profile：staging，只允许 dev、test、prod”；connLines0。
+  日志：startup-*-noenv-final2.log（同一stage8日志目录）。
+  说明：上述都是预期“被安全守卫拒绝”的证据，不是成功启动证据；DEV/PROD成功启动因库/账号未创建而没有做、不能写成通过。
+
+5.4 测试数据库核对（最终只读）
+  304 orders = 304 items，order_amount合计5457.00，max id=328。
+  状态分布 0=187/4296.00、1=28/280.00、2=27/243.00、3=9/108.00、4=53/530.00。
+  id<=70：62单/1510.00；id<=101：91单/2029.00；id<=232：214单/3984.00（第7项基线原样）；id>232：90单/1473.00。
+  schema：7表/81列/12外键/4唯一索引；触发器0；孤儿0；schema diff=相等。
+  最终快照文件：yxnp-stage8-20261222\db-final-after-final2-runs.txt、db-final-after-final2-runs-detail.txt。
+  最终快照校验和（订单表1011278036、明细表123572970、用户表1904946987、供应表2299908805）已记录，供复核。
+
+5.5 元数据只读核对（不选库）
+  使用 root@localhost 的同一 MySQL 实例，只执行 mysql.user、information_schema.SCHEMATA、SHOW GRANTS；DATABASE()=NULL。结果：
+    schema：yxnp、yxnp_order_test；没有 yxnp_dev；
+    相关账号：root@localhost、yxnp_order_tester@127.0.0.1、yxnp_order_tester@localhost；没有 yxnp_dev_app、yxnp_prod_app；
+    tester 权限未变（SELECT,INSERT on yxnp_order_test.*；UPDATE on virtual_order、sys_user）。
+  首次把 current_user 当别名出现1064，改正别名后成功，无任何状态变化。
+
+================================================================
+6. 数据库与数据安全
+
+- 第8项起始基线：测试库 214 orders/214 items/3984.00；状态0=142,1=16,2=18,3=6,4=32。正式 yxnp 未查询业务数据。
+- 第8项结束：测试库 304/304/5457.00；新增90单、90明细、1473.00；原62（<=70）、91（<=101）、214（<=232）均完整。
+- 仅测试数据增长，从未删除旧数据、未TRUNCATE、未DROP、未变更表结构/索引/外键；未新增DDL。
+- 重点测试：未支付(status2,pay0)不能发货返回409 ORDER_NOT_PAID且不改库；状态机/收货/重复/并发/事务回滚均通过。
+- 业务根因已修：ship SQL 加 pay_status=1 条件；Java层先判 status==2，再判 pay_status==1（付款状态缺失额外拒绝）；数据库条件更新作第二道防线。未支付阻止不依赖前端，直接发HTTP或重放也被拒。
+- 测试数据权限未扩大：test 账号仍限制 yxnp_order_test，本轮没有 GRANT/CREATE USER/改密码操作。测试触发器故障注入来自既有 OrderMySqlIT 的测试管理员，运行结束 triggers0，不是主数据源。
+- 第7项新增旧业务测试数据的保护，仍通过范围核对（<=70、<=101、<=232各级）与快照方式，未清理。
+
+================================================================
+7. 未完成事项与下一步（阻塞及必须条件）
+
+1) DBA/项目负责人创建 DEV 数据库与受限账号：
+   - schema yxnp_dev 和表（按 sql/01_create_database.sql、02_create_tables.sql；是否初始化演示数据由项目决定）；账号 yxnp_dev_app；仅授 yxnp_dev 必要 SELECT/INSERT/UPDATE（最小权限）；设强口令。
+   - 创建后从安全渠道注入 YXNP_DEV_DB_PASSWORD，执行 mvn spring-boot:run，预期日志 Profile=dev、yxnp_dev、CURRENT_USER=yxnp_dev_app@…，再访问 /health/db 或 /api/db/counts 验收。
+2) 在已存在 yxnp 上创建受限账号 yxnp_prod_app（不再使用 root）；仅授最小业务权限，设独立强口令。获得正式库连接授权后，才可注入 YXNP_PROD_DB_PASSWORD，并显式 --spring.profiles.active=prod 启动，确认身份对 yxnp / yxnp_prod_app@…。没有授权和账号前不得做、不得写通过。
+3) 生产/开发账号主机（@127.0.0.1 或 @localhost）按实际部署确认；不得直接授予 ALL/GRANT/DELETE/DDL 等未评审权限。
+4) 本报告结论更新条件：上述两项完成后，补 DEV/PROD 的真实成功启动、DB/CURRENT_USER身份日志和接口读验证；否则整体保持“部分通过”，不是全场景最终验收通过。
+
+================================================================
+8. 本轮变更文件与工作区状态
+
+核心新增（工作区未提交）：
+  src/main/java/com/yxnp/config/DatabaseProfile.java
+  src/main/java/com/yxnp/config/DatabaseIdentityGuard.java
+  src/main/resources/application-dev.yml
+  src/main/resources/application-prod.yml
+  src/test/java/com/yxnp/config/DatabaseProfileConfigurationTest.java
+  src/test/java/com/yxnp/config/DatabasePasswordGuardTest.java
+  src/test/java/com/yxnp/config/DatabaseIdentityGuardTest.java
+  docs/数据库三环境配置说明.txt
+  docs/数据库三环境隔离整改与最终验收报告.txt（本文件）
+
+修改：
+  src/main/java/com/yxnp/config/DatabasePasswordGuard.java（环境变量按Profile、拒绝空白/交叉）
+  src/main/resources/application.yml（移除数据源，仅默认Profile）
+  遗留的5个第7项工作区文件（不改内容，保留）：
+    src/main/java/com/yxnp/exception/OrderBusinessException.java
+    src/main/java/com/yxnp/service/impl/VirtualOrderServiceImpl.java
+    src/main/resources/mapper/VirtualOrderMapper.xml
+    src/test/java/com/yxnp/integration/OrderShipReceiveMySqlIT.java
+    src/test/java/com/yxnp/service/impl/VirtualOrderShipReceiveServiceImplTest.java
+  历史第7项报告已修订：docs/第四阶段第7项_订单综合测试与最终验收报告.txt
+
+未改动：sql/*.sql、application-test.yml、pom.xml 的数据源驱动/配置、既有三套IT的数据库/账号/基础业务断言、其它历史报告内容（只在第7项报告按要求加修订说明）。不提交、不删除、不改变历史记录。
+
+最终文件与Git核验（最后一次命令的输出）：
+  分支 dev4-6；HEAD 739c51021e8bc540073219be83e0e4ac36e73e28；暂存区为空（git diff --cached --quiet exit0）；git diff --check exit0。
+  最终 git status 实测：7个已修改跟踪文件 + 10个未跟踪文件（3份docs：本轮配置说明、本轮最终报告、修订后的第7项报告；7个新增代码/配置/测试文件）。原5个第7项修改、第7项报告修订版均保留，没有删除或清理历史文件。
+  第7项报告修订后：47403字节（sha256 1e12b013cd7ca2359fb508d96a38dbe2f50614e8d210da1870848b4d8efefd86）；当前最终报告创建前确认不存在，随后创建成功（本文件）；配置说明8165字节（sha256 0b2e6e4a999371a222aa01fe9d57757ff256a14b8e6022900f4726facd983fc3）。
+  收尾已删除本次测试用的两份临时口令文件（test-login-password.txt、tester-password.txt），未删除测试数据或任何项目文件；在两个临时口令仍存在时用其值扫描本轮报告、配置说明、当前application*.yml和守卫相关代码/测试，命中0；报告中未写入任何真实口令值。
+
+补充说明：历史第4–6项报告的“未使用 root / 未连接正式库”等表述只按各自任务范围成立，不应用到本项当前结论；本报告已逐条纠正并给出证据边界。

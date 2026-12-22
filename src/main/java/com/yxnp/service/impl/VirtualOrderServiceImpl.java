@@ -74,6 +74,8 @@ public class VirtualOrderServiceImpl implements VirtualOrderService {
 
     private static final int PAY_STATUS_UNPAID = 0;
 
+    private static final int PAY_STATUS_PAID = 1;
+
     private static final String PAY_METHOD_SIMULATED = "SIMULATED";
 
     private static final int MAX_CONTACT_NAME_LENGTH = 50;
@@ -273,6 +275,9 @@ public class VirtualOrderServiceImpl implements VirtualOrderService {
             }
             if (!Integer.valueOf(ORDER_STATUS_PAID_PENDING_SHIP).equals(locked.getOrderStatus())) {
                 throw shipConflict(locked.getOrderStatus());
+            }
+            if (!Integer.valueOf(PAY_STATUS_PAID).equals(locked.getPayStatus())) {
+                throw OrderBusinessException.orderNotPaid();
             }
             LocalDateTime shipTime = LocalDateTime.now();
             int affected = virtualOrderMapper.shipPaidOrder(orderId, farmer.getId(), shipTime);
