@@ -285,6 +285,20 @@ class VirtualOrderServiceImplTest {
     }
 
     @Test
+    void rejectsSupplyWhoseCategoryIsDisabled() {
+        // selectSupplyForOrder 连接分类并在 SQL 层限制 c.status = 1，分类禁用时返回 null。
+        when(orderMapper.selectSupplyForOrder(SUPPLY_ID)).thenReturn(null);
+
+        expectBusinessError(HttpStatus.NOT_FOUND, OrderBusinessException.CODE_SUPPLY_NOT_FOUND,
+                () -> service.createOrder(BUYER_ID, KEY, request("20.00")));
+
+        verify(orderMapper, never()).insert(any(VirtualOrder.class));
+        verify(itemMapper, never()).insert(any(VirtualOrderItem.class));
+        verify(transactionManager).rollback(any(TransactionStatus.class));
+        verify(transactionManager, never()).commit(any(TransactionStatus.class));
+    }
+
+    @Test
     void rejectsUnapprovedSupply() {
         supply.setAuditStatus(0);
         expectSupplyUnavailable();

@@ -74,8 +74,10 @@
             f.role AS farmerRole,
             f.status AS farmerStatus
         FROM supply_info s
+        INNER JOIN product_category c ON c.id = s.category_id
         INNER JOIN sys_user f ON f.id = s.farmer_id
         WHERE s.id = #{supplyInfoId,jdbcType=BIGINT}
+          AND c.status = 1
         LOCK IN SHARE MODE
     </select>
 
