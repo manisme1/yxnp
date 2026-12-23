@@ -27,6 +27,8 @@ public class OrderBusinessException extends RuntimeException {
 
     public static final String CODE_IDEMPOTENCY_CONFLICT = "IDEMPOTENCY_CONFLICT";
 
+    public static final String CODE_CHECKOUT_IN_PROGRESS = "CHECKOUT_IN_PROGRESS";
+
     public static final String CODE_ORDER_NUMBER_CONFLICT = "ORDER_NUMBER_CONFLICT";
 
     public static final String CODE_AMOUNT_OUT_OF_RANGE = "AMOUNT_OUT_OF_RANGE";

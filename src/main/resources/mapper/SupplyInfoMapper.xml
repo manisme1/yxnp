@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 农产品供应信息管理、发布前分类校验和管理员审核 SQL。 -->
+<mapper namespace="com.yxnp.mapper.SupplyInfoMapper">
+
+    <sql id="SupplyInfoColumns">
+        id, farmer_id, category_id, product_name, description, price, unit, origin,
+        image_url, audit_status, audit_remark, shelf_status, create_time, update_time
+    </sql>
+
+    <sql id="SupplyInfoResponseColumns">
+        s.id AS id,
+        s.farmer_id AS farmerId,
+        f.username AS farmerUsername,
+        f.real_name AS farmerRealName,
+        s.category_id AS categoryId,
+        c.category_name AS categoryName,
+        s.product_name AS productName,
+        s.description AS description,
+        s.price AS price,
+        s.unit AS unit,
+        s.origin AS origin,
+        s.image_url AS imageUrl,
+        s.audit_status AS auditStatus,
+        s.audit_remark AS auditRemark,
+        s.shelf_status AS shelfStatus,
+        s.create_time AS createTime,
+        s.update_time AS updateTime
+    </sql>
+
+    <sql id="FarmerSupplyFilter">
+        <where>
+            s.farmer_id = #{farmerId,jdbcType=BIGINT}
+            <if test="auditStatus != null">
+                AND s.audit_status = #{auditStatus,jdbcType=TINYINT}
+            </if>
+            <if test="shelfStatus != null">
+                AND s.shelf_status = #{shelfStatus,jdbcType=TINYINT}
+            </if>
+        </where>
+    </sql>
+
+    <insert id="insertSupplyInfo" parameterType="com.yxnp.entity.SupplyInfo"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO supply_info
+            (farmer_id, category_id, product_name, description, price, unit, origin,
+             image_url, audit_status, audit_remark, shelf_status)
+        VALUES
+            (#{farmerId}, #{categoryId}, #{productName},
+             #{description,jdbcType=VARCHAR}, #{price}, #{unit},
+             #{origin,jdbcType=VARCHAR}, #{imageUrl,jdbcType=VARCHAR},
+             #{auditStatus}, #{auditRemark,jdbcType=VARCHAR}, #{shelfStatus})
+    </insert>
+
+    <select id="selectById" resultType="com.yxnp.entity.SupplyInfo">
+        SELECT
+        <include refid="SupplyInfoColumns"/>
+        FROM supply_info
+        WHERE id = #{id,jdbcType=BIGINT}
+    </select>
+
+    <select id="selectByIdForUpdate" resultType="com.yxnp.entity.SupplyInfo">
+        SELECT
+        <include refid="SupplyInfoColumns"/>
+        FROM supply_info
+        WHERE id = #{id,jdbcType=BIGINT}
+        FOR UPDATE
+    </select>
+
+    <select id="countEnabledCategory" resultType="int">
+        SELECT COUNT(*)
+        FROM product_category
+        WHERE id = #{categoryId,jdbcType=BIGINT}
+          AND status = 1
+    </select>
+
+    <select id="selectResponseById" resultType="com.yxnp.dto.SupplyInfoResponse">
+        SELECT
+        <include refid="SupplyInfoResponseColumns"/>
+        FROM supply_info s
+        INNER JOIN product_category c ON c.id = s.category_id
+        INNER JOIN sys_user f ON f.id = s.farmer_id
+        WHERE s.id = #{id,jdbcType=BIGINT}
+    </select>
+
+    <select id="selectResponseForFarmer" resultType="com.yxnp.dto.SupplyInfoResponse">
+        SELECT
+        <include refid="SupplyInfoResponseColumns"/>
+        FROM supply_info s
+        INNER JOIN product_category c ON c.id = s.category_id
+        INNER JOIN sys_user f ON f.id = s.farmer_id
+        WHERE s.id = #{id,jdbcType=BIGINT}
+          AND s.farmer_id = #{farmerId,jdbcType=BIGINT}
+    </select>
+
+    <select id="countFarmerSupplies" resultType="long">
+        SELECT COUNT(*)
+        FROM supply_info s
+        <include refid="FarmerSupplyFilter"/>
+    </select>
+
+    <select id="selectFarmerSupplies" resultType="com.yxnp.dto.SupplyInfoResponse">
+        SELECT
+        <include refid="SupplyInfoResponseColumns"/>
+        FROM supply_info s
+        INNER JOIN product_category c ON c.id = s.category_id
+        INNER JOIN sys_user f ON f.id = s.farmer_id
+        <include refid="FarmerSupplyFilter"/>
+        ORDER BY s.create_time DESC, s.id DESC
+        LIMIT #{offset,jdbcType=BIGINT}, #{pageSize,jdbcType=INTEGER}
+    </select>
+
+    <select id="countPendingSupplies" resultType="long">
+        SELECT COUNT(*)
+        FROM supply_info s
+        WHERE s.audit_status = 0
+    </select>
+
+    <select id="selectPendingSupplies" resultType="com.yxnp.dto.SupplyInfoResponse">
+        SELECT
+        <include refid="SupplyInfoResponseColumns"/>
+        FROM supply_info s
+        INNER JOIN product_category c ON c.id = s.category_id
+        INNER JOIN sys_user f ON f.id = s.farmer_id
+        WHERE s.audit_status = 0
+        ORDER BY s.create_time ASC, s.id ASC
+        LIMIT #{offset,jdbcType=BIGINT}, #{pageSize,jdbcType=INTEGER}
+    </select>
+
+    <update id="updateSupplyInfo" parameterType="com.yxnp.entity.SupplyInfo">
+        UPDATE supply_info
+        SET category_id = #{categoryId},
+            product_name = #{productName},
+            description = #{description,jdbcType=VARCHAR},
+            price = #{price},
+            unit = #{unit},
+            origin = #{origin,jdbcType=VARCHAR},
+            image_url = #{imageUrl,jdbcType=VARCHAR},
+            audit_status = 0,
+            audit_remark = NULL
+        WHERE id = #{id,jdbcType=BIGINT}
+          AND farmer_id = #{farmerId,jdbcType=BIGINT}
+    </update>
+
+    <update id="updateShelfStatusForFarmer">
+        UPDATE supply_info
+        SET shelf_status = #{shelfStatus,jdbcType=TINYINT}
+        WHERE id = #{supplyId,jdbcType=BIGINT}
+          AND farmer_id = #{farmerId,jdbcType=BIGINT}
+          AND audit_status = 1
+    </update>
+
+    <update id="auditPendingSupply">
+        UPDATE supply_info
+        SET audit_status = #{auditStatus,jdbcType=TINYINT},
+            audit_remark = #{auditRemark,jdbcType=VARCHAR}
+        WHERE id = #{supplyId,jdbcType=BIGINT}
+          AND audit_status = 0
+    </update>
+
+    <!-- 采购商可见商品的统一条件：审核通过、已上架、启用农户、启用分类。 -->
+    <sql id="BuyerSupplyVisibilityBase">
+        s.audit_status = 1
+        AND s.shelf_status = 1
+        AND f.role = 1
+        AND f.status = 1
+        AND c.status = 1
+    </sql>
+
+    <select id="countBuyerSupplies" resultType="long">
+        SELECT COUNT(*)
+        FROM supply_info s
+        INNER JOIN product_category c ON c.id = s.category_id
+        INNER JOIN sys_user f ON f.id = s.farmer_id
+        WHERE <include refid="BuyerSupplyVisibilityBase"/>
+        <if test="keyword != null and keyword != ''">
+            AND LOCATE(#{keyword,jdbcType=VARCHAR}, s.product_name) &gt; 0
+        </if>
+        <if test="categoryId != null">
+            AND s.category_id = #{categoryId,jdbcType=BIGINT}
+        </if>
+    </select>
+
+    <select id="selectBuyerSupplies" resultType="com.yxnp.dto.SupplyInfoResponse">
+        SELECT
+        <include refid="SupplyInfoResponseColumns"/>
+        FROM supply_info s
+        INNER JOIN product_category c ON c.id = s.category_id
+        INNER JOIN sys_user f ON f.id = s.farmer_id
+        WHERE <include refid="BuyerSupplyVisibilityBase"/>
+        <if test="keyword != null and keyword != ''">
+            AND LOCATE(#{keyword,jdbcType=VARCHAR}, s.product_name) &gt; 0
+        </if>
+        <if test="categoryId != null">
+            AND s.category_id = #{categoryId,jdbcType=BIGINT}
+        </if>
+        ORDER BY
+        <choose>
+            <when test="sortPrice == 'asc'">s.price ASC, s.id ASC</when>
+            <when test="sortPrice == 'desc'">s.price DESC, s.id DESC</when>
+            <otherwise>s.create_time DESC, s.id DESC</otherwise>
+        </choose>
+        LIMIT #{offset,jdbcType=BIGINT}, #{pageSize,jdbcType=INTEGER}
+    </select>
+
+    <select id="selectBuyerSupplyById" resultType="com.yxnp.dto.SupplyInfoResponse">
+        SELECT
+        <include refid="SupplyInfoResponseColumns"/>
+        FROM supply_info s
+        INNER JOIN product_category c ON c.id = s.category_id
+        INNER JOIN sys_user f ON f.id = s.farmer_id
+        WHERE s.id = #{id,jdbcType=BIGINT}
+          AND <include refid="BuyerSupplyVisibilityBase"/>
+    </select>
+</mapper>

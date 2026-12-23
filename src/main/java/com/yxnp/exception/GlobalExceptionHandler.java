@@ -49,6 +49,13 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.fail(ex.getCode(), ex.getMessage()));
     }
 
+    @ExceptionHandler(SupplyInfoBusinessException.class)
+    public ResponseEntity<ApiResponse<Void>> handleSupplyInfoBusinessException(
+            SupplyInfoBusinessException ex) {
+        return ResponseEntity.status(ex.getStatus())
+                .body(ApiResponse.fail(ex.getCode(), ex.getMessage()));
+    }
+
     @ExceptionHandler({
             HttpMessageNotReadableException.class,
             MissingServletRequestParameterException.class,

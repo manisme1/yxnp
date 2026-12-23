@@ -187,3 +187,25 @@ CREATE TABLE IF NOT EXISTS `virtual_order_item` (
   CONSTRAINT `fk_virtual_order_item_order` FOREIGN KEY (`order_id`) REFERENCES `virtual_order` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `fk_virtual_order_item_supply_info` FOREIGN KEY (`supply_info_id`) REFERENCES `supply_info` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='虚拟订单明细表（一单一明细）';
+
+-- ------------------------------------------------------------
+-- 8. 购物车整次结算幂等记录表
+-- 说明：一条记录对应 buyer_id + idempotency_key。
+--       request_json 保存首次请求快照，checkout_result 保存首次完成的完整响应。
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `cart_checkout_record` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '结算记录ID，主键',
+  `buyer_id` BIGINT NOT NULL COMMENT '采购商用户ID，关联 sys_user.id',
+  `idempotency_key` CHAR(36) NOT NULL COMMENT '规范化小写 UUID 幂等键',
+  `request_fingerprint` CHAR(64) NOT NULL COMMENT '首次请求快照的SHA-256指纹，64位小写十六进制',
+  `request_json` MEDIUMTEXT NOT NULL COMMENT '首次请求规范化快照JSON，用于恢复',
+  `checkout_result` MEDIUMTEXT COMMENT '首次完成的 CartCheckoutResponse JSON',
+  `status` TINYINT NOT NULL DEFAULT 0 COMMENT '0-处理中，1-已完成（结果可含失败项）',
+  `processing_token` CHAR(36) NOT NULL COMMENT '当前执行者UUID令牌，用于防止旧执行者覆盖结果',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间，也用于处理中超时判断',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_cart_checkout_buyer_key` (`buyer_id`, `idempotency_key`),
+  KEY `idx_cart_checkout_status_updated` (`status`, `updated_at`),
+  CONSTRAINT `fk_cart_checkout_buyer` FOREIGN KEY (`buyer_id`) REFERENCES `sys_user` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='采购商购物车整次结算幂等记录';

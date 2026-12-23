@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yxnp.mapper.CartCheckoutRecordMapper">
+
+    <resultMap id="CartCheckoutRecordMap" type="com.yxnp.entity.CartCheckoutRecord">
+        <id property="id" column="id"/>
+        <result property="buyerId" column="buyer_id"/>
+        <result property="idempotencyKey" column="idempotency_key"/>
+        <result property="requestFingerprint" column="request_fingerprint"/>
+        <result property="requestJson" column="request_json"/>
+        <result property="checkoutResult" column="checkout_result"/>
+        <result property="status" column="status"/>
+        <result property="processingToken" column="processing_token"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, buyer_id, idempotency_key, request_fingerprint, request_json, checkout_result,
+        status, processing_token, created_at, updated_at
+    </sql>
+
+    <select id="selectByBuyerAndKey" resultMap="CartCheckoutRecordMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM cart_checkout_record
+        WHERE buyer_id = #{buyerId}
+          AND idempotency_key = #{idempotencyKey}
+        LIMIT 1
+    </select>
+
+    <insert id="insert" parameterType="com.yxnp.entity.CartCheckoutRecord"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO cart_checkout_record
+            (buyer_id, idempotency_key, request_fingerprint, request_json, checkout_result,
+             status, processing_token, created_at, updated_at)
+        VALUES
+            (#{buyerId}, #{idempotencyKey}, #{requestFingerprint}, #{requestJson}, #{checkoutResult},
+             #{status}, #{processingToken}, NOW(), NOW())
+    </insert>
+
+    <update id="claimStale">
+        UPDATE cart_checkout_record
+        SET processing_token = #{processingToken},
+            updated_at = NOW()
+        WHERE id = #{id}
+          AND status = 0
+          AND updated_at &lt; DATE_SUB(NOW(), INTERVAL 60 SECOND)
+    </update>
+
+    <update id="touchProcessing">
+        UPDATE cart_checkout_record
+        SET updated_at = NOW()
+        WHERE id = #{id}
+          AND status = 0
+          AND processing_token = #{processingToken}
+    </update>
+
+    <update id="complete">
+        UPDATE cart_checkout_record
+        SET checkout_result = #{checkoutResult},
+            status = 1,
+            updated_at = NOW()
+        WHERE id = #{id}
+          AND status = 0
+          AND processing_token = #{processingToken}
+    </update>
+</mapper>
