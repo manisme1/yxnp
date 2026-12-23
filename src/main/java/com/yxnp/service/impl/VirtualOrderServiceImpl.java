@@ -1,5 +1,7 @@
 package com.yxnp.service.impl;
 
+import com.yxnp.dto.AdminOrderPageResponse;
+import com.yxnp.dto.AdminOrderResponse;
 import com.yxnp.dto.OrderCreateRequest;
 import com.yxnp.dto.OrderCreateResult;
 import com.yxnp.dto.OrderDetailResponse;
@@ -18,7 +20,11 @@ import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.DateTimeException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -207,21 +213,45 @@ public class VirtualOrderServiceImpl implements VirtualOrderService {
     }
 
     @Override
-    public OrderPageResponse getAdminOrders(Long currentUserId, Integer status, String orderNo,
-                                            int page, int pageSize, String sort) {
+    public AdminOrderPageResponse getAdminOrders(Long currentUserId, Integer status, String orderNo,
+                                                  Long buyerId, Long farmerId, Integer payStatus,
+                                                  String startTime, String endTime,
+                                                  int page, int pageSize, String sort) {
         requireActiveRole(currentUserId, ROLE_ADMIN);
         validateOrderStatus(status);
+        validatePayStatus(payStatus);
+        validatePositiveIdFilter(buyerId, "采购商ID");
+        validatePositiveIdFilter(farmerId, "农户ID");
         String normalizedOrderNo = normalizeOrderNoFilter(orderNo);
+        AdminDateRange dateRange = validateAdminDateRange(startTime, endTime);
         PageBounds bounds = validatePage(page, pageSize);
         boolean sortOldest = isOldestSort(sort);
-        long total = virtualOrderMapper.countForAdmin(status, normalizedOrderNo);
+        long total = virtualOrderMapper.countForAdmin(status, normalizedOrderNo, buyerId,
+                farmerId, payStatus, dateRange.startTime, dateRange.endTimeExclusive);
         if (bounds.offset >= total) {
-            return new OrderPageResponse(Collections.<OrderDetailResponse>emptyList(),
+            return new AdminOrderPageResponse(Collections.<AdminOrderResponse>emptyList(),
                     total, page, pageSize);
         }
         List<VirtualOrder> orders = virtualOrderMapper.selectForAdmin(
-                status, normalizedOrderNo, sortOldest, bounds.offset, bounds.pageSize);
-        return buildPage(orders, total, bounds);
+                status, normalizedOrderNo, buyerId, farmerId, payStatus, dateRange.startTime,
+                dateRange.endTimeExclusive, sortOldest, bounds.offset, bounds.pageSize);
+        return buildAdminPage(orders, total, bounds);
+    }
+
+    @Override
+    public AdminOrderResponse getAdminOrderDetail(Long currentUserId, Long orderId) {
+        requireActiveRole(currentUserId, ROLE_ADMIN);
+        validateOrderId(orderId);
+        VirtualOrder order = virtualOrderMapper.selectForAdminById(orderId);
+        if (order == null) {
+            throw OrderBusinessException.notFound(
+                    OrderBusinessException.CODE_ORDER_NOT_FOUND, "订单不存在");
+        }
+        VirtualOrderItem item = virtualOrderItemMapper.selectByOrderId(order.getId());
+        if (item == null) {
+            throw new IllegalStateException("订单缺少唯一明细");
+        }
+        return AdminOrderResponse.from(order, item);
     }
 
     @Override
@@ -409,6 +439,21 @@ public class VirtualOrderServiceImpl implements VirtualOrderService {
         }
     }
 
+    private void validatePayStatus(Integer payStatus) {
+        if (payStatus != null && !Integer.valueOf(PAY_STATUS_UNPAID).equals(payStatus)
+                && !Integer.valueOf(PAY_STATUS_PAID).equals(payStatus)) {
+            throw OrderBusinessException.badRequest(
+                    OrderBusinessException.CODE_INVALID_REQUEST, "支付状态筛选值仅支持0或1");
+        }
+    }
+
+    private void validatePositiveIdFilter(Long value, String fieldName) {
+        if (value != null && value <= 0L) {
+            throw OrderBusinessException.badRequest(
+                    OrderBusinessException.CODE_INVALID_REQUEST, fieldName + "必须为正整数");
+        }
+    }
+
     private String normalizeOrderNoFilter(String orderNo) {
         if (orderNo == null) {
             return null;
@@ -422,6 +467,43 @@ public class VirtualOrderServiceImpl implements VirtualOrderService {
                     OrderBusinessException.CODE_INVALID_REQUEST, "订单编号筛选条件过长");
         }
         return normalized;
+    }
+
+    private AdminDateRange validateAdminDateRange(String startTime, String endTime) {
+        LocalDate startDate = parseAdminDate(startTime, "开始日期");
+        LocalDate endDate = parseAdminDate(endTime, "结束日期");
+        if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+            throw OrderBusinessException.badRequest(
+                    OrderBusinessException.CODE_INVALID_REQUEST, "开始日期不能晚于结束日期");
+        }
+        LocalDateTime startDateTime = startDate == null ? null : startDate.atStartOfDay();
+        LocalDateTime endTimeExclusive = null;
+        if (endDate != null) {
+            try {
+                endTimeExclusive = endDate.atStartOfDay().plusDays(1L);
+            } catch (DateTimeException ex) {
+                throw OrderBusinessException.badRequest(
+                        OrderBusinessException.CODE_INVALID_REQUEST, "结束日期超出允许范围");
+            }
+        }
+        return new AdminDateRange(startDateTime, endTimeExclusive);
+    }
+
+    private LocalDate parseAdminDate(String value, String fieldName) {
+        if (value == null) {
+            return null;
+        }
+        String normalized = value.trim();
+        if (normalized.isEmpty()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(normalized, DateTimeFormatter.ISO_LOCAL_DATE);
+        } catch (DateTimeParseException ex) {
+            throw OrderBusinessException.badRequest(
+                    OrderBusinessException.CODE_INVALID_REQUEST,
+                    fieldName + "格式必须为 yyyy-MM-dd");
+        }
     }
 
     private PageBounds validatePage(int page, int pageSize) {
@@ -542,6 +624,34 @@ public class VirtualOrderServiceImpl implements VirtualOrderService {
             records.add(OrderDetailResponse.from(order, item));
         }
         return new OrderPageResponse(records, total, bounds.page, bounds.pageSize);
+    }
+
+    private AdminOrderPageResponse buildAdminPage(List<VirtualOrder> orders, long total,
+                                                   PageBounds bounds) {
+        if (orders == null || orders.isEmpty()) {
+            return new AdminOrderPageResponse(Collections.<AdminOrderResponse>emptyList(),
+                    total, bounds.page, bounds.pageSize);
+        }
+        List<Long> orderIds = new ArrayList<Long>(orders.size());
+        for (VirtualOrder order : orders) {
+            orderIds.add(order.getId());
+        }
+        List<VirtualOrderItem> items = virtualOrderItemMapper.selectByOrderIds(orderIds);
+        Map<Long, VirtualOrderItem> itemByOrderId = new HashMap<Long, VirtualOrderItem>();
+        if (items != null) {
+            for (VirtualOrderItem item : items) {
+                itemByOrderId.put(item.getOrderId(), item);
+            }
+        }
+        List<AdminOrderResponse> records = new ArrayList<AdminOrderResponse>(orders.size());
+        for (VirtualOrder order : orders) {
+            VirtualOrderItem item = itemByOrderId.get(order.getId());
+            if (item == null) {
+                throw new IllegalStateException("订单缺少唯一明细，orderId=" + order.getId());
+            }
+            records.add(AdminOrderResponse.from(order, item));
+        }
+        return new AdminOrderPageResponse(records, total, bounds.page, bounds.pageSize);
     }
 
     private NormalizedOrderRequest validateRequest(Long currentUserId, OrderCreateRequest request) {
@@ -784,6 +894,18 @@ public class VirtualOrderServiceImpl implements VirtualOrderService {
             this.page = page;
             this.pageSize = pageSize;
             this.offset = offset;
+        }
+    }
+
+    private static final class AdminDateRange {
+
+        private final LocalDateTime startTime;
+
+        private final LocalDateTime endTimeExclusive;
+
+        private AdminDateRange(LocalDateTime startTime, LocalDateTime endTimeExclusive) {
+            this.startTime = startTime;
+            this.endTimeExclusive = endTimeExclusive;
         }
     }
 }

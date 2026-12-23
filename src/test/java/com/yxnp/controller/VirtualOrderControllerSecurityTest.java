@@ -19,6 +19,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yxnp.common.ApiResponse;
+import com.yxnp.dto.AdminOrderPageResponse;
+import com.yxnp.dto.AdminOrderResponse;
 import com.yxnp.dto.OrderCreateRequest;
 import com.yxnp.dto.OrderCreateResult;
 import com.yxnp.dto.OrderDetailResponse;
@@ -321,6 +323,8 @@ class VirtualOrderControllerSecurityTest {
                 .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
         mockMvc.perform(get("/api/orders/admin"))
                 .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/orders/admin/88"))
+                .andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/orders/88"))
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(orderService);
@@ -352,20 +356,32 @@ class VirtualOrderControllerSecurityTest {
     @Test
     void farmerAndAdminListQueriesUseSessionIdentity() throws Exception {
         when(orderService.getFarmerOrders(2L, null, 1, 10, null)).thenReturn(pageResponse());
-        when(orderService.getAdminOrders(1L, null, "YXNP", 1, 10, null))
-                .thenReturn(pageResponse());
+        when(orderService.getAdminOrders(1L, 2, "YXNP", 7L, 9L, 1,
+                "2026-12-01", "2026-12-21", 1, 10, "newest"))
+                .thenReturn(adminPageResponse());
 
         mockMvc.perform(get("/api/orders/farmer").session(buyerSession(2L)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("农户订单列表查询成功"));
         mockMvc.perform(get("/api/orders/admin").session(buyerSession(1L))
+                        .param("status", "2")
                         .param("orderNo", "YXNP")
-                        .param("farmerId", "2"))
+                        .param("buyerId", "7")
+                        .param("farmerId", "9")
+                        .param("payStatus", "1")
+                        .param("startTime", "2026-12-01")
+                        .param("endTime", "2026-12-21")
+                        .param("page", "1")
+                        .param("pageSize", "10")
+                        .param("sort", "newest"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("管理员订单列表查询成功"));
+                .andExpect(jsonPath("$.message").value("管理员订单列表查询成功"))
+                .andExpect(jsonPath("$.data.records[0].buyerName").value("林海"))
+                .andExpect(jsonPath("$.data.records[0].farmerName").value("陈志强"));
 
         verify(orderService).getFarmerOrders(2L, null, 1, 10, null);
-        verify(orderService).getAdminOrders(1L, null, "YXNP", 1, 10, null);
+        verify(orderService).getAdminOrders(1L, 2, "YXNP", 7L, 9L, 1,
+                "2026-12-01", "2026-12-21", 1, 10, "newest");
     }
 
     @Test
@@ -377,6 +393,9 @@ class VirtualOrderControllerSecurityTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
         mockMvc.perform(get("/api/orders/admin").session(buyerSession(4L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mockMvc.perform(get("/api/orders/admin/88").session(buyerSession(4L)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
         verifyNoInteractions(orderService);
@@ -455,6 +474,52 @@ class VirtualOrderControllerSecurityTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+    }
+
+    @Test
+    void adminListRejectsMalformedDateAndQueryConversionAsJson400() throws Exception {
+        when(orderService.getAdminOrders(1L, null, null, null, null, null,
+                "2026-02-30", null, 1, 10, null))
+                .thenThrow(OrderBusinessException.badRequest("INVALID_REQUEST",
+                        "开始日期格式必须为 yyyy-MM-dd"));
+
+        mockMvc.perform(get("/api/orders/admin")
+                        .session(buyerSession(1L))
+                        .param("startTime", "2026-02-30"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+
+        mockMvc.perform(get("/api/orders/admin")
+                        .session(buyerSession(1L))
+                        .param("buyerId", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        // 日期错误请求确实调用了 Service 并由业务异常转为 400；buyerId=abc 在
+        // Spring 参数转换阶段就被拒绝，不应产生第二次 Service 调用。
+        verify(orderService, times(1)).getAdminOrders(anyLong(), any(), any(), any(), any(),
+                any(), any(), any(), anyInt(), anyInt(), any());
+    }
+
+    @Test
+    void adminDetailRequiresAdminAndSerializesDisplayNames() throws Exception {
+        when(orderService.getAdminOrderDetail(1L, 88L)).thenReturn(adminResponse());
+
+        mockMvc.perform(get("/api/orders/admin/88").session(buyerSession(1L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("管理员订单详情查询成功"))
+                .andExpect(jsonPath("$.data.orderId").value(88))
+                .andExpect(jsonPath("$.data.buyerName").value("林海"))
+                .andExpect(jsonPath("$.data.farmerName").value("陈志强"))
+                .andExpect(jsonPath("$.data.item.productName").value("徐闻菠萝"));
+
+        mockMvc.perform(get("/api/orders/admin/88").session(buyerSession(4L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        verify(orderService).getAdminOrderDetail(1L, 88L);
+        verify(orderService, never()).getAdminOrderDetail(eq(4L), anyLong());
     }
 
     @Test
@@ -749,5 +814,13 @@ class VirtualOrderControllerSecurityTest {
 
     private OrderPageResponse pageResponse() {
         return new OrderPageResponse(Collections.singletonList(sampleResponse()), 1L, 1, 10);
+    }
+
+    private AdminOrderResponse adminResponse() {
+        return new AdminOrderResponse(sampleResponse(), "林海", "陈志强");
+    }
+
+    private AdminOrderPageResponse adminPageResponse() {
+        return new AdminOrderPageResponse(Collections.singletonList(adminResponse()), 1L, 1, 10);
     }
 }

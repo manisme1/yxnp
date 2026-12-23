@@ -4,6 +4,8 @@ import com.yxnp.dto.OrderCreateRequest;
 import com.yxnp.dto.OrderCreateResult;
 import com.yxnp.dto.OrderDetailResponse;
 import com.yxnp.dto.OrderPageResponse;
+import com.yxnp.dto.AdminOrderPageResponse;
+import com.yxnp.dto.AdminOrderResponse;
 
 /**
  * 单商品订单的创建、分页查询、详情查看、农户确认、发货和采购商收货。
@@ -52,10 +54,17 @@ public interface VirtualOrderService {
                                             String sort);
 
     /**
-     * 管理员分页查询所有订单，可按订单号关键字和状态筛选。
+     * 管理员分页查询所有订单，可按状态、订单号、买方、卖方、支付状态和创建日期筛选。
      */
-    OrderPageResponse getAdminOrders(Long currentUserId, Integer status, String orderNo,
-                                     int page, int pageSize, String sort);
+    AdminOrderPageResponse getAdminOrders(Long currentUserId, Integer status, String orderNo,
+                                          Long buyerId, Long farmerId, Integer payStatus,
+                                          String startTime, String endTime,
+                                          int page, int pageSize, String sort);
+
+    /**
+     * 管理员查看任意订单详情，并返回买卖双方的展示姓名。
+     */
+    AdminOrderResponse getAdminOrderDetail(Long currentUserId, Long orderId);
 
     /**
      * 按当前登录用户的角色和订单归属返回订单详情。

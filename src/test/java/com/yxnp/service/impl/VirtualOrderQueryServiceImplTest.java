@@ -12,6 +12,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.yxnp.dto.AdminOrderPageResponse;
+import com.yxnp.dto.AdminOrderResponse;
 import com.yxnp.dto.OrderDetailResponse;
 import com.yxnp.dto.OrderPageResponse;
 import com.yxnp.entity.SysUser;
@@ -107,15 +109,115 @@ class VirtualOrderQueryServiceImplTest {
     @Test
     void adminQueryPassesStatusAndOrderNoKeyword() {
         VirtualOrder order = order(ORDER_ID, 1);
-        when(orderMapper.countForAdmin(1, "YXNP77")).thenReturn(1L);
-        when(orderMapper.selectForAdmin(1, "YXNP77", true, 0L, 10))
+        when(orderMapper.countForAdmin(1, "YXNP77", null, null, null, null, null))
+                .thenReturn(1L);
+        when(orderMapper.selectForAdmin(1, "YXNP77", null, null, null, null, null,
+                true, 0L, 10))
                 .thenReturn(Collections.singletonList(order));
         when(itemMapper.selectByOrderIds(anyList())).thenReturn(Collections.singletonList(item(ORDER_ID)));
 
-        OrderPageResponse result = service.getAdminOrders(ADMIN_ID, 1, "  YXNP77  ", 1, 10, "oldest");
+        AdminOrderPageResponse result = service.getAdminOrders(ADMIN_ID, 1, "  YXNP77  ",
+                null, null, null, null, null, 1, 10, "oldest");
 
         assertThat(result.getRecords()).hasSize(1);
-        verify(orderMapper).selectForAdmin(1, "YXNP77", true, 0L, 10);
+        verify(orderMapper).selectForAdmin(1, "YXNP77", null, null, null, null, null,
+                true, 0L, 10);
+    }
+
+    @Test
+    void adminQueryPassesAllOptionalFiltersAndUsesExclusiveEndOfDayBoundary() {
+        VirtualOrder order = order(ORDER_ID, 2);
+        order.setPayStatus(1);
+        order.setBuyerName("林海");
+        order.setFarmerName("陈志强");
+        LocalDateTime start = LocalDateTime.of(2026, 12, 1, 0, 0, 0);
+        LocalDateTime endExclusive = LocalDateTime.of(2026, 12, 22, 0, 0, 0);
+        when(orderMapper.countForAdmin(2, "YXNP77", BUYER_ID, FARMER_ID, 1,
+                start, endExclusive)).thenReturn(1L);
+        when(orderMapper.selectForAdmin(2, "YXNP77", BUYER_ID, FARMER_ID, 1,
+                start, endExclusive, false, 0L, 10))
+                .thenReturn(Collections.singletonList(order));
+        when(itemMapper.selectByOrderIds(anyList())).thenReturn(Collections.singletonList(item(ORDER_ID)));
+
+        AdminOrderPageResponse result = service.getAdminOrders(ADMIN_ID, 2, "  YXNP77  ",
+                BUYER_ID, FARMER_ID, 1, " 2026-12-01 ", "2026-12-21", 1, 10, null);
+
+        AdminOrderResponse record = result.getRecords().get(0);
+        assertThat(result.getTotal()).isEqualTo(1L);
+        assertThat(record.getBuyerName()).isEqualTo("林海");
+        assertThat(record.getFarmerName()).isEqualTo("陈志强");
+        assertThat(record.getPayStatus()).isEqualTo(1);
+        verify(orderMapper).countForAdmin(2, "YXNP77", BUYER_ID, FARMER_ID, 1,
+                start, endExclusive);
+        verify(orderMapper).selectForAdmin(2, "YXNP77", BUYER_ID, FARMER_ID, 1,
+                start, endExclusive, false, 0L, 10);
+    }
+
+    @Test
+    void adminQueryAllowsSameDayRangeAndEmptyResultSkipsRecordQuery() {
+        LocalDateTime start = LocalDateTime.of(2026, 12, 21, 0, 0, 0);
+        LocalDateTime endExclusive = LocalDateTime.of(2026, 12, 22, 0, 0, 0);
+        when(orderMapper.countForAdmin(null, null, null, null, null, start, endExclusive))
+                .thenReturn(0L);
+
+        AdminOrderPageResponse result = service.getAdminOrders(ADMIN_ID, null, null,
+                null, null, null, "2026-12-21", "2026-12-21", 1, 10, null);
+
+        assertThat(result.getRecords()).isEmpty();
+        assertThat(result.getTotalPages()).isZero();
+        verify(orderMapper, never()).selectForAdmin(any(), any(), any(), any(), any(), any(),
+                any(), anyBoolean(), anyLong(), anyInt());
+    }
+
+    @Test
+    void adminQueryRejectsInvalidDatesPayStatusAndIdsBeforeMapperQueries() {
+        expectBusinessError(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                () -> service.getAdminOrders(ADMIN_ID, null, null, 0L, null, null,
+                        null, null, 1, 10, null));
+        expectBusinessError(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                () -> service.getAdminOrders(ADMIN_ID, null, null, null, -1L, null,
+                        null, null, 1, 10, null));
+        expectBusinessError(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                () -> service.getAdminOrders(ADMIN_ID, null, null, null, null, 2,
+                        null, null, 1, 10, null));
+        expectBusinessError(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                () -> service.getAdminOrders(ADMIN_ID, null, null, null, null, null,
+                        "2026-02-30", null, 1, 10, null));
+        expectBusinessError(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                () -> service.getAdminOrders(ADMIN_ID, null, null, null, null, null,
+                        "2026/12/01", null, 1, 10, null));
+        expectBusinessError(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                () -> service.getAdminOrders(ADMIN_ID, null, null, null, null, null,
+                        "2026-12-22", "2026-12-21", 1, 10, null));
+        verify(orderMapper, never()).countForAdmin(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void adminDetailUsesAdminOnlyQueryAndReturnsDisplayNames() {
+        VirtualOrder order = order(ORDER_ID, 2);
+        order.setBuyerName("林海");
+        order.setFarmerName("陈志强");
+        when(orderMapper.selectForAdminById(ORDER_ID)).thenReturn(order);
+        when(itemMapper.selectByOrderId(ORDER_ID)).thenReturn(item(ORDER_ID));
+
+        AdminOrderResponse result = service.getAdminOrderDetail(ADMIN_ID, ORDER_ID);
+
+        assertThat(result.getOrderId()).isEqualTo(ORDER_ID);
+        assertThat(result.getBuyerName()).isEqualTo("林海");
+        assertThat(result.getFarmerName()).isEqualTo("陈志强");
+        assertThat(result.getItem().getProductName()).isEqualTo("TEST_ORDER_测试商品");
+        verify(orderMapper).selectForAdminById(ORDER_ID);
+    }
+
+    @Test
+    void adminDetailRejectsWrongRoleInvalidIdAndMissingOrderSafely() {
+        expectBusinessError(HttpStatus.FORBIDDEN, "FORBIDDEN_ROLE",
+                () -> service.getAdminOrderDetail(BUYER_ID, ORDER_ID));
+        expectBusinessError(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                () -> service.getAdminOrderDetail(ADMIN_ID, 0L));
+        when(orderMapper.selectForAdminById(999L)).thenReturn(null);
+        expectBusinessError(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND",
+                () -> service.getAdminOrderDetail(ADMIN_ID, 999L));
     }
 
     @Test
@@ -146,7 +248,8 @@ class VirtualOrderQueryServiceImplTest {
     @Test
     void invalidStatusFilterIsRejected() {
         expectBusinessError(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
-                () -> service.getAdminOrders(ADMIN_ID, 5, null, 1, 10, null));
+                () -> service.getAdminOrders(ADMIN_ID, 5, null, null, null, null,
+                        null, null, 1, 10, null));
         expectBusinessError(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                 () -> service.getFarmerOrders(FARMER_ID, -1, 1, 10, null));
     }
@@ -199,7 +302,8 @@ class VirtualOrderQueryServiceImplTest {
         expectBusinessError(HttpStatus.FORBIDDEN, "FORBIDDEN_ROLE",
                 () -> service.getMyOrders(FARMER_ID, null, 1, 10, null));
         expectBusinessError(HttpStatus.FORBIDDEN, "FORBIDDEN_ROLE",
-                () -> service.getAdminOrders(BUYER_ID, null, null, 1, 10, null));
+                () -> service.getAdminOrders(BUYER_ID, null, null, null, null, null,
+                        null, null, 1, 10, null));
         when(userMapper.selectCurrentUserById(404L)).thenReturn(null);
         expectBusinessError(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED",
                 () -> service.getFarmerOrders(404L, null, 1, 10, null));

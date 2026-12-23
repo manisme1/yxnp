@@ -1,6 +1,8 @@
 package com.yxnp.controller;
 
 import com.yxnp.common.ApiResponse;
+import com.yxnp.dto.AdminOrderPageResponse;
+import com.yxnp.dto.AdminOrderResponse;
 import com.yxnp.dto.OrderCreateRequest;
 import com.yxnp.dto.OrderCreateResult;
 import com.yxnp.dto.OrderDetailResponse;
@@ -101,16 +103,32 @@ public class VirtualOrderController {
 
     @GetMapping("/admin")
     @RequireRole(3)
-    public ResponseEntity<ApiResponse<OrderPageResponse>> getAdminOrders(
+    public ResponseEntity<ApiResponse<AdminOrderPageResponse>> getAdminOrders(
             @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,
             @RequestParam(required = false) Integer status,
             @RequestParam(required = false) String orderNo,
+            @RequestParam(required = false) Long buyerId,
+            @RequestParam(required = false) Long farmerId,
+            @RequestParam(required = false) Integer payStatus,
+            @RequestParam(required = false) String startTime,
+            @RequestParam(required = false) String endTime,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int pageSize,
             @RequestParam(required = false) String sort) {
-        OrderPageResponse result = virtualOrderService.getAdminOrders(
-                loginUser.getUserId(), status, orderNo, page, pageSize, sort);
+        AdminOrderPageResponse result = virtualOrderService.getAdminOrders(
+                loginUser.getUserId(), status, orderNo, buyerId, farmerId, payStatus,
+                startTime, endTime, page, pageSize, sort);
         return ResponseEntity.ok(ApiResponse.ok("管理员订单列表查询成功", result));
+    }
+
+    @GetMapping("/admin/{orderId}")
+    @RequireRole(3)
+    public ResponseEntity<ApiResponse<AdminOrderResponse>> getAdminOrderDetail(
+            @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,
+            @PathVariable Long orderId) {
+        AdminOrderResponse result = virtualOrderService.getAdminOrderDetail(
+                loginUser.getUserId(), orderId);
+        return ResponseEntity.ok(ApiResponse.ok("管理员订单详情查询成功", result));
     }
 
     @GetMapping("/{orderId}")

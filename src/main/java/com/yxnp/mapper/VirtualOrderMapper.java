@@ -40,13 +40,26 @@ public interface VirtualOrderMapper {
                                        @Param("offset") long offset,
                                        @Param("pageSize") int pageSize);
 
-    long countForAdmin(@Param("status") Integer status, @Param("orderNo") String orderNo);
+    long countForAdmin(@Param("status") Integer status,
+                       @Param("orderNo") String orderNo,
+                       @Param("buyerId") Long buyerId,
+                       @Param("farmerId") Long farmerId,
+                       @Param("payStatus") Integer payStatus,
+                       @Param("startTime") LocalDateTime startTime,
+                       @Param("endTimeExclusive") LocalDateTime endTimeExclusive);
 
     List<VirtualOrder> selectForAdmin(@Param("status") Integer status,
                                       @Param("orderNo") String orderNo,
+                                      @Param("buyerId") Long buyerId,
+                                      @Param("farmerId") Long farmerId,
+                                      @Param("payStatus") Integer payStatus,
+                                      @Param("startTime") LocalDateTime startTime,
+                                      @Param("endTimeExclusive") LocalDateTime endTimeExclusive,
                                       @Param("sortOldest") boolean sortOldest,
                                       @Param("offset") long offset,
                                       @Param("pageSize") int pageSize);
+
+    VirtualOrder selectForAdminById(@Param("orderId") Long orderId);
 
     int countFarmerOwnedOrder(@Param("orderId") Long orderId, @Param("farmerId") Long farmerId);
 

@@ -24,11 +24,52 @@
         <result property="updateTime" column="update_time"/>
     </resultMap>
 
+    <resultMap id="AdminVirtualOrderResultMap" type="com.yxnp.entity.VirtualOrder"
+               extends="VirtualOrderResultMap">
+        <result property="buyerName" column="buyer_name"/>
+        <result property="farmerName" column="farmer_name"/>
+    </resultMap>
+
     <sql id="Base_Column_List">
         id, order_no, supply_info_id, buyer_id, farmer_id, order_amount,
         order_status, pay_status, pay_method, pay_time, contact_name,
         contact_phone, shipping_address, ship_time, receive_time,
         create_time, update_time
+    </sql>
+
+    <sql id="Admin_Order_Column_List">
+        o.id, o.order_no, o.supply_info_id, o.buyer_id, o.farmer_id, o.order_amount,
+        o.order_status, o.pay_status, o.pay_method, o.pay_time, o.contact_name,
+        o.contact_phone, o.shipping_address, o.ship_time, o.receive_time,
+        o.create_time, o.update_time,
+        COALESCE(NULLIF(TRIM(b.real_name), ''), NULLIF(TRIM(b.username), ''),
+                 CONCAT('用户#', o.buyer_id)) AS buyer_name,
+        COALESCE(NULLIF(TRIM(f.real_name), ''), NULLIF(TRIM(f.username), ''),
+                 CONCAT('用户#', o.farmer_id)) AS farmer_name
+    </sql>
+
+    <sql id="Admin_Order_Filters">
+        <if test="status != null">
+            AND o.order_status = #{status,jdbcType=TINYINT}
+        </if>
+        <if test="orderNo != null and orderNo != ''">
+            AND LOCATE(#{orderNo,jdbcType=VARCHAR}, o.order_no) &gt; 0
+        </if>
+        <if test="buyerId != null">
+            AND o.buyer_id = #{buyerId,jdbcType=BIGINT}
+        </if>
+        <if test="farmerId != null">
+            AND o.farmer_id = #{farmerId,jdbcType=BIGINT}
+        </if>
+        <if test="payStatus != null">
+            AND o.pay_status = #{payStatus,jdbcType=TINYINT}
+        </if>
+        <if test="startTime != null">
+            AND o.create_time &gt;= #{startTime,jdbcType=TIMESTAMP}
+        </if>
+        <if test="endTimeExclusive != null">
+            AND o.create_time &lt; #{endTimeExclusive,jdbcType=TIMESTAMP}
+        </if>
     </sql>
 
     <insert id="insert" parameterType="com.yxnp.entity.VirtualOrder"
@@ -155,26 +196,18 @@
         SELECT COUNT(*)
         FROM virtual_order o
         <where>
-            <if test="status != null">
-                AND o.order_status = #{status,jdbcType=TINYINT}
-            </if>
-            <if test="orderNo != null and orderNo != ''">
-                AND LOCATE(#{orderNo,jdbcType=VARCHAR}, o.order_no) &gt; 0
-            </if>
+            <include refid="Admin_Order_Filters"/>
         </where>
     </select>
 
-    <select id="selectForAdmin" resultMap="VirtualOrderResultMap">
+    <select id="selectForAdmin" resultMap="AdminVirtualOrderResultMap">
         SELECT
-        <include refid="Base_Column_List"/>
+        <include refid="Admin_Order_Column_List"/>
         FROM virtual_order o
+        LEFT JOIN sys_user b ON b.id = o.buyer_id
+        LEFT JOIN sys_user f ON f.id = o.farmer_id
         <where>
-            <if test="status != null">
-                AND o.order_status = #{status,jdbcType=TINYINT}
-            </if>
-            <if test="orderNo != null and orderNo != ''">
-                AND LOCATE(#{orderNo,jdbcType=VARCHAR}, o.order_no) &gt; 0
-            </if>
+            <include refid="Admin_Order_Filters"/>
         </where>
         ORDER BY
         <choose>
@@ -182,6 +215,15 @@
             <otherwise>o.create_time DESC, o.id DESC</otherwise>
         </choose>
         LIMIT #{offset,jdbcType=BIGINT}, #{pageSize,jdbcType=INTEGER}
+    </select>
+
+    <select id="selectForAdminById" resultMap="AdminVirtualOrderResultMap">
+        SELECT
+        <include refid="Admin_Order_Column_List"/>
+        FROM virtual_order o
+        LEFT JOIN sys_user b ON b.id = o.buyer_id
+        LEFT JOIN sys_user f ON f.id = o.farmer_id
+        WHERE o.id = #{orderId,jdbcType=BIGINT}
     </select>
 
     <select id="countFarmerOwnedOrder" resultType="int">

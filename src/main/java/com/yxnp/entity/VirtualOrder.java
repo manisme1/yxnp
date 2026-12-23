@@ -43,6 +43,12 @@ public class VirtualOrder {
 
     private LocalDateTime updateTime;
 
+    /** 管理员订单查询的展示字段，不对应数据库列。 */
+    private String buyerName;
+
+    /** 管理员订单查询的展示字段，不对应数据库列。 */
+    private String farmerName;
+
     public Long getId() {
         return id;
     }
@@ -177,5 +183,21 @@ public class VirtualOrder {
 
     public void setUpdateTime(LocalDateTime updateTime) {
         this.updateTime = updateTime;
+    }
+
+    public String getBuyerName() {
+        return buyerName;
+    }
+
+    public void setBuyerName(String buyerName) {
+        this.buyerName = buyerName;
+    }
+
+    public String getFarmerName() {
+        return farmerName;
+    }
+
+    public void setFarmerName(String farmerName) {
+        this.farmerName = farmerName;
     }
 }

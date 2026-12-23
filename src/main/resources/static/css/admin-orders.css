@@ -1,0 +1,206 @@
+/* 管理员订单管理页面专用样式；基础布局、按钮与提示样式复用 admin-users.css。 */
+.order-shell {
+    max-width: 1500px;
+}
+
+.order-filter-form {
+    grid-template-columns: repeat(4, minmax(150px, 1fr));
+}
+
+.order-filter-form .filter-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+}
+
+.filter-note {
+    margin: 12px 0 0;
+    color: #607c6b;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.order-table {
+    min-width: 1260px;
+}
+
+.order-table td {
+    vertical-align: top;
+}
+
+.order-no-cell {
+    max-width: 230px;
+    word-break: break-all;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+}
+
+.product-name-cell {
+    min-width: 150px;
+    max-width: 240px;
+    word-break: break-word;
+}
+
+.money-cell {
+    white-space: nowrap;
+    font-weight: 600;
+}
+
+.order-status-badge {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #eef5f0;
+    color: #315944;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.order-status-badge.status-waiting {
+    background: #fff6df;
+    color: #855d13;
+}
+
+.order-status-badge.status-progress {
+    background: #e9f3ff;
+    color: #24568a;
+}
+
+.order-status-badge.status-complete {
+    background: #e6f5eb;
+    color: #186c42;
+}
+
+.order-detail-dialog {
+    width: min(920px, calc(100vw - 36px));
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+}
+
+.order-detail-content {
+    display: grid;
+    gap: 18px;
+}
+
+.order-detail-section {
+    padding: 15px 16px;
+    border: 1px solid #d7e8dd;
+    border-radius: 12px;
+    background: #fbfefb;
+}
+
+.order-detail-section h3 {
+    margin: 0 0 10px;
+    color: #1e6040;
+    font-size: 16px;
+}
+
+.order-detail-grid {
+    display: grid;
+    grid-template-columns: 125px 1fr 125px 1fr;
+    gap: 0;
+    margin: 0;
+}
+
+.order-detail-grid dt,
+.order-detail-grid dd {
+    margin: 0;
+    padding: 8px 0;
+    border-bottom: 1px solid #e2eee6;
+}
+
+.order-detail-grid dt {
+    color: #60806c;
+    font-size: 13px;
+}
+
+.order-detail-grid dd {
+    word-break: break-all;
+    font-weight: 600;
+}
+
+.order-detail-grid dt:nth-last-of-type(-n+1),
+.order-detail-grid dd:nth-last-of-type(-n+1) {
+    border-bottom: 0;
+}
+
+.order-detail-grid .wide-value {
+    grid-column: span 3;
+}
+
+.order-detail-grid .wide-label,
+.order-detail-grid .wide-value {
+    border-bottom: 0;
+}
+
+.detail-item-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.detail-item-table th,
+.detail-item-table td {
+    padding: 9px 8px;
+    border-bottom: 1px solid #e0ede4;
+    text-align: left;
+}
+
+.detail-item-table th {
+    color: #486754;
+    font-size: 13px;
+    font-weight: 600;
+    background: #f4faf5;
+}
+
+.detail-item-table tr:last-child td {
+    border-bottom: 0;
+}
+
+.detail-loading,
+.detail-error {
+    margin: 0;
+    padding: 24px 16px;
+    color: #688574;
+    text-align: center;
+}
+
+.detail-error {
+    color: #963b2d;
+}
+
+@media (max-width: 1100px) {
+    .order-filter-form {
+        grid-template-columns: repeat(3, minmax(150px, 1fr));
+    }
+}
+
+@media (max-width: 800px) {
+    .order-filter-form {
+        grid-template-columns: repeat(2, minmax(150px, 1fr));
+    }
+
+    .order-detail-grid {
+        grid-template-columns: 110px 1fr;
+    }
+
+    .order-detail-grid .wide-label,
+    .order-detail-grid .wide-value {
+        grid-column: auto;
+        border-bottom: 1px solid #e2eee6;
+    }
+}
+
+@media (max-width: 520px) {
+    .order-filter-form {
+        grid-template-columns: 1fr;
+    }
+
+    .order-filter-form .filter-actions {
+        grid-column: auto;
+    }
+
+    .order-detail-grid {
+        grid-template-columns: 94px 1fr;
+    }
+}

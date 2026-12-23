@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>订单管理 - 粤乡农品</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+    <link rel="stylesheet" th:href="@{/css/admin-users.css}" href="/css/admin-users.css">
+    <link rel="stylesheet" th:href="@{/css/admin-orders.css}" href="/css/admin-orders.css">
+</head>
+<body class="admin-page">
+<main class="admin-shell order-shell">
+    <header class="admin-header">
+        <div>
+            <p class="eyebrow">粤乡农品 · 管理员工作台</p>
+            <h1>订单管理</h1>
+            <p class="admin-subtitle">按交易双方、支付状态和创建日期查询订单，以只读方式查看平台订单信息。</p>
+        </div>
+        <div class="admin-identity">
+            <span id="current-admin-name">管理员</span>
+            <a th:href="@{/admin/users}" href="/admin/users">用户管理</a>
+            <a th:href="@{/}" href="/">返回首页</a>
+        </div>
+    </header>
+
+    <noscript>
+        <p class="notice error">本页面需要启用 JavaScript 才能加载订单数据。</p>
+    </noscript>
+
+    <section class="admin-card" aria-labelledby="filter-title">
+        <h2 id="filter-title">查询订单</h2>
+        <form id="filter-form" class="filter-form order-filter-form">
+            <label class="filter-field" for="filter-order-no">
+                <span>订单号关键字</span>
+                <input id="filter-order-no" name="orderNo" type="text" maxlength="64"
+                       placeholder="可输入完整或部分订单号" autocomplete="off">
+            </label>
+            <label class="filter-field" for="filter-status">
+                <span>订单状态</span>
+                <select id="filter-status" name="status">
+                    <option value="">全部状态</option>
+                    <option value="0">待确认</option>
+                    <option value="1">已确认待支付</option>
+                    <option value="2">已支付待发货</option>
+                    <option value="3">已发货待收货</option>
+                    <option value="4">已完成</option>
+                </select>
+            </label>
+            <label class="filter-field" for="filter-pay-status">
+                <span>支付状态</span>
+                <select id="filter-pay-status" name="payStatus">
+                    <option value="">全部支付状态</option>
+                    <option value="0">未支付</option>
+                    <option value="1">已支付</option>
+                </select>
+            </label>
+            <label class="filter-field" for="filter-buyer-id">
+                <span>采购商 ID</span>
+                <input id="filter-buyer-id" name="buyerId" type="number" min="1" step="1"
+                       inputmode="numeric" placeholder="正整数" autocomplete="off">
+            </label>
+            <label class="filter-field" for="filter-farmer-id">
+                <span>农户 ID</span>
+                <input id="filter-farmer-id" name="farmerId" type="number" min="1" step="1"
+                       inputmode="numeric" placeholder="正整数" autocomplete="off">
+            </label>
+            <label class="filter-field" for="filter-start-time">
+                <span>开始日期</span>
+                <input id="filter-start-time" name="startTime" type="date">
+            </label>
+            <label class="filter-field" for="filter-end-time">
+                <span>结束日期</span>
+                <input id="filter-end-time" name="endTime" type="date">
+            </label>
+            <label class="filter-field" for="filter-sort">
+                <span>创建时间排序</span>
+                <select id="filter-sort" name="sort">
+                    <option value="">最新创建优先</option>
+                    <option value="oldest">最早创建优先</option>
+                </select>
+            </label>
+            <div class="filter-actions">
+                <button type="submit" class="btn btn-primary" id="search-button">查询</button>
+                <button type="button" class="btn btn-secondary" id="reset-button">重置</button>
+            </div>
+        </form>
+        <p class="filter-note">日期按订单创建时间筛选，开始日期和结束日期均包含当天。</p>
+    </section>
+
+    <div id="message" class="notice" role="status" aria-live="polite" hidden></div>
+
+    <section class="admin-card table-card" aria-labelledby="list-title">
+        <div class="table-heading">
+            <h2 id="list-title">订单列表</h2>
+            <p class="table-hint">管理员只读查看订单，不能在此页面修改、取消或支付订单。</p>
+        </div>
+        <div class="table-wrap">
+            <table class="user-table order-table">
+                <caption class="sr-only">管理员订单管理列表</caption>
+                <thead>
+                <tr>
+                    <th scope="col">订单号</th>
+                    <th scope="col">商品名称</th>
+                    <th scope="col">采购商</th>
+                    <th scope="col">农户</th>
+                    <th scope="col">采购商 ID</th>
+                    <th scope="col">农户 ID</th>
+                    <th scope="col">订单金额</th>
+                    <th scope="col">订单状态</th>
+                    <th scope="col">支付状态</th>
+                    <th scope="col">创建时间</th>
+                    <th scope="col">操作</th>
+                </tr>
+                </thead>
+                <tbody id="order-table-body">
+                <tr>
+                    <td colspan="11" class="table-empty">正在加载订单列表...</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="pagination">
+            <button type="button" class="btn btn-secondary btn-small" id="previous-page">上一页</button>
+            <span id="page-summary" class="page-summary">第 0 / 0 页</span>
+            <button type="button" class="btn btn-secondary btn-small" id="next-page">下一页</button>
+            <span id="total-summary" class="total-summary">共 0 条</span>
+        </div>
+    </section>
+</main>
+
+<dialog id="order-detail-dialog" class="detail-dialog order-detail-dialog"
+        aria-labelledby="detail-title">
+    <div class="detail-heading">
+        <h2 id="detail-title">订单详情</h2>
+        <button type="button" class="btn btn-secondary btn-small" id="close-detail-button">关闭</button>
+    </div>
+    <div id="order-detail-content" class="order-detail-content">
+        <p class="detail-loading">正在加载订单详情...</p>
+    </div>
+</dialog>
+
+<script th:src="@{/js/admin-orders.js}" src="/js/admin-orders.js" defer></script>
+</body>
+</html>

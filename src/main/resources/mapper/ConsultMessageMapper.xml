@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 咨询消息基础业务 SQL。 -->
+<mapper namespace="com.yxnp.mapper.ConsultMessageMapper">
+
+    <resultMap id="consultMessageResponseMap" type="com.yxnp.dto.ConsultMessageResponse">
+        <id column="id" property="id"/>
+        <result column="supply_info_id" property="supplyInfoId"/>
+        <result column="supply_title" property="supplyTitle"/>
+        <result column="sender_id" property="senderId"/>
+        <result column="sender_username" property="senderUsername"/>
+        <result column="sender_name" property="senderName"/>
+        <result column="receiver_id" property="receiverId"/>
+        <result column="receiver_username" property="receiverUsername"/>
+        <result column="receiver_name" property="receiverName"/>
+        <result column="content" property="content"/>
+        <result column="reply_content" property="replyContent"/>
+        <result column="reply_time" property="replyTime"/>
+        <result column="is_read" property="isRead"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <sql id="ConsultMessageResponseColumns">
+        m.id, m.supply_info_id, s.product_name AS supply_title,
+        m.sender_id, sender.username AS sender_username, sender.real_name AS sender_name,
+        m.receiver_id, receiver.username AS receiver_username,
+        receiver.real_name AS receiver_name,
+        m.content, m.reply_content, m.reply_time, m.is_read, m.create_time, m.update_time
+    </sql>
+
+    <sql id="ConsultMessageResponseFrom">
+        FROM consult_message m
+        INNER JOIN supply_info s ON s.id = m.supply_info_id
+        INNER JOIN sys_user sender ON sender.id = m.sender_id
+        INNER JOIN sys_user receiver ON receiver.id = m.receiver_id
+    </sql>
+
+    <insert id="insertMessage" parameterType="com.yxnp.entity.ConsultMessage"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO consult_message
+            (supply_info_id, sender_id, receiver_id, content, is_read)
+        VALUES
+            (#{supplyInfoId,jdbcType=BIGINT}, #{senderId,jdbcType=BIGINT},
+             #{receiverId,jdbcType=BIGINT}, #{content,jdbcType=VARCHAR}, 0)
+    </insert>
+
+    <select id="selectBuyerMessageById" resultMap="consultMessageResponseMap">
+        SELECT
+        <include refid="ConsultMessageResponseColumns"/>
+        <include refid="ConsultMessageResponseFrom"/>
+        WHERE m.id = #{id,jdbcType=BIGINT}
+          AND m.sender_id = #{senderId,jdbcType=BIGINT}
+        LIMIT 1
+    </select>
+
+    <select id="selectFarmerMessageById" resultMap="consultMessageResponseMap">
+        SELECT
+        <include refid="ConsultMessageResponseColumns"/>
+        <include refid="ConsultMessageResponseFrom"/>
+        WHERE m.id = #{id,jdbcType=BIGINT}
+          AND m.receiver_id = #{receiverId,jdbcType=BIGINT}
+        LIMIT 1
+    </select>
+
+    <select id="selectBuyerMessages" resultMap="consultMessageResponseMap">
+        SELECT
+        <include refid="ConsultMessageResponseColumns"/>
+        <include refid="ConsultMessageResponseFrom"/>
+        WHERE m.sender_id = #{senderId,jdbcType=BIGINT}
+        ORDER BY m.create_time DESC, m.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countBuyerMessages" resultType="long">
+        SELECT COUNT(*)
+        FROM consult_message m
+        WHERE m.sender_id = #{senderId,jdbcType=BIGINT}
+    </select>
+
+    <select id="selectFarmerMessages" resultMap="consultMessageResponseMap">
+        SELECT
+        <include refid="ConsultMessageResponseColumns"/>
+        <include refid="ConsultMessageResponseFrom"/>
+        WHERE m.receiver_id = #{receiverId,jdbcType=BIGINT}
+        <if test="isRead != null">
+            AND m.is_read = #{isRead,jdbcType=TINYINT}
+        </if>
+        ORDER BY m.create_time DESC, m.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countFarmerMessages" resultType="long">
+        SELECT COUNT(*)
+        FROM consult_message m
+        WHERE m.receiver_id = #{receiverId,jdbcType=BIGINT}
+        <if test="isRead != null">
+            AND m.is_read = #{isRead,jdbcType=TINYINT}
+        </if>
+    </select>
+
+    <update id="replyMessage">
+        UPDATE consult_message
+        SET reply_content = #{replyContent,jdbcType=VARCHAR},
+            reply_time = NOW(),
+            is_read = 1,
+            update_time = NOW()
+        WHERE id = #{id,jdbcType=BIGINT}
+          AND receiver_id = #{receiverId,jdbcType=BIGINT}
+          AND reply_content IS NULL
+    </update>
+
+    <update id="markMessageRead">
+        UPDATE consult_message
+        SET is_read = 1,
+            update_time = NOW()
+        WHERE id = #{id,jdbcType=BIGINT}
+          AND receiver_id = #{receiverId,jdbcType=BIGINT}
+          AND is_read = 0
+    </update>
+</mapper>

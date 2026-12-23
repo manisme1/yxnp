@@ -89,6 +89,85 @@ class VirtualOrderMapperXmlTest {
                 .containsExactly("payTime", "orderId", "buyerId");
     }
 
+    @Test
+    void adminListFiltersAreSharedAndAllUseBoundParameters() {
+        MappedStatement count = configuration.getMappedStatement(NAMESPACE + "countForAdmin");
+        MappedStatement select = configuration.getMappedStatement(NAMESPACE + "selectForAdmin");
+        HashMap<String, Object> params = new HashMap<String, Object>();
+        params.put("status", 2);
+        params.put("orderNo", "YXNP");
+        params.put("buyerId", 7L);
+        params.put("farmerId", 9L);
+        params.put("payStatus", 1);
+        params.put("startTime", LocalDateTime.of(2026, 12, 1, 0, 0, 0));
+        params.put("endTimeExclusive", LocalDateTime.of(2026, 12, 22, 0, 0, 0));
+        params.put("sortOldest", true);
+        params.put("offset", 0L);
+        params.put("pageSize", 10);
+
+        String countSql = normalize(count.getBoundSql(params).getSql());
+        assertThat(countSql).isEqualTo("select count(*) from virtual_order o "
+                + "where o.order_status = ? and locate(?, o.order_no) > 0 "
+                + "and o.buyer_id = ? and o.farmer_id = ? and o.pay_status = ? "
+                + "and o.create_time >= ? and o.create_time < ?");
+        assertThat(count.getBoundSql(params).getParameterMappings())
+                .extracting(ParameterMapping::getProperty)
+                .containsExactly("status", "orderNo", "buyerId", "farmerId", "payStatus",
+                        "startTime", "endTimeExclusive");
+
+        String selectSql = normalize(select.getBoundSql(params).getSql());
+        assertThat(countSql).contains("o.create_time >= ?", "o.create_time < ?");
+        assertThat(selectSql).contains("from virtual_order o "
+                + "left join sys_user b on b.id = o.buyer_id "
+                + "left join sys_user f on f.id = o.farmer_id");
+        assertThat(selectSql).contains(
+                "coalesce(nullif(trim(b.real_name), ''), nullif(trim(b.username), ''), "
+                        + "concat('用户#', o.buyer_id)) as buyer_name",
+                "coalesce(nullif(trim(f.real_name), ''), nullif(trim(f.username), ''), "
+                        + "concat('用户#', o.farmer_id)) as farmer_name");
+        assertThat(selectSql).contains("o.order_status = ?", "locate(?, o.order_no) > 0",
+                "o.buyer_id = ?", "o.farmer_id = ?", "o.pay_status = ?",
+                "o.create_time >= ?", "o.create_time < ?");
+        assertThat(selectSql).contains("order by o.create_time asc, o.id asc");
+        assertThat(selectSql).doesNotContain("${", "inner join sys_user");
+        assertThat(select.getBoundSql(params).getParameterMappings())
+                .extracting(ParameterMapping::getProperty)
+                .containsExactly("status", "orderNo", "buyerId", "farmerId", "payStatus",
+                        "startTime", "endTimeExclusive", "offset", "pageSize");
+    }
+
+    @Test
+    void adminFiltersAreOptionalAndDoNotAddJoinToCount() {
+        MappedStatement count = configuration.getMappedStatement(NAMESPACE + "countForAdmin");
+        HashMap<String, Object> params = new HashMap<String, Object>();
+        params.put("buyerId", 7L);
+
+        String sql = normalize(count.getBoundSql(params).getSql());
+
+        assertThat(sql).isEqualTo("select count(*) from virtual_order o where o.buyer_id = ?");
+        assertThat(count.getBoundSql(params).getParameterMappings())
+                .extracting(ParameterMapping::getProperty)
+                .containsExactly("buyerId");
+    }
+
+    @Test
+    void adminDetailUsesSameDisplayNameProjectionWithoutDroppingMissingUsers() {
+        MappedStatement select = configuration.getMappedStatement(
+                NAMESPACE + "selectForAdminById");
+        HashMap<String, Object> params = new HashMap<String, Object>();
+        params.put("orderId", 88L);
+
+        String sql = normalize(select.getBoundSql(params).getSql());
+
+        assertThat(sql).contains("left join sys_user b on b.id = o.buyer_id",
+                "left join sys_user f on f.id = o.farmer_id",
+                "as buyer_name", "as farmer_name", "where o.id = ?");
+        assertThat(sql).doesNotContain("${", "inner join sys_user");
+        assertThat(select.getBoundSql(params).getParameterMappings())
+                .extracting(ParameterMapping::getProperty)
+                .containsExactly("orderId");
+    }
+
     private static String normalize(String sql) {
         return sql.replaceAll("\\s+", " ").trim().toLowerCase();
     }
