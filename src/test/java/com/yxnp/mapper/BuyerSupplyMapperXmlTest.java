@@ -65,6 +65,7 @@ class BuyerSupplyMapperXmlTest {
         MappedStatement query = configuration.getMappedStatement(NAMESPACE + "selectBuyerSupplies");
         String asc = normalize(query.getBoundSql(params).getSql());
         assertThat(asc).contains("order by s.price asc, s.id asc limit ?, ?");
+        assertThat(asc).contains("s.stock as stock");
         assertThat(asc).doesNotContain("${");
         params.put("sortPrice", "desc");
         assertThat(normalize(query.getBoundSql(params).getSql()))
@@ -83,6 +84,30 @@ class BuyerSupplyMapperXmlTest {
                 .getBoundSql(params).getSql());
         assertThat(sql).contains("where s.id = ? and s.audit_status = 1 and s.shelf_status = 1 "
                 + "and f.role = 1 and f.status = 1 and c.status = 1");
+        assertThat(sql).contains("s.stock as stock");
+    }
+
+    @Test
+    void stockIsReturnedButNeverUsedAsBuyerVisibilityFilter() {
+        HashMap<String, Object> listParams = new HashMap<String, Object>();
+        listParams.put("keyword", null);
+        listParams.put("categoryId", null);
+        listParams.put("sortPrice", null);
+        listParams.put("offset", 0L);
+        listParams.put("pageSize", 10);
+        String listSql = normalize(configuration
+                .getMappedStatement(NAMESPACE + "selectBuyerSupplies")
+                .getBoundSql(listParams).getSql());
+        HashMap<String, Object> detailParams = new HashMap<String, Object>();
+        detailParams.put("id", 5L);
+        String detailSql = normalize(configuration
+                .getMappedStatement(NAMESPACE + "selectBuyerSupplyById")
+                .getBoundSql(detailParams).getSql());
+
+        assertThat(listSql).contains("s.stock as stock");
+        assertThat(detailSql).contains("s.stock as stock");
+        assertThat(listSql.substring(listSql.indexOf(" where "))).doesNotContain("stock");
+        assertThat(detailSql.substring(detailSql.indexOf(" where "))).doesNotContain("stock");
     }
 
     private static String normalize(String sql) {

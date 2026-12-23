@@ -134,6 +134,16 @@ public class VirtualOrderServiceImpl implements VirtualOrderService {
                 throw new IllegalStateException("创建订单事务没有返回结果");
             }
             return result;
+        } catch (OrderBusinessException ex) {
+            // 并发重试同一幂等键时，领先请求可能刚好用完库存。它提交后，后续请求会
+            // 因库存不足而回滚；此时仍应返回已提交的同一订单，而不是新增一次错误。
+            if (OrderBusinessException.CODE_SUPPLY_STOCK_INSUFFICIENT.equals(ex.getCode())) {
+                VirtualOrder winner = virtualOrderMapper.selectByOrderNo(orderNo);
+                if (winner != null) {
+                    return OrderCreateResult.replayed(loadReplay(winner, normalized));
+                }
+            }
+            throw ex;
         } catch (DuplicateKeyException ex) {
             // 同一个 buyerId + Idempotency-Key 的并发请求会计算出相同 order_no，
             // 由数据库唯一索引兜底；失败事务已回滚，随后在事务外查询胜出的订单。
@@ -256,6 +266,41 @@ public class VirtualOrderServiceImpl implements VirtualOrderService {
         });
         if (result == null) {
             throw new IllegalStateException("确认订单事务没有返回结果");
+        }
+        return result;
+    }
+
+    @Override
+    public OrderDetailResponse payOrder(Long currentUserId, Long orderId) {
+        SysUser buyer = requireActiveRole(currentUserId, ROLE_BUYER);
+        validateOrderId(orderId);
+        OrderDetailResponse result = transactionTemplate.execute(status -> {
+            VirtualOrder locked = virtualOrderMapper.selectByIdForUpdate(orderId);
+            if (locked == null) {
+                throw OrderBusinessException.notFound(
+                        OrderBusinessException.CODE_ORDER_NOT_FOUND, "订单不存在");
+            }
+            if (!Objects.equals(buyer.getId(), locked.getBuyerId())) {
+                throw OrderBusinessException.forbiddenOrder();
+            }
+            if (!Integer.valueOf(ORDER_STATUS_CONFIRMED).equals(locked.getOrderStatus())
+                    || !Integer.valueOf(PAY_STATUS_UNPAID).equals(locked.getPayStatus())) {
+                throw payConflict(locked);
+            }
+            LocalDateTime payTime = LocalDateTime.now();
+            int affected = virtualOrderMapper.payConfirmedOrder(
+                    orderId, buyer.getId(), payTime);
+            if (affected != 1) {
+                throw payConflict(virtualOrderMapper.selectById(orderId));
+            }
+            VirtualOrder updated = virtualOrderMapper.selectById(orderId);
+            if (updated == null) {
+                throw new IllegalStateException("订单支付后回读失败");
+            }
+            return toDetail(updated);
+        });
+        if (result == null) {
+            throw new IllegalStateException("订单支付事务没有返回结果");
         }
         return result;
     }
@@ -444,6 +489,14 @@ public class VirtualOrderServiceImpl implements VirtualOrderService {
                 OrderBusinessException.CODE_ORDER_STATUS_CONFLICT, "当前订单状态不允许确认");
     }
 
+    private OrderBusinessException payConflict(VirtualOrder order) {
+        if (order != null && Integer.valueOf(PAY_STATUS_PAID).equals(order.getPayStatus())) {
+            return OrderBusinessException.orderAlreadyPaid();
+        }
+        return OrderBusinessException.conflict(
+                OrderBusinessException.CODE_ORDER_STATUS_CONFLICT, "当前订单状态不允许支付");
+    }
+
     private OrderBusinessException shipConflict(Integer orderStatus) {
         if (Integer.valueOf(ORDER_STATUS_SHIPPED).equals(orderStatus)) {
             return OrderBusinessException.conflict(
@@ -609,6 +662,14 @@ public class VirtualOrderServiceImpl implements VirtualOrderService {
             throw OrderBusinessException.badRequest(
                     OrderBusinessException.CODE_AMOUNT_OUT_OF_RANGE,
                     "订单金额超出字段允许范围");
+        }
+
+        if (supply.getStock() == null
+                || supply.getStock().compareTo(request.quantity) < 0) {
+            throw OrderBusinessException.supplyStockInsufficient();
+        }
+        if (virtualOrderMapper.deductStock(supply.getId(), request.quantity) != 1) {
+            throw OrderBusinessException.supplyStockInsufficient();
         }
 
         VirtualOrder order = new VirtualOrder();

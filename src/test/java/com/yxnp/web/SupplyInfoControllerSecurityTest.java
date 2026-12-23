@@ -22,6 +22,7 @@ import com.yxnp.dto.SupplyInfoCreateRequest;
 import com.yxnp.dto.SupplyInfoPageResponse;
 import com.yxnp.dto.SupplyInfoResponse;
 import com.yxnp.dto.SupplyInfoUpdateRequest;
+import com.yxnp.dto.UpdateStockRequest;
 import com.yxnp.dto.UpdateShelfStatusRequest;
 import com.yxnp.entity.SysUser;
 import com.yxnp.exception.GlobalExceptionHandler;
@@ -97,7 +98,7 @@ class SupplyInfoControllerSecurityTest {
                         .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"categoryId\":2,\"productName\":\"雷州青椒\",\"description\":\"新鲜青椒\","
-                                + "\"price\":2.50,\"unit\":\"斤\",\"origin\":\"湛江\","
+                                + "\"price\":2.50,\"unit\":\"斤\",\"origin\":\"湛江\",\"stock\":25,"
                                 + "\"imageUrl\":\"/images/pepper.jpg\",\"farmerId\":99999,"
                                 + "\"auditStatus\":1,\"shelfStatus\":0,\"userId\":99999}"))
                 .andExpect(status().isCreated())
@@ -117,6 +118,7 @@ class SupplyInfoControllerSecurityTest {
         assertThat(captor.getValue().getCategoryId()).isEqualTo(2L);
         assertThat(captor.getValue().getProductName()).isEqualTo("雷州青椒");
         assertThat(captor.getValue().getPrice()).isEqualByComparingTo("2.50");
+        assertThat(captor.getValue().getStock()).isEqualByComparingTo("25");
     }
 
     @Test
@@ -241,6 +243,49 @@ class SupplyInfoControllerSecurityTest {
                 ArgumentCaptor.forClass(UpdateShelfStatusRequest.class);
         verify(supplyInfoService).updateShelfStatus(eq(2L), eq(7L), shelfCaptor.capture());
         assertThat(shelfCaptor.getValue().getShelfStatus()).isEqualTo(0);
+    }
+
+    @Test
+    void farmerStockUpdateRequiresCsrfFarmerRoleAndUsesSessionUserId() throws Exception {
+        SupplyInfoResponse updated = sampleResponse(7L, 1, 1);
+        updated.setStock(new BigDecimal("0.00"));
+        when(supplyInfoService.updateStock(eq(2L), eq(7L), any(UpdateStockRequest.class)))
+                .thenReturn(updated);
+        MockHttpSession session = sessionWithCsrf(2L);
+        String body = "{\"stock\":0,\"farmerId\":99999,\"auditStatus\":2,\"shelfStatus\":0}";
+
+        mockMvc.perform(patch(FARMER_URL + "/7/stock")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("供应库存修改成功"))
+                .andExpect(jsonPath("$.data.stock").value(0))
+                .andExpect(jsonPath("$.data.auditStatus").value(1))
+                .andExpect(jsonPath("$.data.shelfStatus").value(1));
+
+        ArgumentCaptor<UpdateStockRequest> captor = ArgumentCaptor.forClass(UpdateStockRequest.class);
+        verify(supplyInfoService).updateStock(eq(2L), eq(7L), captor.capture());
+        assertThat(captor.getValue().getStock()).isEqualByComparingTo("0");
+
+        MockHttpSession noCsrf = sessionWithUser(2L);
+        mockMvc.perform(patch(FARMER_URL + "/7/stock")
+                        .session(noCsrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+
+        MockHttpSession buyer = sessionWithCsrf(4L);
+        mockMvc.perform(patch(FARMER_URL + "/7/stock")
+                        .session(buyer)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(buyer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     @Test
@@ -384,11 +429,13 @@ class SupplyInfoControllerSecurityTest {
                 com.yxnp.security.LoginUser.class, Long.class, SupplyInfoUpdateRequest.class);
         Method shelf = SupplyInfoController.class.getMethod("updateShelfStatus",
                 com.yxnp.security.LoginUser.class, Long.class, UpdateShelfStatusRequest.class);
+        Method stock = SupplyInfoController.class.getMethod("updateStock",
+                com.yxnp.security.LoginUser.class, Long.class, UpdateStockRequest.class);
         Method pending = AdminSupplyController.class.getMethod("getPendingSupplies",
                 com.yxnp.security.LoginUser.class, int.class, int.class);
         Method audit = AdminSupplyController.class.getMethod("auditSupply",
                 com.yxnp.security.LoginUser.class, Long.class, AuditSupplyRequest.class);
-        for (Method method : new Method[]{create, list, detail, update, shelf}) {
+        for (Method method : new Method[]{create, list, detail, update, shelf, stock}) {
             assertThat(method.getAnnotation(RequireRole.class).value()).containsExactly(1);
         }
         assertThat(pending.getAnnotation(RequireRole.class).value()).containsExactly(3);
@@ -405,7 +452,7 @@ class SupplyInfoControllerSecurityTest {
 
     private String createBody() {
         return "{\"categoryId\":2,\"productName\":\"雷州青椒\",\"description\":\"新鲜青椒\","
-                + "\"price\":2.50,\"unit\":\"斤\",\"origin\":\"湛江\"}";
+                + "\"price\":2.50,\"unit\":\"斤\",\"origin\":\"湛江\",\"stock\":25}";
     }
 
     private MockHttpSession sessionWithUser(Long userId) {
@@ -446,6 +493,7 @@ class SupplyInfoControllerSecurityTest {
         response.setProductName("雷州青椒");
         response.setDescription("新鲜青椒");
         response.setPrice(new BigDecimal("2.50"));
+        response.setStock(new BigDecimal("25.00"));
         response.setUnit("斤");
         response.setOrigin("湛江");
         response.setImageUrl("/images/pepper.jpg");

@@ -6,6 +6,7 @@ import com.yxnp.dto.SupplyInfoPageResponse;
 import com.yxnp.dto.SupplyInfoResponse;
 import com.yxnp.dto.SupplyInfoUpdateRequest;
 import com.yxnp.dto.UpdateShelfStatusRequest;
+import com.yxnp.dto.UpdateStockRequest;
 
 /**
  * 农户供应信息管理与管理员审核服务。
@@ -24,6 +25,8 @@ public interface SupplyInfoService {
 
     SupplyInfoResponse updateShelfStatus(Long currentUserId, Long supplyId,
                                          UpdateShelfStatusRequest request);
+
+    SupplyInfoResponse updateStock(Long currentUserId, Long supplyId, UpdateStockRequest request);
 
     SupplyInfoPageResponse getPendingSupplies(Long currentAdminId, int page, int pageSize);
 

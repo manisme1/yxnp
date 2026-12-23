@@ -2,6 +2,7 @@ package com.yxnp.mapper;
 
 import com.yxnp.dto.OrderSupplySnapshot;
 import com.yxnp.entity.VirtualOrder;
+import java.math.BigDecimal;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import java.time.LocalDateTime;
@@ -20,6 +21,8 @@ public interface VirtualOrderMapper {
     VirtualOrder selectByOrderNo(@Param("orderNo") String orderNo);
 
     OrderSupplySnapshot selectSupplyForOrder(@Param("supplyInfoId") Long supplyInfoId);
+
+    int deductStock(@Param("supplyId") Long supplyId, @Param("quantity") BigDecimal quantity);
 
     long countForBuyer(@Param("buyerId") Long buyerId, @Param("status") Integer status);
 
@@ -50,6 +53,9 @@ public interface VirtualOrderMapper {
     VirtualOrder selectByIdForUpdate(@Param("id") Long id);
 
     int confirmPendingOrder(@Param("orderId") Long orderId, @Param("farmerId") Long farmerId);
+
+    int payConfirmedOrder(@Param("orderId") Long orderId, @Param("buyerId") Long buyerId,
+                          @Param("payTime") LocalDateTime payTime);
 
     int shipPaidOrder(@Param("orderId") Long orderId, @Param("farmerId") Long farmerId,
                       @Param("shipTime") LocalDateTime shipTime);

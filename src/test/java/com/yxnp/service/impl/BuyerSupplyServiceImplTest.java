@@ -106,6 +106,7 @@ class BuyerSupplyServiceImplTest {
         assertThat(page.getTotal()).isEqualTo(12L);
         assertThat(page.getTotalPages()).isEqualTo(2L);
         assertThat(page.getRecords()).containsExactly(record);
+        assertThat(page.getRecords().get(0).getStock()).isEqualByComparingTo("25.00");
         verify(supplyInfoMapper).selectBuyerSupplies("菠萝", 3L, "desc", 10L, 10);
     }
 
@@ -166,6 +167,7 @@ class BuyerSupplyServiceImplTest {
         response.setId(id);
         response.setProductName("徐闻菠萝");
         response.setPrice(new BigDecimal("3.80"));
+        response.setStock(new BigDecimal("25.00"));
         return response;
     }
 

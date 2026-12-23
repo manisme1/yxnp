@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS `product_category` (
 
 -- ------------------------------------------------------------
 -- 3. 农产品供应信息表
--- 说明：不设置库存字段，不实现库存扣减；图片字段只保存图片路径。
+-- 说明：stock 为可售库存，订单创建时原子扣减；图片字段只保存图片路径。
 -- ------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `supply_info` (
   `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '供应信息ID，主键',
@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS `supply_info` (
   `product_name` VARCHAR(100) NOT NULL COMMENT '农产品名称',
   `description` TEXT NULL COMMENT '农产品详细介绍',
   `price` DECIMAL(10,2) NOT NULL COMMENT '销售单价（元），必须大于0，由应用层校验',
+  `stock` DECIMAL(12,2) NOT NULL DEFAULT 0 COMMENT '可售库存数量，0表示暂不可购买',
   `unit` VARCHAR(20) NOT NULL DEFAULT '斤' COMMENT '计量单位，如斤、箱、袋',
   `origin` VARCHAR(100) DEFAULT NULL COMMENT '产地，例如广东省湛江市徐闻县',
   `image_url` VARCHAR(255) DEFAULT NULL COMMENT '农产品图片路径，仅保存路径，不保存图片文件',

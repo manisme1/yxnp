@@ -6,6 +6,7 @@ import com.yxnp.dto.SupplyInfoPageResponse;
 import com.yxnp.dto.SupplyInfoResponse;
 import com.yxnp.dto.SupplyInfoUpdateRequest;
 import com.yxnp.dto.UpdateShelfStatusRequest;
+import com.yxnp.dto.UpdateStockRequest;
 import com.yxnp.entity.SupplyInfo;
 import com.yxnp.entity.SysUser;
 import com.yxnp.exception.SupplyInfoBusinessException;
@@ -63,6 +64,8 @@ public class SupplyInfoServiceImpl implements SupplyInfoService {
 
     private static final BigDecimal MAX_PRICE = new BigDecimal("99999999.99");
 
+    private static final BigDecimal MAX_STOCK = new BigDecimal("9999999999.99");
+
     private final SupplyInfoMapper supplyInfoMapper;
 
     private final SysUserMapper sysUserMapper;
@@ -82,6 +85,7 @@ public class SupplyInfoServiceImpl implements SupplyInfoService {
         SupplyInfo input = validateContent(request.getCategoryId(), request.getProductName(),
                 request.getDescription(), request.getPrice(), request.getUnit(),
                 request.getOrigin(), request.getImageUrl());
+        input.setStock(normalizeStock(request.getStock()));
         requireEnabledCategory(input.getCategoryId());
 
         input.setFarmerId(farmer.getId());
@@ -201,6 +205,35 @@ public class SupplyInfoServiceImpl implements SupplyInfoService {
     }
 
     @Override
+    @Transactional
+    public SupplyInfoResponse updateStock(Long currentUserId, Long supplyId,
+                                          UpdateStockRequest request) {
+        SysUser farmer = requireActiveRole(currentUserId, ROLE_FARMER);
+        validateSupplyId(supplyId);
+        if (request == null) {
+            throw SupplyInfoBusinessException.invalidRequest("请求体不能为空");
+        }
+        BigDecimal stock = normalizeStock(request.getStock());
+
+        SupplyInfo locked = supplyInfoMapper.selectByIdForUpdate(supplyId);
+        if (locked == null) {
+            throw SupplyInfoBusinessException.supplyNotFound();
+        }
+        if (!farmer.getId().equals(locked.getFarmerId())) {
+            throw SupplyInfoBusinessException.accessDenied();
+        }
+        if (supplyInfoMapper.updateStockForFarmer(supplyId, farmer.getId(), stock) != 1) {
+            throw new IllegalStateException("供应库存修改失败");
+        }
+        SupplyInfoResponse response = supplyInfoMapper.selectResponseForFarmer(
+                supplyId, farmer.getId());
+        if (response == null) {
+            throw new IllegalStateException("供应库存修改后回读失败");
+        }
+        return response;
+    }
+
+    @Override
     public SupplyInfoPageResponse getPendingSupplies(Long currentAdminId, int page, int pageSize) {
         requireActiveRole(currentAdminId, ROLE_ADMIN);
         long offset = validatePage(page, pageSize);
@@ -306,6 +339,23 @@ public class SupplyInfoServiceImpl implements SupplyInfoService {
         }
         if (normalized.compareTo(MAX_PRICE) > 0) {
             throw SupplyInfoBusinessException.invalidRequest("价格超出字段允许范围");
+        }
+        return normalized.setScale(2, RoundingMode.UNNECESSARY);
+    }
+
+    private BigDecimal normalizeStock(BigDecimal rawStock) {
+        if (rawStock == null) {
+            throw SupplyInfoBusinessException.invalidRequest("库存不能为空");
+        }
+        if (rawStock.signum() < 0) {
+            throw SupplyInfoBusinessException.invalidRequest("库存不能为负数");
+        }
+        BigDecimal normalized = rawStock.stripTrailingZeros();
+        if (normalized.scale() > 2) {
+            throw SupplyInfoBusinessException.invalidRequest("库存最多保留两位小数");
+        }
+        if (normalized.compareTo(MAX_STOCK) > 0) {
+            throw SupplyInfoBusinessException.invalidRequest("库存超出字段允许范围");
         }
         return normalized.setScale(2, RoundingMode.UNNECESSARY);
     }

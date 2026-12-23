@@ -133,6 +133,15 @@ public class VirtualOrderController {
         return ResponseEntity.ok(ApiResponse.ok("订单确认成功", result));
     }
 
+    @PostMapping("/{orderId}/pay")
+    @RequireRole(2)
+    public ResponseEntity<ApiResponse<OrderDetailResponse>> payOrder(
+            @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,
+            @PathVariable Long orderId) {
+        OrderDetailResponse result = virtualOrderService.payOrder(loginUser.getUserId(), orderId);
+        return ResponseEntity.ok(ApiResponse.ok("订单支付成功", result));
+    }
+
     @PostMapping("/{orderId}/ship")
     @RequireRole(1)
     public ResponseEntity<ApiResponse<OrderDetailResponse>> shipOrder(

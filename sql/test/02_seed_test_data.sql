@@ -25,12 +25,12 @@ VALUES
 
 -- 测试商品：有效在售 / 待审核 / 已驳回 / 已下架 / 故障注入专用有效商品
 INSERT INTO `supply_info`
-  (`id`, `farmer_id`, `category_id`, `product_name`, `description`, `price`, `unit`, `origin`, `image_url`, `audit_status`, `audit_remark`, `shelf_status`)
+  (`id`, `farmer_id`, `category_id`, `product_name`, `description`, `price`, `stock`, `unit`, `origin`, `image_url`, `audit_status`, `audit_remark`, `shelf_status`)
 VALUES
-  (20001, 20002, 20001, 'TEST_ORDER_红富士苹果', 'TEST_ORDER_有效在售测试商品', 10.00, '箱', 'TEST_ORDER_产地', NULL, 1, 'TEST_ORDER_审核通过', 1),
-  (20002, 20002, 20001, 'TEST_ORDER_待审核梨', 'TEST_ORDER_待审核测试商品', 8.00, '箱', 'TEST_ORDER_产地', NULL, 0, NULL, 1),
-  (20003, 20002, 20001, 'TEST_ORDER_已驳回香蕉', 'TEST_ORDER_已驳回测试商品', 6.50, '箱', 'TEST_ORDER_产地', NULL, 2, 'TEST_ORDER_审核驳回', 1),
-  (20004, 20002, 20001, 'TEST_ORDER_已下架葡萄', 'TEST_ORDER_已下架测试商品', 15.00, '箱', 'TEST_ORDER_产地', NULL, 1, 'TEST_ORDER_审核通过', 0),
-  (20005, 20002, 20001, 'TEST_ORDER_故障注入大米', 'TEST_ORDER_故障注入测试专用有效商品', 5.50, '袋', 'TEST_ORDER_产地', NULL, 1, 'TEST_ORDER_审核通过', 1);
+  (20001, 20002, 20001, 'TEST_ORDER_红富士苹果', 'TEST_ORDER_有效在售测试商品', 10.00, 50000.00, '箱', 'TEST_ORDER_产地', NULL, 1, 'TEST_ORDER_审核通过', 1),
+  (20002, 20002, 20001, 'TEST_ORDER_待审核梨', 'TEST_ORDER_待审核测试商品', 8.00, 50000.00, '箱', 'TEST_ORDER_产地', NULL, 0, NULL, 1),
+  (20003, 20002, 20001, 'TEST_ORDER_已驳回香蕉', 'TEST_ORDER_已驳回测试商品', 6.50, 50000.00, '箱', 'TEST_ORDER_产地', NULL, 2, 'TEST_ORDER_审核驳回', 1),
+  (20004, 20002, 20001, 'TEST_ORDER_已下架葡萄', 'TEST_ORDER_已下架测试商品', 15.00, 50000.00, '箱', 'TEST_ORDER_产地', NULL, 1, 'TEST_ORDER_审核通过', 0),
+  (20005, 20002, 20001, 'TEST_ORDER_故障注入大米', 'TEST_ORDER_故障注入测试专用有效商品', 5.50, 50000.00, '袋', 'TEST_ORDER_产地', NULL, 1, 'TEST_ORDER_审核通过', 1);
 
 COMMIT;

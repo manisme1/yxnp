@@ -34,16 +34,16 @@ FROM `sys_user` WHERE `id` = 20002;
 
 -- 第二个农户的审核通过且在售商品：id=20006，仅用于 farmer2 的查询/归属测试
 INSERT INTO `supply_info`
-  (`id`, `farmer_id`, `category_id`, `product_name`, `description`, `price`, `unit`, `origin`, `image_url`, `audit_status`, `audit_remark`, `shelf_status`)
+  (`id`, `farmer_id`, `category_id`, `product_name`, `description`, `price`, `stock`, `unit`, `origin`, `image_url`, `audit_status`, `audit_remark`, `shelf_status`)
 VALUES
   (20006, 20005, 20001, 'TEST_ORDER_二号农户商品', 'TEST_ORDER_农户隔离测试商品',
-   12.00, '箱', 'TEST_ORDER_产地', NULL, 1, 'TEST_ORDER_审核通过', 1);
+   12.00, 50000.00, '箱', 'TEST_ORDER_产地', NULL, 1, 'TEST_ORDER_审核通过', 1);
 
 -- 禁用场景专用农户的审核通过且在售商品：id=20007
 INSERT INTO `supply_info`
-  (`id`, `farmer_id`, `category_id`, `product_name`, `description`, `price`, `unit`, `origin`, `image_url`, `audit_status`, `audit_remark`, `shelf_status`)
+  (`id`, `farmer_id`, `category_id`, `product_name`, `description`, `price`, `stock`, `unit`, `origin`, `image_url`, `audit_status`, `audit_remark`, `shelf_status`)
 VALUES
   (20007, 20006, 20001, 'TEST_ORDER_禁用场景商品', 'TEST_ORDER_禁用用户确认测试商品',
-   7.00, '袋', 'TEST_ORDER_产地', NULL, 1, 'TEST_ORDER_审核通过', 1);
+   7.00, 50000.00, '袋', 'TEST_ORDER_产地', NULL, 1, 'TEST_ORDER_审核通过', 1);
 
 COMMIT;

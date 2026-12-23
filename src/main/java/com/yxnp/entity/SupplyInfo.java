@@ -20,6 +20,8 @@ public class SupplyInfo {
 
     private BigDecimal price;
 
+    private BigDecimal stock;
+
     private String unit;
 
     private String origin;
@@ -82,6 +84,14 @@ public class SupplyInfo {
 
     public void setPrice(BigDecimal price) {
         this.price = price;
+    }
+
+    public BigDecimal getStock() {
+        return stock;
+    }
+
+    public void setStock(BigDecimal stock) {
+        this.stock = stock;
     }
 
     public String getUnit() {

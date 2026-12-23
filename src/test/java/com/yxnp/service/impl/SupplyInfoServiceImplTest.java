@@ -16,6 +16,7 @@ import com.yxnp.dto.SupplyInfoPageResponse;
 import com.yxnp.dto.SupplyInfoResponse;
 import com.yxnp.dto.SupplyInfoUpdateRequest;
 import com.yxnp.dto.UpdateShelfStatusRequest;
+import com.yxnp.dto.UpdateStockRequest;
 import com.yxnp.entity.SupplyInfo;
 import com.yxnp.entity.SysUser;
 import com.yxnp.exception.SupplyInfoBusinessException;
@@ -67,6 +68,7 @@ class SupplyInfoServiceImplTest {
         request.setUnit("   ");
         request.setOrigin("  湛江  ");
         request.setImageUrl("   ");
+        request.setStock(new BigDecimal("25"));
         when(supplyInfoMapper.countEnabledCategory(2L)).thenReturn(1);
         when(supplyInfoMapper.insertSupplyInfo(any(SupplyInfo.class))).thenAnswer(invocation -> {
             SupplyInfo supply = invocation.getArgument(0);
@@ -94,6 +96,29 @@ class SupplyInfoServiceImplTest {
         assertThat(inserted.getAuditStatus()).isEqualTo(0);
         assertThat(inserted.getAuditRemark()).isNull();
         assertThat(inserted.getShelfStatus()).isEqualTo(1);
+        assertThat(inserted.getStock()).isEqualByComparingTo("25.00");
+        assertThat(inserted.getStock().scale()).isEqualTo(2);
+    }
+
+    @Test
+    void createSupplyAllowsZeroStock() {
+        SupplyInfoCreateRequest request = validCreateRequest();
+        request.setStock(new BigDecimal("0.000"));
+        when(supplyInfoMapper.countEnabledCategory(2L)).thenReturn(1);
+        when(supplyInfoMapper.insertSupplyInfo(any(SupplyInfo.class))).thenAnswer(invocation -> {
+            SupplyInfo supply = invocation.getArgument(0);
+            supply.setId(100L);
+            return 1;
+        });
+        SupplyInfoResponse expected = response(100L, 0, 1);
+        when(supplyInfoMapper.selectResponseById(100L)).thenReturn(expected);
+
+        assertThat(service.createSupply(2L, request)).isSameAs(expected);
+
+        ArgumentCaptor<SupplyInfo> captor = ArgumentCaptor.forClass(SupplyInfo.class);
+        verify(supplyInfoMapper).insertSupplyInfo(captor.capture());
+        assertThat(captor.getValue().getStock()).isEqualByComparingTo("0.00");
+        assertThat(captor.getValue().getStock().scale()).isEqualTo(2);
     }
 
     @Test
@@ -155,6 +180,18 @@ class SupplyInfoServiceImplTest {
         assertInvalidCreate(request);
         request = validCreateRequest();
         request.setPrice(new BigDecimal("100000000.00"));
+        assertInvalidCreate(request);
+        request = validCreateRequest();
+        request.setStock(null);
+        assertInvalidCreate(request);
+        request = validCreateRequest();
+        request.setStock(new BigDecimal("-0.01"));
+        assertInvalidCreate(request);
+        request = validCreateRequest();
+        request.setStock(new BigDecimal("1.234"));
+        assertInvalidCreate(request);
+        request = validCreateRequest();
+        request.setStock(new BigDecimal("10000000000.00"));
         assertInvalidCreate(request);
         request = validCreateRequest();
         request.setUnit(repeat('斤', 21));
@@ -355,6 +392,61 @@ class SupplyInfoServiceImplTest {
     }
 
     @Test
+    void updateStockOnlyChangesStockForOwnSupplyEvenWhenPendingAndOffShelf() {
+        when(supplyInfoMapper.selectByIdForUpdate(7L)).thenReturn(entity(7L, 2L, 0, 0));
+        when(supplyInfoMapper.updateStockForFarmer(7L, 2L, new BigDecimal("0.00"))).thenReturn(1);
+        SupplyInfoResponse expected = response(7L, 0, 0);
+        expected.setStock(new BigDecimal("0.00"));
+        when(supplyInfoMapper.selectResponseForFarmer(7L, 2L)).thenReturn(expected);
+        UpdateStockRequest request = new UpdateStockRequest();
+        request.setStock(new BigDecimal("0.000"));
+
+        assertThat(service.updateStock(2L, 7L, request)).isSameAs(expected);
+
+        verify(supplyInfoMapper).updateStockForFarmer(7L, 2L, new BigDecimal("0.00"));
+        verify(supplyInfoMapper, never()).updateSupplyInfo(any(SupplyInfo.class));
+        verify(supplyInfoMapper, never()).updateShelfStatusForFarmer(anyLong(), anyLong(), anyInt());
+    }
+
+    @Test
+    void updateStockRejectsInvalidValuesBeforeLocking() {
+        assertThat(assertThrows(SupplyInfoBusinessException.class,
+                () -> service.updateStock(2L, 7L, null)).getCode()).isEqualTo("INVALID_REQUEST");
+        UpdateStockRequest request = new UpdateStockRequest();
+        assertInvalidStock(request);
+        request.setStock(new BigDecimal("-0.01"));
+        assertInvalidStock(request);
+        request.setStock(new BigDecimal("1.234"));
+        assertInvalidStock(request);
+        request.setStock(new BigDecimal("10000000000.00"));
+        assertInvalidStock(request);
+        verify(supplyInfoMapper, never()).selectByIdForUpdate(anyLong());
+        verify(supplyInfoMapper, never()).updateStockForFarmer(anyLong(), anyLong(), any());
+    }
+
+    @Test
+    void updateStockRequiresActiveFarmerAndOwnedExistingSupply() {
+        UpdateStockRequest request = new UpdateStockRequest();
+        request.setStock(new BigDecimal("5"));
+        assertThat(assertThrows(SupplyInfoBusinessException.class,
+                () -> service.updateStock(4L, 7L, request)).getCode()).isEqualTo("FORBIDDEN_ROLE");
+        assertThat(assertThrows(SupplyInfoBusinessException.class,
+                () -> service.updateStock(3L, 7L, request)).getCode()).isEqualTo("ACCOUNT_DISABLED");
+        assertThat(assertThrows(SupplyInfoBusinessException.class,
+                () -> service.updateStock(null, 7L, request)).getCode()).isEqualTo("UNAUTHENTICATED");
+
+        when(supplyInfoMapper.selectByIdForUpdate(8L)).thenReturn(null);
+        assertThat(assertThrows(SupplyInfoBusinessException.class,
+                () -> service.updateStock(2L, 8L, request)).getCode())
+                .isEqualTo(SupplyInfoBusinessException.CODE_SUPPLY_NOT_FOUND);
+        when(supplyInfoMapper.selectByIdForUpdate(7L)).thenReturn(entity(7L, 1L, 1, 1));
+        assertThat(assertThrows(SupplyInfoBusinessException.class,
+                () -> service.updateStock(2L, 7L, request)).getCode())
+                .isEqualTo(SupplyInfoBusinessException.CODE_SUPPLY_ACCESS_DENIED);
+        verify(supplyInfoMapper, never()).updateStockForFarmer(anyLong(), anyLong(), any());
+    }
+
+    @Test
     void adminCanListPendingSuppliesWithValidatedPaging() {
         when(supplyInfoMapper.countPendingSupplies()).thenReturn(20L);
         SupplyInfoResponse row = response(7L, 0);
@@ -455,6 +547,12 @@ class SupplyInfoServiceImplTest {
         assertThat(ex.getCode()).isEqualTo("INVALID_REQUEST");
     }
 
+    private void assertInvalidStock(UpdateStockRequest request) {
+        SupplyInfoBusinessException ex = assertThrows(SupplyInfoBusinessException.class,
+                () -> service.updateStock(2L, 7L, request));
+        assertThat(ex.getCode()).isEqualTo("INVALID_REQUEST");
+    }
+
     private void assertInvalidFarmerList(Integer auditStatus, Integer shelfStatus,
                                          int page, int pageSize, String expectedMessagePart) {
         SupplyInfoBusinessException ex = assertThrows(SupplyInfoBusinessException.class,
@@ -472,6 +570,7 @@ class SupplyInfoServiceImplTest {
         request.setUnit("斤");
         request.setOrigin("湛江");
         request.setImageUrl("/images/pepper.jpg");
+        request.setStock(new BigDecimal("25"));
         return request;
     }
 

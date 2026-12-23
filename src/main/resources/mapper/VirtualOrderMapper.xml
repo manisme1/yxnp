@@ -68,6 +68,7 @@
             s.farmer_id AS farmerId,
             s.product_name AS productName,
             s.price AS price,
+            s.stock AS stock,
             s.unit AS unit,
             s.audit_status AS auditStatus,
             s.shelf_status AS shelfStatus,
@@ -78,8 +79,15 @@
         INNER JOIN sys_user f ON f.id = s.farmer_id
         WHERE s.id = #{supplyInfoId,jdbcType=BIGINT}
           AND c.status = 1
-        LOCK IN SHARE MODE
+        FOR UPDATE
     </select>
+
+    <update id="deductStock">
+        UPDATE supply_info
+        SET stock = stock - #{quantity,jdbcType=DECIMAL}
+        WHERE id = #{supplyId,jdbcType=BIGINT}
+          AND stock &gt;= #{quantity,jdbcType=DECIMAL}
+    </update>
 
     <select id="countForBuyer" resultType="long">
         SELECT COUNT(*)
@@ -205,6 +213,18 @@
               WHERE i.order_id = o.id
                 AND s.farmer_id = #{farmerId,jdbcType=BIGINT}
         )
+    </update>
+
+    <update id="payConfirmedOrder">
+        UPDATE virtual_order
+        SET order_status = 2,
+            pay_status = 1,
+            pay_method = 'SIMULATED',
+            pay_time = #{payTime,jdbcType=TIMESTAMP}
+        WHERE id = #{orderId,jdbcType=BIGINT}
+          AND buyer_id = #{buyerId,jdbcType=BIGINT}
+          AND order_status = 1
+          AND pay_status = 0
     </update>
 
     <update id="shipPaidOrder">

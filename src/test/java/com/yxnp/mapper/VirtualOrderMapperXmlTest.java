@@ -2,7 +2,9 @@ package com.yxnp.mapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.math.BigDecimal;
 import java.io.InputStream;
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.io.Resources;
@@ -42,12 +44,49 @@ class VirtualOrderMapperXmlTest {
         assertThat(sql).contains("from supply_info s "
                 + "inner join product_category c on c.id = s.category_id "
                 + "inner join sys_user f on f.id = s.farmer_id "
-                + "where s.id = ? and c.status = 1 lock in share mode");
+                + "where s.id = ? and c.status = 1 for update");
+        assertThat(sql).contains("s.stock as stock");
         assertThat(sql).contains("s.audit_status as auditstatus", "s.shelf_status as shelfstatus",
                 "f.role as farmerrole", "f.status as farmerstatus");
         assertThat(query.getBoundSql(params).getParameterMappings())
                 .extracting(ParameterMapping::getProperty).containsExactly("supplyInfoId");
         assertThat(query.getBoundSql(params).getSql()).doesNotContain("${");
+    }
+
+    @Test
+    void deductStockIsAtomicAndOnlySucceedsWhenEnoughStockExists() {
+        MappedStatement update = configuration.getMappedStatement(NAMESPACE + "deductStock");
+        HashMap<String, Object> params = new HashMap<String, Object>();
+        params.put("supplyId", 20001L);
+        params.put("quantity", new BigDecimal("20.00"));
+
+        String sql = normalize(update.getBoundSql(params).getSql());
+
+        assertThat(sql).isEqualTo("update supply_info set stock = stock - ? "
+                + "where id = ? and stock >= ?");
+        assertThat(sql).doesNotContain("select", "${");
+        assertThat(update.getBoundSql(params).getParameterMappings())
+                .extracting(ParameterMapping::getProperty)
+                .containsExactly("quantity", "supplyId", "quantity");
+    }
+
+    @Test
+    void payConfirmedOrderLocksPaymentFieldsToServerRulesAndBuyerScope() {
+        MappedStatement update = configuration.getMappedStatement(NAMESPACE + "payConfirmedOrder");
+        HashMap<String, Object> params = new HashMap<String, Object>();
+        params.put("orderId", 88L);
+        params.put("buyerId", 4L);
+        params.put("payTime", LocalDateTime.of(2026, 12, 22, 14, 5, 0));
+
+        String sql = normalize(update.getBoundSql(params).getSql());
+
+        assertThat(sql).isEqualTo("update virtual_order set order_status = 2, "
+                + "pay_status = 1, pay_method = 'simulated', pay_time = ? "
+                + "where id = ? and buyer_id = ? and order_status = 1 and pay_status = 0");
+        assertThat(sql).doesNotContain("${");
+        assertThat(update.getBoundSql(params).getParameterMappings())
+                .extracting(ParameterMapping::getProperty)
+                .containsExactly("payTime", "orderId", "buyerId");
     }
 
     private static String normalize(String sql) {

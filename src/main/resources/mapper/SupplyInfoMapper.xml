@@ -5,7 +5,7 @@
 <mapper namespace="com.yxnp.mapper.SupplyInfoMapper">
 
     <sql id="SupplyInfoColumns">
-        id, farmer_id, category_id, product_name, description, price, unit, origin,
+        id, farmer_id, category_id, product_name, description, price, stock, unit, origin,
         image_url, audit_status, audit_remark, shelf_status, create_time, update_time
     </sql>
 
@@ -19,6 +19,7 @@
         s.product_name AS productName,
         s.description AS description,
         s.price AS price,
+        s.stock AS stock,
         s.unit AS unit,
         s.origin AS origin,
         s.image_url AS imageUrl,
@@ -44,11 +45,11 @@
     <insert id="insertSupplyInfo" parameterType="com.yxnp.entity.SupplyInfo"
             useGeneratedKeys="true" keyProperty="id">
         INSERT INTO supply_info
-            (farmer_id, category_id, product_name, description, price, unit, origin,
+            (farmer_id, category_id, product_name, description, price, stock, unit, origin,
              image_url, audit_status, audit_remark, shelf_status)
         VALUES
             (#{farmerId}, #{categoryId}, #{productName},
-             #{description,jdbcType=VARCHAR}, #{price}, #{unit},
+             #{description,jdbcType=VARCHAR}, #{price}, #{stock}, #{unit},
              #{origin,jdbcType=VARCHAR}, #{imageUrl,jdbcType=VARCHAR},
              #{auditStatus}, #{auditRemark,jdbcType=VARCHAR}, #{shelfStatus})
     </insert>
@@ -149,6 +150,13 @@
         WHERE id = #{supplyId,jdbcType=BIGINT}
           AND farmer_id = #{farmerId,jdbcType=BIGINT}
           AND audit_status = 1
+    </update>
+
+    <update id="updateStockForFarmer">
+        UPDATE supply_info
+        SET stock = #{stock}
+        WHERE id = #{supplyId,jdbcType=BIGINT}
+          AND farmer_id = #{farmerId,jdbcType=BIGINT}
     </update>
 
     <update id="auditPendingSupply">

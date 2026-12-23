@@ -6,6 +6,7 @@ import com.yxnp.dto.SupplyInfoPageResponse;
 import com.yxnp.dto.SupplyInfoResponse;
 import com.yxnp.dto.SupplyInfoUpdateRequest;
 import com.yxnp.dto.UpdateShelfStatusRequest;
+import com.yxnp.dto.UpdateStockRequest;
 import com.yxnp.security.AuthSessionConstants;
 import com.yxnp.security.LoginUser;
 import com.yxnp.security.RequireRole;
@@ -89,5 +90,16 @@ public class SupplyInfoController {
         SupplyInfoResponse result = supplyInfoService.updateShelfStatus(
                 loginUser.getUserId(), supplyId, request);
         return ResponseEntity.ok(ApiResponse.ok("供应信息上下架状态更新成功", result));
+    }
+
+    @PatchMapping("/{supplyId}/stock")
+    @RequireRole(1)
+    public ResponseEntity<ApiResponse<SupplyInfoResponse>> updateStock(
+            @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,
+            @PathVariable Long supplyId,
+            @RequestBody UpdateStockRequest request) {
+        SupplyInfoResponse result = supplyInfoService.updateStock(
+                loginUser.getUserId(), supplyId, request);
+        return ResponseEntity.ok(ApiResponse.ok("供应库存修改成功", result));
     }
 }

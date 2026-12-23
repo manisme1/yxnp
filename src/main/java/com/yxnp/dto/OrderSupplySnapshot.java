@@ -16,6 +16,8 @@ public class OrderSupplySnapshot {
 
     private BigDecimal price;
 
+    private BigDecimal stock;
+
     private String unit;
 
     private Integer auditStatus;
@@ -56,6 +58,14 @@ public class OrderSupplySnapshot {
 
     public void setPrice(BigDecimal price) {
         this.price = price;
+    }
+
+    public BigDecimal getStock() {
+        return stock;
+    }
+
+    public void setStock(BigDecimal stock) {
+        this.stock = stock;
     }
 
     public String getUnit() {

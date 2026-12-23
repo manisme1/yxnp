@@ -118,6 +118,26 @@ class BuyerCartServiceImplTest {
     }
 
     @Test
+    void addAndUpdateRejectQuantitiesBeyondCurrentStock() {
+        SupplyInfoResponse visible = supply(5L, "徐闻菠萝", "3.80");
+        visible.setStock(new BigDecimal("3.00"));
+        when(supplyInfoMapper.selectBuyerSupplyById(5L)).thenReturn(visible);
+
+        OrderBusinessException addTooMany = catchThrowableOfType(
+                () -> service.addItem(10L, session, add(5L, 4)),
+                OrderBusinessException.class);
+        assertThat(addTooMany.getCode()).isEqualTo("SUPPLY_STOCK_INSUFFICIENT");
+
+        service.addItem(10L, session, add(5L, 3));
+        CartItemUpdateRequest update = new CartItemUpdateRequest();
+        update.setQuantity(4);
+        OrderBusinessException updateTooMany = catchThrowableOfType(
+                () -> service.updateItemQuantity(10L, session, 5L, update),
+                OrderBusinessException.class);
+        assertThat(updateTooMany.getCode()).isEqualTo("SUPPLY_STOCK_INSUFFICIENT");
+    }
+
+    @Test
     void cartIsIsolatedByBuyerEvenWhenBothUseTheSameHttpSession() {
         when(supplyInfoMapper.selectBuyerSupplyById(5L))
                 .thenReturn(supply(5L, "徐闻菠萝", "3.80"));
@@ -143,6 +163,24 @@ class BuyerCartServiceImplTest {
         assertThat(item.getPrice()).isEqualByComparingTo("9.99");
         assertThat(item.getSubtotal()).isEqualByComparingTo("99.90");
         assertThat(service.getCart(10L, session).getTotalAmount()).isEqualByComparingTo("0.00");
+    }
+
+    @Test
+    void cartMarksStockShortageAsUnavailableAndExcludesItFromTotal() {
+        SupplyInfoResponse visible = supply(5L, "徐闻菠萝", "3.80");
+        visible.setStock(new BigDecimal("8.00"));
+        when(supplyInfoMapper.selectBuyerSupplyById(5L)).thenReturn(visible);
+        service.addItem(10L, session, add(5L, 8));
+        visible.setStock(new BigDecimal("7.00"));
+
+        BuyerCartResponse cart = service.getCart(10L, session);
+
+        assertThat(cart.getItems().get(0).isAvailable()).isFalse();
+        assertThat(cart.getItems().get(0).getUnavailableReason()).contains("库存");
+        assertThat(cart.getTotalAmount()).isEqualByComparingTo("0.00");
+        visible.setStock(new BigDecimal("8.00"));
+        assertThat(service.getCart(10L, session).getItems().get(0).isAvailable()).isTrue();
+        assertThat(service.getCart(10L, session).getTotalAmount()).isEqualByComparingTo("30.40");
     }
 
     @Test
@@ -258,6 +296,20 @@ class BuyerCartServiceImplTest {
     }
 
     @Test
+    void checkoutReportsStockShortageAndLeavesItemForRetry() {
+        when(supplyInfoMapper.selectBuyerSupplyById(5L)).thenReturn(supply(5L, "徐闻菠萝", "3.80"));
+        service.addItem(10L, session, add(5L, 2));
+        when(virtualOrderService.createOrder(eq(10L), anyString(), any(OrderCreateRequest.class)))
+                .thenThrow(OrderBusinessException.supplyStockInsufficient());
+
+        CartCheckoutResponse result = service.checkout(10L, session, CHECKOUT_KEY, checkout());
+
+        assertThat(result.getFailureCount()).isEqualTo(1);
+        assertThat(result.getResults().get(0).getErrorCode()).isEqualTo("SUPPLY_STOCK_INSUFFICIENT");
+        assertThat(result.getCart().getItems()).extracting("supplyId").containsExactly(5L);
+    }
+
+    @Test
     void checkoutValidatesHeaderContactAndDoesNotTouchOrderServiceWhenInvalid() {
         OrderBusinessException missing = catchThrowableOfType(
                 () -> service.checkout(10L, session, null, checkout()),
@@ -319,6 +371,7 @@ class BuyerCartServiceImplTest {
         response.setFarmerRealName("陈志强");
         response.setCategoryName("水果");
         response.setPrice(new BigDecimal(price));
+        response.setStock(new BigDecimal("100000.00"));
         response.setUnit("斤");
         response.setOrigin("徐闻");
         response.setImageUrl("/images/" + id + ".png");

@@ -118,7 +118,8 @@ public class BuyerCartServiceImpl implements BuyerCartService {
         validateSupplyId(supplyId);
         int quantity = validateQuantity(request.getQuantity());
         synchronized (session) {
-            if (supplyInfoMapper.selectBuyerSupplyById(supplyId) == null) {
+            SupplyInfoResponse visible = supplyInfoMapper.selectBuyerSupplyById(supplyId);
+            if (visible == null) {
                 throw SupplyInfoBusinessException.supplyNotFound();
             }
             LinkedHashMap<Long, Integer> cart = getOrCreateCart(session, currentUserId);
@@ -126,6 +127,7 @@ public class BuyerCartServiceImpl implements BuyerCartService {
             if (merged > MAX_QUANTITY) {
                 throw SupplyInfoBusinessException.invalidRequest("购买数量超出允许范围");
             }
+            requireStockSufficient(visible, merged);
             cart.put(supplyId, (int) merged);
             return buildCart(cart);
         }
@@ -141,13 +143,15 @@ public class BuyerCartServiceImpl implements BuyerCartService {
         }
         int quantity = validateQuantity(request.getQuantity());
         synchronized (session) {
-            if (supplyInfoMapper.selectBuyerSupplyById(supplyId) == null) {
+            SupplyInfoResponse visible = supplyInfoMapper.selectBuyerSupplyById(supplyId);
+            if (visible == null) {
                 throw SupplyInfoBusinessException.supplyNotFound();
             }
             LinkedHashMap<Long, Integer> cart = getOrCreateCart(session, currentUserId);
             if (!cart.containsKey(supplyId)) {
                 throw SupplyInfoBusinessException.cartItemNotFound();
             }
+            requireStockSufficient(visible, quantity);
             cart.put(supplyId, quantity);
             return buildCart(cart);
         }
@@ -535,6 +539,11 @@ public class BuyerCartServiceImpl implements BuyerCartService {
             BigDecimal subtotal = price.multiply(BigDecimal.valueOf(quantity))
                     .setScale(2, RoundingMode.HALF_UP);
             boolean available = visible != null;
+            String unavailableReason = available ? null : "商品当前不可购买";
+            if (available && !hasSufficientStock(detail, quantity)) {
+                available = false;
+                unavailableReason = "库存不足，当前可购买数量不足";
+            }
             if (available) {
                 totalAmount = totalAmount.add(subtotal);
             }
@@ -545,7 +554,7 @@ public class BuyerCartServiceImpl implements BuyerCartService {
             items.add(new BuyerCartItemResponse(supplyId, detail.getProductName(),
                     detail.getCategoryName(), detail.getPrice(), detail.getUnit(),
                     detail.getOrigin(), detail.getImageUrl(), farmerName, quantity, subtotal,
-                    available, available ? null : "商品当前不可购买"));
+                    available, unavailableReason));
         }
         return new BuyerCartResponse(items, totalAmount);
     }
@@ -596,6 +605,17 @@ public class BuyerCartServiceImpl implements BuyerCartService {
             throw SupplyInfoBusinessException.invalidRequest("购买数量超出允许范围");
         }
         return quantity.intValue();
+    }
+
+    private void requireStockSufficient(SupplyInfoResponse supply, long quantity) {
+        if (!hasSufficientStock(supply, quantity)) {
+            throw OrderBusinessException.supplyStockInsufficient();
+        }
+    }
+
+    private boolean hasSufficientStock(SupplyInfoResponse supply, long quantity) {
+        return supply != null && supply.getStock() != null
+                && supply.getStock().compareTo(BigDecimal.valueOf(quantity)) >= 0;
     }
 
     private String normalizeIdempotencyKey(String idempotencyKey) {

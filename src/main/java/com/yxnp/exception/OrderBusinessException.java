@@ -23,6 +23,8 @@ public class OrderBusinessException extends RuntimeException {
 
     public static final String CODE_SUPPLY_NOT_AVAILABLE = "SUPPLY_NOT_AVAILABLE";
 
+    public static final String CODE_SUPPLY_STOCK_INSUFFICIENT = "SUPPLY_STOCK_INSUFFICIENT";
+
     public static final String CODE_SELF_PURCHASE_NOT_ALLOWED = "SELF_PURCHASE_NOT_ALLOWED";
 
     public static final String CODE_IDEMPOTENCY_CONFLICT = "IDEMPOTENCY_CONFLICT";
@@ -44,6 +46,8 @@ public class OrderBusinessException extends RuntimeException {
     public static final String CODE_ORDER_ALREADY_RECEIVED = "ORDER_ALREADY_RECEIVED";
 
     public static final String CODE_ORDER_NOT_PAID = "ORDER_NOT_PAID";
+
+    public static final String CODE_ORDER_ALREADY_PAID = "ORDER_ALREADY_PAID";
 
     public static final String CODE_ORDER_STATUS_CONFLICT = "ORDER_STATUS_CONFLICT";
 
@@ -86,12 +90,22 @@ public class OrderBusinessException extends RuntimeException {
                 "订单尚未支付，不能发货");
     }
 
+    public static OrderBusinessException orderAlreadyPaid() {
+        return new OrderBusinessException(HttpStatus.CONFLICT, CODE_ORDER_ALREADY_PAID,
+                "订单已支付，请勿重复支付");
+    }
+
     public static OrderBusinessException notFound(String code, String message) {
         return new OrderBusinessException(HttpStatus.NOT_FOUND, code, message);
     }
 
     public static OrderBusinessException conflict(String code, String message) {
         return new OrderBusinessException(HttpStatus.CONFLICT, code, message);
+    }
+
+    public static OrderBusinessException supplyStockInsufficient() {
+        return new OrderBusinessException(HttpStatus.CONFLICT, CODE_SUPPLY_STOCK_INSUFFICIENT,
+                "商品库存不足，请减少购买数量后重试");
     }
 
     public HttpStatus getStatus() {

@@ -586,6 +586,7 @@ class BuyerCartCheckoutIdempotencyTest {
         response.setFarmerUsername("farmer");
         response.setFarmerRealName("陈志强");
         response.setPrice(new BigDecimal(price));
+        response.setStock(new BigDecimal("100000.00"));
         response.setUnit("斤");
         response.setOrigin("徐闻");
         response.setImageUrl("/images/" + id + ".png");

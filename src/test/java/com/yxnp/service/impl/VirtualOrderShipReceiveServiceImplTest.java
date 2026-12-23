@@ -192,6 +192,149 @@ class VirtualOrderShipReceiveServiceImplTest {
     }
 
     @Test
+    void buyerPaysConfirmedOrderWithSimulatedPaymentAndServerTime() {
+        VirtualOrder confirmed = order(ORDER_ID, 1);
+        VirtualOrder paid = order(ORDER_ID, 2);
+        paid.setPayStatus(1);
+        paid.setPayMethod("SIMULATED");
+        when(orderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(confirmed);
+        when(orderMapper.payConfirmedOrder(eq(ORDER_ID), eq(BUYER_ID), any(LocalDateTime.class)))
+                .thenAnswer(invocation -> {
+                    paid.setPayTime(invocation.getArgument(2));
+                    return 1;
+                });
+        when(orderMapper.selectById(ORDER_ID)).thenReturn(paid);
+        when(itemMapper.selectByOrderId(ORDER_ID)).thenReturn(item(ORDER_ID));
+
+        LocalDateTime before = LocalDateTime.now();
+        OrderDetailResponse result = service.payOrder(BUYER_ID, ORDER_ID);
+        LocalDateTime after = LocalDateTime.now();
+
+        assertThat(result.getOrderStatus()).isEqualTo(2);
+        assertThat(result.getPayStatus()).isEqualTo(1);
+        assertThat(result.getPayMethod()).isEqualTo("SIMULATED");
+        assertThat(result.getPayTime()).isNotNull().isAfterOrEqualTo(before)
+                .isBeforeOrEqualTo(after);
+        ArgumentCaptor<LocalDateTime> captor = ArgumentCaptor.forClass(LocalDateTime.class);
+        verify(orderMapper).payConfirmedOrder(eq(ORDER_ID), eq(BUYER_ID), captor.capture());
+        assertThat(result.getPayTime()).isEqualTo(captor.getValue());
+        verify(orderMapper).selectByIdForUpdate(ORDER_ID);
+        verify(orderMapper).selectById(ORDER_ID);
+        verify(transactionManager).commit(any(TransactionStatus.class));
+        verify(transactionManager, never()).rollback(any(TransactionStatus.class));
+    }
+
+    @Test
+    void payRejectsWrongRoleDisabledUserMissingOrderAndNonBuyer() {
+        expectBusinessError(HttpStatus.FORBIDDEN, "FORBIDDEN_ROLE",
+                () -> service.payOrder(FARMER_ID, ORDER_ID));
+        expectBusinessError(HttpStatus.FORBIDDEN, "FORBIDDEN_ROLE",
+                () -> service.payOrder(ADMIN_ID, ORDER_ID));
+        when(userMapper.selectCurrentUserById(9L)).thenReturn(user(9L, 2, 0));
+        expectBusinessError(HttpStatus.FORBIDDEN, "ACCOUNT_DISABLED",
+                () -> service.payOrder(9L, ORDER_ID));
+
+        when(orderMapper.selectByIdForUpdate(999L)).thenReturn(null);
+        expectBusinessError(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND",
+                () -> service.payOrder(BUYER_ID, 999L));
+
+        when(userMapper.selectCurrentUserById(5L)).thenReturn(user(5L, 2, 1));
+        when(orderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(order(ORDER_ID, 1));
+        expectBusinessError(HttpStatus.FORBIDDEN, "ORDER_ACCESS_DENIED",
+                () -> service.payOrder(5L, ORDER_ID));
+
+        verify(orderMapper, never()).payConfirmedOrder(any(), any(), any());
+        verify(transactionManager, times(2)).rollback(any(TransactionStatus.class));
+        verify(transactionManager, never()).commit(any(TransactionStatus.class));
+    }
+
+    @Test
+    void payRejectsUnconfirmedUnpaidAndAlreadyPaidOrders() {
+        VirtualOrder paidConfirmed = order(ORDER_ID, 1);
+        paidConfirmed.setPayStatus(1);
+        VirtualOrder paidWaiting = order(ORDER_ID, 2);
+        paidWaiting.setPayStatus(1);
+        VirtualOrder paidShipped = order(ORDER_ID, 3);
+        paidShipped.setPayStatus(1);
+        VirtualOrder paidCompleted = order(ORDER_ID, 4);
+        paidCompleted.setPayStatus(1);
+        when(orderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(
+                order(ORDER_ID, 0), paidConfirmed, order(ORDER_ID, 2),
+                paidWaiting, paidShipped, paidCompleted);
+
+        expectBusinessError(HttpStatus.CONFLICT, "ORDER_STATUS_CONFLICT",
+                () -> service.payOrder(BUYER_ID, ORDER_ID));
+        expectBusinessError(HttpStatus.CONFLICT, "ORDER_ALREADY_PAID",
+                () -> service.payOrder(BUYER_ID, ORDER_ID));
+        expectBusinessError(HttpStatus.CONFLICT, "ORDER_STATUS_CONFLICT",
+                () -> service.payOrder(BUYER_ID, ORDER_ID));
+        expectBusinessError(HttpStatus.CONFLICT, "ORDER_ALREADY_PAID",
+                () -> service.payOrder(BUYER_ID, ORDER_ID));
+        expectBusinessError(HttpStatus.CONFLICT, "ORDER_ALREADY_PAID",
+                () -> service.payOrder(BUYER_ID, ORDER_ID));
+        expectBusinessError(HttpStatus.CONFLICT, "ORDER_ALREADY_PAID",
+                () -> service.payOrder(BUYER_ID, ORDER_ID));
+
+        verify(orderMapper, never()).payConfirmedOrder(any(), any(), any());
+    }
+
+    @Test
+    void payConditionalUpdateLosingRaceToPaidRequestIsClassifiedAsAlreadyPaid() {
+        when(orderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(order(ORDER_ID, 1));
+        when(orderMapper.payConfirmedOrder(eq(ORDER_ID), eq(BUYER_ID), any(LocalDateTime.class)))
+                .thenReturn(0);
+        VirtualOrder paid = order(ORDER_ID, 2);
+        paid.setPayStatus(1);
+        when(orderMapper.selectById(ORDER_ID)).thenReturn(paid);
+
+        expectBusinessError(HttpStatus.CONFLICT, "ORDER_ALREADY_PAID",
+                () -> service.payOrder(BUYER_ID, ORDER_ID));
+
+        verify(transactionManager).rollback(any(TransactionStatus.class));
+        verify(transactionManager, never()).commit(any(TransactionStatus.class));
+    }
+
+    @Test
+    void payUnexpectedUpdateFailureRollsBackAndDoesNotReturnSuccess() {
+        when(orderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(order(ORDER_ID, 1));
+        when(orderMapper.payConfirmedOrder(eq(ORDER_ID), eq(BUYER_ID), any(LocalDateTime.class)))
+                .thenThrow(new IllegalStateException("simulated payment update failure"));
+
+        assertThrows(IllegalStateException.class, () -> service.payOrder(BUYER_ID, ORDER_ID));
+
+        verify(transactionManager).rollback(any(TransactionStatus.class));
+        verify(transactionManager, never()).commit(any(TransactionStatus.class));
+    }
+
+    @Test
+    void paySuccessfulUpdateWithoutReadbackFailsInsteadOfReturningFalseSuccess() {
+        when(orderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(order(ORDER_ID, 1));
+        when(orderMapper.payConfirmedOrder(eq(ORDER_ID), eq(BUYER_ID), any(LocalDateTime.class)))
+                .thenReturn(1);
+        when(orderMapper.selectById(ORDER_ID)).thenReturn(null);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> service.payOrder(BUYER_ID, ORDER_ID));
+
+        assertThat(ex.getMessage()).contains("支付后回读失败");
+        verify(transactionManager).rollback(any(TransactionStatus.class));
+        verify(transactionManager, never()).commit(any(TransactionStatus.class));
+    }
+
+    @Test
+    void invalidPayTargetsAndUnauthenticatedBuyerFailBeforeTransaction() {
+        expectBusinessError(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                () -> service.payOrder(BUYER_ID, 0L));
+        expectBusinessError(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                () -> service.payOrder(BUYER_ID, null));
+        expectBusinessError(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED",
+                () -> service.payOrder(404L, ORDER_ID));
+
+        verify(orderMapper, never()).selectByIdForUpdate(any());
+        verify(orderMapper, never()).payConfirmedOrder(any(), any(), any());
+    }
+
+    @Test
     void shipConditionalUpdateLosingRaceIsReportedAsAlreadyShipped() {
         VirtualOrder pending = order(ORDER_ID, 2);
         pending.setPayStatus(1);

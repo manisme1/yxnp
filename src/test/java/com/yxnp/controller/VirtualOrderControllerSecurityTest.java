@@ -564,6 +564,91 @@ class VirtualOrderControllerSecurityTest {
     }
 
     @Test
+    void buyerPaysConfirmedOrderUsingSessionIdentityAndCsrf() throws Exception {
+        when(orderService.payOrder(4L, 88L)).thenReturn(paidResponse());
+        MockHttpSession buyer = buyerSession(4L);
+
+        mockMvc.perform(post("/api/orders/88/pay")
+                        .session(buyer)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(buyer))
+                        .param("buyerId", "999"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("订单支付成功"))
+                .andExpect(jsonPath("$.data.orderId").value(88))
+                .andExpect(jsonPath("$.data.orderStatus").value(2))
+                .andExpect(jsonPath("$.data.payStatus").value(1))
+                .andExpect(jsonPath("$.data.payMethod").value("SIMULATED"))
+                .andExpect(jsonPath("$.data.payTime").isNotEmpty());
+
+        verify(orderService).payOrder(4L, 88L);
+        verify(orderService, never()).payOrder(eq(999L), anyLong());
+    }
+
+    @Test
+    void paymentEndpointRejectsAnonymousFarmerAndAdministrator() throws Exception {
+        MockHttpSession anonymous = csrfOnlySession();
+        mockMvc.perform(post("/api/orders/88/pay")
+                        .session(anonymous)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(anonymous)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+
+        MockHttpSession farmer = buyerSession(2L);
+        mockMvc.perform(post("/api/orders/88/pay")
+                        .session(farmer)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(farmer)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+        MockHttpSession admin = buyerSession(1L);
+        mockMvc.perform(post("/api/orders/88/pay")
+                        .session(admin)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(admin)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+        verifyNoInteractions(orderService);
+    }
+
+    @Test
+    void buyerPaymentWithoutCsrfIsRejectedBeforeController() throws Exception {
+        mockMvc.perform(post("/api/orders/88/pay").session(buyerSession(4L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+
+        verifyNoInteractions(orderService);
+    }
+
+    @Test
+    void paymentEndpointIsPostOnlyAndRequiresBuyerRole() throws Exception {
+        java.lang.reflect.Method method = VirtualOrderController.class.getMethod(
+                "payOrder", com.yxnp.security.LoginUser.class, Long.class);
+        com.yxnp.security.RequireRole role = method.getAnnotation(
+                com.yxnp.security.RequireRole.class);
+
+        assertThat(method.getAnnotation(org.springframework.web.bind.annotation.PostMapping.class)
+                .value()).containsExactly("/{orderId}/pay");
+        assertThat(role).isNotNull();
+        assertThat(role.value()).containsExactly(2);
+        assertThat(method.getParameterCount()).isEqualTo(2);
+    }
+
+    @Test
+    void paymentConflictPreservesHttp409Json() throws Exception {
+        when(orderService.payOrder(4L, 88L))
+                .thenThrow(OrderBusinessException.orderAlreadyPaid());
+        MockHttpSession buyer = buyerSession(4L);
+
+        mockMvc.perform(post("/api/orders/88/pay")
+                        .session(buyer)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(buyer)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("ORDER_ALREADY_PAID"));
+    }
+
+    @Test
     void shipAndReceiveAreRejectedWithoutCsrfBeforeController() throws Exception {
         mockMvc.perform(post("/api/orders/88/ship")
                         .session(buyerSession(2L)))
@@ -650,6 +735,16 @@ class VirtualOrderControllerSecurityTest {
                 new BigDecimal("76.00"), 0, 0, "SIMULATED", null, "林海",
                 "13800000004", "广东省湛江市赤坎区海田路 88 号", null, null,
                 now, now, itemResponse);
+    }
+
+    private OrderDetailResponse paidResponse() {
+        OrderDetailResponse base = sampleResponse();
+        LocalDateTime paidAt = LocalDateTime.of(2026, 12, 22, 14, 5, 0);
+        return new OrderDetailResponse(base.getOrderId(), base.getOrderNo(),
+                base.getSupplyInfoId(), base.getBuyerId(), base.getFarmerId(),
+                base.getOrderAmount(), 2, 1, "SIMULATED", paidAt,
+                base.getContactName(), base.getContactPhone(), base.getShippingAddress(),
+                null, null, base.getCreateTime(), base.getUpdateTime(), base.getItem());
     }
 
     private OrderPageResponse pageResponse() {

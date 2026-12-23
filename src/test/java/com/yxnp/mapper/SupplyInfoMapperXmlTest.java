@@ -45,7 +45,8 @@ class SupplyInfoMapperXmlTest {
                 "insertSupplyInfo", "selectById", "selectByIdForUpdate", "countEnabledCategory",
                 "selectResponseById", "selectResponseForFarmer", "countFarmerSupplies",
                 "selectFarmerSupplies", "countPendingSupplies", "selectPendingSupplies",
-                "updateSupplyInfo", "updateShelfStatusForFarmer", "auditPendingSupply"}) {
+                "updateSupplyInfo", "updateShelfStatusForFarmer", "updateStockForFarmer",
+                "auditPendingSupply"}) {
             assertThat(configuration.hasStatement(NAMESPACE + statement)).as(statement).isTrue();
         }
     }
@@ -60,14 +61,15 @@ class SupplyInfoMapperXmlTest {
         SupplyInfo supply = supply();
         String sql = normalize(insert.getBoundSql(supply).getSql());
         assertThat(sql).isEqualTo("insert into supply_info (farmer_id, category_id, product_name, "
-                + "description, price, unit, origin, image_url, audit_status, audit_remark, "
-                + "shelf_status) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+                + "description, price, stock, unit, origin, image_url, audit_status, audit_remark, "
+                + "shelf_status) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
         assertThat(sql).doesNotContain("${").doesNotContain("create_time")
                 .doesNotContain("update_time").doesNotContain("audit_remark =");
         assertThat(insert.getBoundSql(supply).getParameterMappings())
                 .extracting(ParameterMapping::getProperty)
                 .containsExactly("farmerId", "categoryId", "productName", "description",
-                        "price", "unit", "origin", "imageUrl", "auditStatus", "auditRemark", "shelfStatus");
+                        "price", "stock", "unit", "origin", "imageUrl", "auditStatus",
+                        "auditRemark", "shelfStatus");
     }
 
     @Test
@@ -117,7 +119,7 @@ class SupplyInfoMapperXmlTest {
         assertThat(sql).startsWith("select s.id as id, s.farmer_id as farmerid, f.username as "
                 + "farmerusername, f.real_name as farmerrealname, s.category_id as categoryid, "
                 + "c.category_name as categoryname, s.product_name as productname, s.description as "
-                + "description, s.price as price, s.unit as unit, s.origin as origin, s.image_url as "
+                + "description, s.price as price, s.stock as stock, s.unit as unit, s.origin as origin, s.image_url as "
                 + "imageurl, s.audit_status as auditstatus, s.audit_remark as auditremark, "
                 + "s.shelf_status as shelfstatus, s.create_time as createtime, "
                 + "s.update_time as updatetime from supply_info s inner join product_category c "
@@ -140,6 +142,7 @@ class SupplyInfoMapperXmlTest {
         params.put("farmerId", 2L);
         String sql = normalize(query.getBoundSql(params).getSql());
         assertThat(sql).contains("where s.id = ? and s.farmer_id = ?");
+        assertThat(sql).contains("s.stock as stock");
         assertThat(sql).doesNotContain("password").doesNotContain("select *").doesNotContain("${");
         assertThat(query.getBoundSql(params).getParameterMappings())
                 .extracting(ParameterMapping::getProperty).containsExactly("id", "farmerId");
@@ -152,7 +155,7 @@ class SupplyInfoMapperXmlTest {
         params.put("id", 7L);
         String sql = normalize(query.getBoundSql(params).getSql());
         assertThat(sql).startsWith("select id, farmer_id, category_id, product_name, description, "
-                + "price, unit, origin, image_url, audit_status, audit_remark, shelf_status, "
+                + "price, stock, unit, origin, image_url, audit_status, audit_remark, shelf_status, "
                 + "create_time, update_time from supply_info where id = ? for update");
         assertThat(sql).doesNotContain("${");
         assertThat(query.getBoundSql(params).getParameterMappings())
@@ -188,7 +191,7 @@ class SupplyInfoMapperXmlTest {
                 + "description = ?, price = ?, unit = ?, origin = ?, image_url = ?, "
                 + "audit_status = 0, audit_remark = null where id = ? and farmer_id = ?");
         assertThat(sql).doesNotContain("shelf_status").doesNotContain("farmer_id = ?,")
-                .doesNotContain("${");
+                .doesNotContain("stock").doesNotContain("${");
         assertThat(update.getBoundSql(supply).getParameterMappings())
                 .extracting(ParameterMapping::getProperty)
                 .containsExactly("categoryId", "productName", "description", "price", "unit",
@@ -210,6 +213,24 @@ class SupplyInfoMapperXmlTest {
         assertThat(update.getBoundSql(params).getParameterMappings())
                 .extracting(ParameterMapping::getProperty)
                 .containsExactly("shelfStatus", "supplyId", "farmerId");
+    }
+
+    @Test
+    void stockUpdateOnlyChangesStockForOwnSupply() {
+        MappedStatement update = configuration.getMappedStatement(
+                NAMESPACE + "updateStockForFarmer");
+        HashMap<String, Object> params = new HashMap<String, Object>();
+        params.put("supplyId", 7L);
+        params.put("farmerId", 2L);
+        params.put("stock", new BigDecimal("25.00"));
+        String sql = normalize(update.getBoundSql(params).getSql());
+        assertThat(sql).isEqualTo("update supply_info set stock = ? where id = ? "
+                + "and farmer_id = ?");
+        assertThat(sql).doesNotContain("audit_status").doesNotContain("shelf_status")
+                .doesNotContain("price").doesNotContain("${");
+        assertThat(update.getBoundSql(params).getParameterMappings())
+                .extracting(ParameterMapping::getProperty)
+                .containsExactly("stock", "supplyId", "farmerId");
     }
 
     @Test
@@ -245,6 +266,7 @@ class SupplyInfoMapperXmlTest {
         supply.setProductName("雷州青椒");
         supply.setDescription("新鲜青椒");
         supply.setPrice(new BigDecimal("2.50"));
+        supply.setStock(new BigDecimal("25.00"));
         supply.setUnit("斤");
         supply.setOrigin("湛江");
         supply.setImageUrl("/images/pepper.jpg");

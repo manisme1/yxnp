@@ -3,9 +3,11 @@ package com.yxnp.service.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -29,6 +31,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.mockito.InOrder;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -86,6 +89,7 @@ class VirtualOrderServiceImplTest {
         when(userMapper.selectCurrentUserById(BUYER_ID)).thenReturn(buyer);
         when(orderMapper.selectByOrderNo(anyString())).thenReturn(null);
         when(orderMapper.selectSupplyForOrder(SUPPLY_ID)).thenReturn(supply);
+        when(orderMapper.deductStock(anyLong(), any(BigDecimal.class))).thenReturn(1);
         doAnswer(invocation -> {
             VirtualOrder order = invocation.getArgument(0);
             order.setId(88L);
@@ -143,6 +147,12 @@ class VirtualOrderServiceImplTest {
 
         verify(orderMapper, times(1)).insert(any(VirtualOrder.class));
         verify(itemMapper, times(1)).insert(any(VirtualOrderItem.class));
+        verify(orderMapper).deductStock(SUPPLY_ID, new BigDecimal("20.00"));
+        InOrder inOrder = inOrder(orderMapper, itemMapper);
+        inOrder.verify(orderMapper).selectSupplyForOrder(SUPPLY_ID);
+        inOrder.verify(orderMapper).deductStock(SUPPLY_ID, new BigDecimal("20.00"));
+        inOrder.verify(orderMapper).insert(any(VirtualOrder.class));
+        inOrder.verify(itemMapper).insert(any(VirtualOrderItem.class));
         verify(transactionManager).commit(any(TransactionStatus.class));
         verify(transactionManager, never()).rollback(any(TransactionStatus.class));
     }
@@ -161,7 +171,27 @@ class VirtualOrderServiceImplTest {
         assertThat(result.getOrder().getOrderNo()).isEqualTo(EXPECTED_ORDER_NO);
         verify(orderMapper, never()).insert(any(VirtualOrder.class));
         verify(itemMapper, never()).insert(any(VirtualOrderItem.class));
+        verify(orderMapper, never()).deductStock(anyLong(), any(BigDecimal.class));
         verify(transactionManager, never()).getTransaction(any(TransactionDefinition.class));
+    }
+
+    @Test
+    void concurrentRetryReplaysWinnerWhenPreviousRequestConsumedLastStock() {
+        VirtualOrder winner = existingOrder();
+        VirtualOrderItem winnerItem = existingItem();
+        when(orderMapper.selectByOrderNo(anyString())).thenReturn(null, winner);
+        when(itemMapper.selectByOrderId(50L)).thenReturn(winnerItem);
+        supply.setStock(new BigDecimal("20.00"));
+        when(orderMapper.deductStock(SUPPLY_ID, new BigDecimal("20.00"))).thenReturn(0);
+
+        OrderCreateResult result = service.createOrder(BUYER_ID, KEY, request("20.00"));
+
+        assertThat(result.isReplayed()).isTrue();
+        assertThat(result.getOrder().getOrderId()).isEqualTo(50L);
+        verify(orderMapper, times(1)).deductStock(SUPPLY_ID, new BigDecimal("20.00"));
+        verify(orderMapper, never()).insert(any(VirtualOrder.class));
+        verify(transactionManager).rollback(any(TransactionStatus.class));
+        verify(transactionManager, never()).commit(any(TransactionStatus.class));
     }
 
     @Test
@@ -337,6 +367,52 @@ class VirtualOrderServiceImplTest {
     }
 
     @Test
+    void rejectsInsufficientStockWithoutCreatingOrderOrDeducting() {
+        supply.setStock(new BigDecimal("19.99"));
+
+        expectBusinessError(HttpStatus.CONFLICT,
+                OrderBusinessException.CODE_SUPPLY_STOCK_INSUFFICIENT,
+                () -> service.createOrder(BUYER_ID, KEY, request("20.00")));
+
+        verify(orderMapper, never()).deductStock(anyLong(), any(BigDecimal.class));
+        verify(orderMapper, never()).insert(any(VirtualOrder.class));
+        verify(itemMapper, never()).insert(any(VirtualOrderItem.class));
+        verify(transactionManager).rollback(any(TransactionStatus.class));
+        verify(transactionManager, never()).commit(any(TransactionStatus.class));
+    }
+
+    @Test
+    void rejectsNullStockAndFailedConditionalDeduction() {
+        supply.setStock(null);
+        expectBusinessError(HttpStatus.CONFLICT,
+                OrderBusinessException.CODE_SUPPLY_STOCK_INSUFFICIENT,
+                () -> service.createOrder(BUYER_ID, KEY, request("20.00")));
+        verify(orderMapper, never()).deductStock(anyLong(), any(BigDecimal.class));
+
+        when(orderMapper.selectByOrderNo(anyString())).thenReturn(null);
+        supply.setStock(new BigDecimal("100.00"));
+        when(orderMapper.deductStock(SUPPLY_ID, new BigDecimal("20.00"))).thenReturn(0);
+        expectBusinessError(HttpStatus.CONFLICT,
+                OrderBusinessException.CODE_SUPPLY_STOCK_INSUFFICIENT,
+                () -> service.createOrder(BUYER_ID, KEY, request("20.00")));
+        verify(orderMapper, times(1)).deductStock(SUPPLY_ID, new BigDecimal("20.00"));
+        verify(orderMapper, never()).insert(any(VirtualOrder.class));
+        verify(transactionManager, atLeastOnce()).rollback(any(TransactionStatus.class));
+    }
+
+    @Test
+    void allowsPurchaseWhenQuantityEqualsCurrentStock() {
+        supply.setStock(new BigDecimal("20.00"));
+
+        OrderCreateResult result = service.createOrder(BUYER_ID, KEY, request("20.00"));
+
+        assertThat(result.isReplayed()).isFalse();
+        verify(orderMapper, times(1)).deductStock(SUPPLY_ID, new BigDecimal("20.00"));
+        verify(transactionManager).commit(any(TransactionStatus.class));
+        verify(transactionManager, never()).rollback(any(TransactionStatus.class));
+    }
+
+    @Test
     void rejectsSelfPurchase() {
         supply.setFarmerId(BUYER_ID);
 
@@ -344,6 +420,7 @@ class VirtualOrderServiceImplTest {
                 OrderBusinessException.CODE_SELF_PURCHASE_NOT_ALLOWED,
                 () -> service.createOrder(BUYER_ID, KEY, request("20.00")));
 
+        verify(orderMapper, never()).deductStock(anyLong(), any(BigDecimal.class));
         verify(orderMapper, never()).insert(any(VirtualOrder.class));
     }
 
@@ -354,6 +431,7 @@ class VirtualOrderServiceImplTest {
         expectBusinessError(HttpStatus.BAD_REQUEST, OrderBusinessException.CODE_AMOUNT_OUT_OF_RANGE,
                 () -> service.createOrder(BUYER_ID, KEY, request("99999999.99")));
 
+        verify(orderMapper, never()).deductStock(anyLong(), any(BigDecimal.class));
         verify(orderMapper, never()).insert(any(VirtualOrder.class));
         verify(transactionManager).rollback(any(TransactionStatus.class));
     }
@@ -417,6 +495,7 @@ class VirtualOrderServiceImplTest {
                 .isInstanceOf(DataAccessResourceFailureException.class);
 
         verify(orderMapper, times(1)).insert(any(VirtualOrder.class));
+        verify(orderMapper).deductStock(SUPPLY_ID, new BigDecimal("20.00"));
         verify(transactionManager).rollback(any(TransactionStatus.class));
         verify(transactionManager, never()).commit(any(TransactionStatus.class));
     }
@@ -466,6 +545,7 @@ class VirtualOrderServiceImplTest {
     private void expectSupplyUnavailable() {
         expectBusinessError(HttpStatus.CONFLICT, OrderBusinessException.CODE_SUPPLY_NOT_AVAILABLE,
                 () -> service.createOrder(BUYER_ID, KEY, request("20.00")));
+        verify(orderMapper, never()).deductStock(anyLong(), any(BigDecimal.class));
         verify(orderMapper, never()).insert(any(VirtualOrder.class));
         verify(transactionManager, atLeastOnce()).rollback(any(TransactionStatus.class));
         verify(transactionManager, never()).commit(any(TransactionStatus.class));
@@ -508,6 +588,7 @@ class VirtualOrderServiceImplTest {
         snapshot.setFarmerId(FARMER_ID);
         snapshot.setProductName("徐闻菠萝");
         snapshot.setPrice(price);
+        snapshot.setStock(new BigDecimal("100000.00"));
         snapshot.setUnit("斤");
         snapshot.setAuditStatus(audit);
         snapshot.setShelfStatus(shelf);

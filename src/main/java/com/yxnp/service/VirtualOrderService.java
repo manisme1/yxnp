@@ -69,6 +69,12 @@ public interface VirtualOrderService {
     OrderDetailResponse confirmOrder(Long currentUserId, Long orderId);
 
     /**
+     * 当前登录采购商将本人已确认但未支付的订单支付，订单状态变为 2，支付状态变为 1。
+     * 使用行锁和带购买人、订单状态、支付状态条件的 UPDATE 防止并发重复支付。
+     */
+    OrderDetailResponse payOrder(Long currentUserId, Long orderId);
+
+    /**
      * 当前登录农户将已支付待发货订单（order_status=2）发货，状态变为 3。
      * 使用行锁和带状态条件的 UPDATE 防止并发重复发货。
      */

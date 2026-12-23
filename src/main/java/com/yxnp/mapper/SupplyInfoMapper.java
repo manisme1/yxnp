@@ -2,6 +2,7 @@ package com.yxnp.mapper;
 
 import com.yxnp.dto.SupplyInfoResponse;
 import com.yxnp.entity.SupplyInfo;
+import java.math.BigDecimal;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -45,6 +46,10 @@ public interface SupplyInfoMapper {
     int updateShelfStatusForFarmer(@Param("supplyId") Long supplyId,
                                    @Param("farmerId") Long farmerId,
                                    @Param("shelfStatus") Integer shelfStatus);
+
+    int updateStockForFarmer(@Param("supplyId") Long supplyId,
+                             @Param("farmerId") Long farmerId,
+                             @Param("stock") BigDecimal stock);
 
     int auditPendingSupply(@Param("supplyId") Long supplyId,
                            @Param("auditStatus") Integer auditStatus,
