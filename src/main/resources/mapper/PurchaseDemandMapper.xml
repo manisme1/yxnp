@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 采购需求基础管理 SQL。 -->
+<mapper namespace="com.yxnp.mapper.PurchaseDemandMapper">
+
+    <resultMap id="demandResultMap" type="com.yxnp.entity.PurchaseDemand">
+        <id column="id" property="id"/>
+        <result column="buyer_id" property="buyerId"/>
+        <result column="category_id" property="categoryId"/>
+        <result column="title" property="title"/>
+        <result column="description" property="description"/>
+        <result column="quantity" property="quantity"/>
+        <result column="expected_price" property="expectedPrice"/>
+        <result column="delivery_address" property="deliveryAddress"/>
+        <result column="deadline" property="deadline"/>
+        <result column="audit_status" property="auditStatus"/>
+        <result column="audit_remark" property="auditRemark"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <sql id="DemandColumns">
+        id, buyer_id, category_id, title, description, quantity, expected_price,
+        delivery_address, deadline, audit_status, audit_remark, create_time, update_time
+    </sql>
+
+    <insert id="insertDemand" parameterType="com.yxnp.entity.PurchaseDemand"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO purchase_demand
+            (buyer_id, category_id, title, description, quantity, expected_price,
+             delivery_address, deadline, audit_status, audit_remark)
+        VALUES
+            (#{buyerId,jdbcType=BIGINT}, #{categoryId,jdbcType=BIGINT},
+             #{title,jdbcType=VARCHAR}, #{description,jdbcType=VARCHAR},
+             #{quantity,jdbcType=DECIMAL}, #{expectedPrice,jdbcType=DECIMAL},
+             #{deliveryAddress,jdbcType=VARCHAR}, #{deadline,jdbcType=DATE},
+             #{auditStatus,jdbcType=TINYINT}, #{auditRemark,jdbcType=VARCHAR})
+    </insert>
+
+    <select id="selectDemandById" resultMap="demandResultMap">
+        SELECT
+        <include refid="DemandColumns"/>
+        FROM purchase_demand
+        WHERE id = #{id,jdbcType=BIGINT}
+        LIMIT 1
+    </select>
+
+    <select id="selectDemandByIdAndBuyerId" resultMap="demandResultMap">
+        SELECT
+        <include refid="DemandColumns"/>
+        FROM purchase_demand
+        WHERE id = #{id,jdbcType=BIGINT}
+          AND buyer_id = #{buyerId,jdbcType=BIGINT}
+        LIMIT 1
+    </select>
+
+    <select id="selectBuyerDemands" resultMap="demandResultMap">
+        SELECT
+        <include refid="DemandColumns"/>
+        FROM purchase_demand
+        WHERE buyer_id = #{buyerId,jdbcType=BIGINT}
+        <if test="auditStatus != null">
+            AND audit_status = #{auditStatus,jdbcType=TINYINT}
+        </if>
+        ORDER BY create_time DESC, id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countBuyerDemands" resultType="long">
+        SELECT COUNT(*)
+        FROM purchase_demand
+        WHERE buyer_id = #{buyerId,jdbcType=BIGINT}
+        <if test="auditStatus != null">
+            AND audit_status = #{auditStatus,jdbcType=TINYINT}
+        </if>
+    </select>
+
+    <select id="selectAdminDemands" resultMap="demandResultMap">
+        SELECT
+        <include refid="DemandColumns"/>
+        FROM purchase_demand
+        <where>
+            <if test="auditStatus != null">
+                AND audit_status = #{auditStatus,jdbcType=TINYINT}
+            </if>
+            <if test="categoryId != null">
+                AND category_id = #{categoryId,jdbcType=BIGINT}
+            </if>
+        </where>
+        ORDER BY create_time DESC, id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countAdminDemands" resultType="long">
+        SELECT COUNT(*)
+        FROM purchase_demand
+        <where>
+            <if test="auditStatus != null">
+                AND audit_status = #{auditStatus,jdbcType=TINYINT}
+            </if>
+            <if test="categoryId != null">
+                AND category_id = #{categoryId,jdbcType=BIGINT}
+            </if>
+        </where>
+    </select>
+
+    <update id="updateDemand" parameterType="com.yxnp.entity.PurchaseDemand">
+        UPDATE purchase_demand
+        SET category_id = #{categoryId,jdbcType=BIGINT},
+            title = #{title,jdbcType=VARCHAR},
+            description = #{description,jdbcType=VARCHAR},
+            quantity = #{quantity,jdbcType=DECIMAL},
+            expected_price = #{expectedPrice,jdbcType=DECIMAL},
+            delivery_address = #{deliveryAddress,jdbcType=VARCHAR},
+            deadline = #{deadline,jdbcType=DATE},
+            audit_status = 0,
+            audit_remark = NULL
+        WHERE id = #{id,jdbcType=BIGINT}
+          AND buyer_id = #{buyerId,jdbcType=BIGINT}
+          AND audit_status = 0
+    </update>
+
+    <delete id="deletePendingDemand">
+        DELETE FROM purchase_demand
+        WHERE id = #{id,jdbcType=BIGINT}
+          AND buyer_id = #{buyerId,jdbcType=BIGINT}
+          AND audit_status = 0
+    </delete>
+
+    <update id="auditDemand">
+        UPDATE purchase_demand
+        SET audit_status = #{auditStatus,jdbcType=TINYINT},
+            audit_remark = #{auditRemark,jdbcType=VARCHAR}
+        WHERE id = #{id,jdbcType=BIGINT}
+          AND audit_status = 0
+    </update>
+
+</mapper>

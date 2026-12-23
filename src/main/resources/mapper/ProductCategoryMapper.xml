@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 农产品分类基础管理 SQL。 -->
+<mapper namespace="com.yxnp.mapper.ProductCategoryMapper">
+
+    <resultMap id="categoryResultMap" type="com.yxnp.entity.ProductCategory">
+        <id column="id" property="id"/>
+        <result column="category_name" property="categoryName"/>
+        <result column="description" property="description"/>
+        <result column="sort_order" property="sortOrder"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <sql id="CategoryColumns">
+        id, category_name, description, sort_order, status, create_time, update_time
+    </sql>
+
+    <select id="selectAllCategories" resultMap="categoryResultMap">
+        SELECT
+        <include refid="CategoryColumns"/>
+        FROM product_category
+        ORDER BY sort_order ASC, id ASC
+    </select>
+
+    <select id="selectCategoryById" resultMap="categoryResultMap">
+        SELECT
+        <include refid="CategoryColumns"/>
+        FROM product_category
+        WHERE id = #{id,jdbcType=BIGINT}
+        LIMIT 1
+    </select>
+
+    <select id="selectCategoryByName" resultMap="categoryResultMap">
+        SELECT
+        <include refid="CategoryColumns"/>
+        FROM product_category
+        WHERE category_name = #{categoryName}
+        LIMIT 1
+    </select>
+
+    <insert id="insertCategory" parameterType="com.yxnp.entity.ProductCategory"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO product_category
+            (category_name, description, sort_order, status)
+        VALUES
+            (#{categoryName}, #{description,jdbcType=VARCHAR},
+             #{sortOrder,jdbcType=INTEGER}, #{status,jdbcType=TINYINT})
+    </insert>
+
+    <update id="updateCategory" parameterType="com.yxnp.entity.ProductCategory">
+        UPDATE product_category
+        SET category_name = #{categoryName},
+            description = #{description,jdbcType=VARCHAR},
+            sort_order = #{sortOrder,jdbcType=INTEGER}
+        WHERE id = #{id,jdbcType=BIGINT}
+    </update>
+
+    <update id="updateCategoryStatus">
+        UPDATE product_category
+        SET status = #{status,jdbcType=TINYINT}
+        WHERE id = #{id,jdbcType=BIGINT}
+    </update>
+
+</mapper>
