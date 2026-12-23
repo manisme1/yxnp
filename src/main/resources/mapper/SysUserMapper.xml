@@ -55,4 +55,61 @@
             (#{username}, #{password}, #{realName}, #{role}, #{phone}, #{email}, #{status})
     </insert>
 
+    <update id="updateProfileById">
+        UPDATE sys_user
+        SET real_name = #{realName},
+            phone = #{phone,jdbcType=VARCHAR},
+            email = #{email,jdbcType=VARCHAR}
+        WHERE id = #{id}
+    </update>
+
+    <select id="selectPasswordHashById" resultType="java.lang.String">
+        SELECT password
+        FROM sys_user
+        WHERE id = #{id}
+        LIMIT 1
+    </select>
+
+    <update id="updatePasswordById">
+        UPDATE sys_user
+        SET password = #{password}
+        WHERE id = #{id}
+    </update>
+
+    <sql id="adminUserFilters">
+        <where>
+            <if test="username != null and username != ''">
+                AND username LIKE CONCAT('%', #{username}, '%')
+            </if>
+            <if test="role != null">
+                AND role = #{role}
+            </if>
+            <if test="status != null">
+                AND status = #{status}
+            </if>
+        </where>
+    </sql>
+
+    <select id="countAdminUsers" resultType="long">
+        SELECT COUNT(*)
+        FROM sys_user
+        <include refid="adminUserFilters"/>
+    </select>
+
+    <select id="selectAdminUsers" resultMap="currentUserResultMap">
+        SELECT id, username, real_name, role, phone, email, avatar,
+               status, create_time, update_time
+        FROM sys_user
+        <include refid="adminUserFilters"/>
+        ORDER BY id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <update id="updateRegularUserStatus">
+        UPDATE sys_user
+        SET status = #{status}
+        WHERE id = #{userId}
+          AND role IN (1, 2)
+    </update>
+
 </mapper>

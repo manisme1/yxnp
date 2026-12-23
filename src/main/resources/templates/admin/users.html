@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>用户管理 - 粤乡农品</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+    <link rel="stylesheet" th:href="@{/css/admin-users.css}" href="/css/admin-users.css">
+</head>
+<body class="admin-page">
+<main class="admin-shell">
+    <header class="admin-header">
+        <div>
+            <p class="eyebrow">粤乡农品 · 管理员工作台</p>
+            <h1>用户管理</h1>
+            <p class="admin-subtitle">查看平台用户资料，并按需启用或禁用普通用户账号。</p>
+        </div>
+        <div class="admin-identity">
+            <span id="current-admin-name">管理员</span>
+            <a th:href="@{/}" href="/">返回首页</a>
+        </div>
+    </header>
+
+    <noscript>
+        <p class="notice error">本页面需要启用 JavaScript 才能加载用户数据。</p>
+    </noscript>
+
+    <section class="admin-card" aria-labelledby="filter-title">
+        <h2 id="filter-title">查询用户</h2>
+        <form id="filter-form" class="filter-form">
+            <label class="filter-field" for="filter-username">
+                <span>用户名关键字</span>
+                <input id="filter-username" name="username" type="text" maxlength="50"
+                       placeholder="输入完整或部分用户名" autocomplete="off">
+            </label>
+            <label class="filter-field" for="filter-role">
+                <span>用户角色</span>
+                <select id="filter-role" name="role">
+                    <option value="">全部角色</option>
+                    <option value="1">农户</option>
+                    <option value="2">采购商</option>
+                    <option value="3">管理员</option>
+                </select>
+            </label>
+            <label class="filter-field" for="filter-status">
+                <span>账号状态</span>
+                <select id="filter-status" name="status">
+                    <option value="">全部状态</option>
+                    <option value="1">启用</option>
+                    <option value="0">禁用</option>
+                </select>
+            </label>
+            <div class="filter-actions">
+                <button type="submit" class="btn btn-primary" id="search-button">查询</button>
+                <button type="button" class="btn btn-secondary" id="reset-button">重置</button>
+            </div>
+        </form>
+    </section>
+
+    <div id="message" class="notice" role="status" aria-live="polite" hidden></div>
+
+    <section class="admin-card table-card" aria-labelledby="list-title">
+        <div class="table-heading">
+            <h2 id="list-title">用户列表</h2>
+            <p class="table-hint">管理员账号不可在本页面启用或禁用。</p>
+        </div>
+        <div class="table-wrap">
+            <table class="user-table">
+                <caption class="sr-only">管理员用户管理列表</caption>
+                <thead>
+                <tr>
+                    <th scope="col">用户 ID</th>
+                    <th scope="col">用户名</th>
+                    <th scope="col">真实姓名</th>
+                    <th scope="col">角色</th>
+                    <th scope="col">手机号</th>
+                    <th scope="col">邮箱</th>
+                    <th scope="col">账号状态</th>
+                    <th scope="col">创建时间</th>
+                    <th scope="col">操作</th>
+                </tr>
+                </thead>
+                <tbody id="user-table-body">
+                <tr>
+                    <td colspan="9" class="table-empty">正在加载用户列表...</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="pagination">
+            <button type="button" class="btn btn-secondary btn-small" id="previous-page">上一页</button>
+            <span id="page-summary" class="page-summary">第 0 / 0 页</span>
+            <button type="button" class="btn btn-secondary btn-small" id="next-page">下一页</button>
+            <span id="total-summary" class="total-summary">共 0 条</span>
+        </div>
+    </section>
+</main>
+
+<dialog id="user-detail-dialog" class="detail-dialog" aria-labelledby="detail-title">
+    <div class="detail-heading">
+        <h2 id="detail-title">用户详情</h2>
+        <button type="button" class="btn btn-secondary btn-small" id="close-detail-button">关闭</button>
+    </div>
+    <dl id="user-detail-content" class="detail-list"></dl>
+</dialog>
+
+<script th:src="@{/js/admin-users.js}" src="/js/admin-users.js" defer></script>
+</body>
+</html>

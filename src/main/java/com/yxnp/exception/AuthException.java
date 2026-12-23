@@ -16,6 +16,8 @@ public class AuthException extends RuntimeException {
 
     public static final String CODE_USERNAME_ALREADY_EXISTS = "USERNAME_ALREADY_EXISTS";
 
+    public static final String CODE_INVALID_OLD_PASSWORD = "INVALID_OLD_PASSWORD";
+
     private final String code;
 
     public AuthException(String code, String message) {
@@ -62,5 +64,14 @@ public class AuthException extends RuntimeException {
      */
     public static AuthException usernameAlreadyExists() {
         return new AuthException(CODE_USERNAME_ALREADY_EXISTS, "用户名已存在");
+    }
+
+    /**
+     * 构造旧密码错误异常，不包含密码、哈希或数据库异常细节。
+     *
+     * @return 旧密码错误异常
+     */
+    public static AuthException invalidOldPassword() {
+        return new AuthException(CODE_INVALID_OLD_PASSWORD, "旧密码错误");
     }
 }

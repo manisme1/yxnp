@@ -21,14 +21,21 @@ public class UserProfileResponse {
 
     private final Integer status;
 
+    private final String phone;
+
+    private final String email;
+
     public UserProfileResponse(Long userId, String username, String realName,
-                               Integer role, String roleName, Integer status) {
+                               Integer role, String roleName, Integer status,
+                               String phone, String email) {
         this.userId = userId;
         this.username = username;
         this.realName = realName;
         this.role = role;
         this.roleName = roleName;
         this.status = status;
+        this.phone = phone;
+        this.email = email;
     }
 
     /**
@@ -45,7 +52,9 @@ public class UserProfileResponse {
                 loginUser.getRealName(),
                 loginUser.getRole(),
                 loginUser.getRoleName(),
-                loginUser.getStatus());
+                loginUser.getStatus(),
+                loginUser.getPhone(),
+                loginUser.getEmail());
     }
 
     public Long getUserId() {
@@ -70,5 +79,13 @@ public class UserProfileResponse {
 
     public Integer getStatus() {
         return status;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public String getEmail() {
+        return email;
     }
 }

@@ -2,8 +2,10 @@ package com.yxnp.controller;
 
 import com.yxnp.common.ApiResponse;
 import com.yxnp.dto.CsrfTokenResponse;
+import com.yxnp.dto.ChangePasswordRequest;
 import com.yxnp.dto.LoginRequest;
 import com.yxnp.dto.RegisterRequest;
+import com.yxnp.dto.UpdateProfileRequest;
 import com.yxnp.dto.UserProfileResponse;
 import com.yxnp.exception.AuthException;
 import com.yxnp.security.AuthSessionConstants;
@@ -20,6 +22,7 @@ import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -125,6 +128,43 @@ public class AuthController {
     }
 
     /**
+     * 修改当前登录用户自己的基本资料。
+     * 严格 PUT：realName 必填，phone/email 未传表示清空；目标用户只取登录身份。
+     *
+     * @param loginUser 认证拦截器放入 request attribute 的当前用户
+     * @param request 个人资料修改请求
+     * @return 更新后的用户资料
+     */
+    @PutMapping("/profile")
+    public ApiResponse<UserProfileResponse> updateProfile(
+            @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,
+            @RequestBody UpdateProfileRequest request) {
+        LoginUser updated = authService.updateProfile(loginUser.getUserId(), request);
+        return ApiResponse.ok("个人资料修改成功", UserProfileResponse.from(updated));
+    }
+
+    /**
+     * 修改当前登录用户自己的密码。
+     * 数据库事务提交后再使当前 Session 失效并清除 Cookie，强制用户重新登录。
+     *
+     * @param loginUser 认证拦截器放入 request attribute 的当前用户
+     * @param request 修改密码请求
+     * @param httpRequest 当前请求
+     * @param response 当前响应
+     * @return 统一成功响应
+     */
+    @PutMapping("/password")
+    public ApiResponse<Void> changePassword(
+            @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,
+            @RequestBody ChangePasswordRequest request,
+            HttpServletRequest httpRequest,
+            HttpServletResponse response) {
+        authService.changePassword(loginUser.getUserId(), request);
+        invalidateSessionAndClearCookie(httpRequest, response);
+        return ApiResponse.ok("密码修改成功，请重新登录", null);
+    }
+
+    /**
      * 退出登录：使当前 Session 失效，并按 Session Cookie 的实际配置清除 Cookie。
      *
      * @param request 当前请求
@@ -133,6 +173,18 @@ public class AuthController {
      */
     @PostMapping("/logout")
     public ApiResponse<Void> logout(HttpServletRequest request, HttpServletResponse response) {
+        invalidateSessionAndClearCookie(request, response);
+        return ApiResponse.ok(null);
+    }
+
+    /**
+     * 使当前 Session 失效，并按 Session Cookie 的实际配置清除 Cookie。
+     *
+     * @param request 当前请求
+     * @param response 当前响应
+     */
+    private void invalidateSessionAndClearCookie(HttpServletRequest request,
+                                                 HttpServletResponse response) {
         HttpSession session = request.getSession(false);
         if (session != null) {
             try {
@@ -151,6 +203,5 @@ public class AuthController {
             cookieBuilder.sameSite(cookieSameSite.trim());
         }
         response.addHeader(HttpHeaders.SET_COOKIE, cookieBuilder.build().toString());
-        return ApiResponse.ok(null);
     }
 }

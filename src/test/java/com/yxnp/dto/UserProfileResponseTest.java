@@ -22,7 +22,8 @@ class UserProfileResponseTest {
     @Test
     void fromLoginUserCopiesOnlySafeFieldsAndRoleName() {
         UserProfileResponse response = UserProfileResponse.from(
-                new LoginUser(4L, "buyer01", "林海", 2, 1));
+                new LoginUser(4L, "buyer01", "林海", 2, 1,
+                        "13800138000", "buyer01@example.com"));
 
         assertThat(response.getUserId()).isEqualTo(4L);
         assertThat(response.getUsername()).isEqualTo("buyer01");
@@ -30,11 +31,14 @@ class UserProfileResponseTest {
         assertThat(response.getRole()).isEqualTo(2);
         assertThat(response.getRoleName()).isEqualTo("采购商");
         assertThat(response.getStatus()).isEqualTo(1);
+        assertThat(response.getPhone()).isEqualTo("13800138000");
+        assertThat(response.getEmail()).isEqualTo("buyer01@example.com");
     }
 
     @Test
     void serializedResponsesNeverContainPasswordOrBcryptHash() throws Exception {
-        LoginUser loginUser = new LoginUser(4L, "buyer01", "林海", 2, 1);
+        LoginUser loginUser = new LoginUser(4L, "buyer01", "林海", 2, 1,
+                "13800138000", "buyer01@example.com");
         UserProfileResponse profile = UserProfileResponse.from(loginUser);
 
         String profileJson = objectMapper.writeValueAsString(ApiResponse.ok(profile));
@@ -44,6 +48,8 @@ class UserProfileResponseTest {
         assertThat(loginUserJson.toLowerCase(Locale.ROOT)).doesNotContain("password");
         assertThat(profileJson).doesNotContain("$2a$").doesNotContain("$2b$").doesNotContain("$2y$");
         assertThat(loginUserJson).doesNotContain("$2a$").doesNotContain("$2b$").doesNotContain("$2y$");
+        assertThat(profileJson).contains("\"phone\":\"13800138000\"")
+                .contains("\"email\":\"buyer01@example.com\"");
     }
 
     @Test
@@ -57,5 +63,7 @@ class UserProfileResponseTest {
 
         assertThat(loginUserFields).doesNotContain("password", "passwordHash");
         assertThat(responseFields).doesNotContain("password", "passwordHash");
+        assertThat(loginUserFields).contains("phone", "email");
+        assertThat(responseFields).contains("phone", "email");
     }
 }

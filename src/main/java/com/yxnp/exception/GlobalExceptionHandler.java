@@ -42,6 +42,13 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.fail(ex.getCode(), ex.getMessage()));
     }
 
+    @ExceptionHandler(AdminUserBusinessException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAdminUserBusinessException(
+            AdminUserBusinessException ex) {
+        return ResponseEntity.status(ex.getStatus())
+                .body(ApiResponse.fail(ex.getCode(), ex.getMessage()));
+    }
+
     @ExceptionHandler({
             HttpMessageNotReadableException.class,
             MissingServletRequestParameterException.class,

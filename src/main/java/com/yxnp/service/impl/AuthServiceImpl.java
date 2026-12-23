@@ -2,6 +2,8 @@ package com.yxnp.service.impl;
 
 import com.yxnp.dto.LoginRequest;
 import com.yxnp.dto.RegisterRequest;
+import com.yxnp.dto.UpdateProfileRequest;
+import com.yxnp.dto.ChangePasswordRequest;
 import com.yxnp.entity.SysUser;
 import com.yxnp.exception.AuthException;
 import com.yxnp.mapper.SysUserMapper;
@@ -88,6 +90,107 @@ public class AuthServiceImpl implements AuthService {
             throw AuthException.accountDisabled();
         }
         return LoginUser.fromSysUser(user);
+    }
+
+    /**
+     * 按传入的当前登录用户 ID 更新 real_name、phone、email 三个白名单字段。
+     * 严格 PUT：phone/email 缺省、null、空串或纯空白均写成 NULL；
+     * 更新后重新查询最新资料，仅返回非敏感 LoginUser。
+     *
+     * @param currentUserId 当前登录用户 ID
+     * @param updateProfileRequest 个人资料修改请求
+     * @return 更新后的用户身份
+     */
+    @Override
+    @Transactional
+    public LoginUser updateProfile(Long currentUserId, UpdateProfileRequest updateProfileRequest) {
+        if (currentUserId == null) {
+            throw AuthException.invalidRequest("当前用户 ID 不能为空");
+        }
+        if (updateProfileRequest == null) {
+            throw AuthException.invalidRequest("个人资料修改请求不能为空");
+        }
+
+        String realName = updateProfileRequest.getRealName();
+        if (realName == null || realName.trim().isEmpty()) {
+            throw AuthException.invalidRequest("真实姓名不能为空");
+        }
+        realName = realName.trim();
+        if (realName.length() > MAX_REAL_NAME_LENGTH) {
+            throw AuthException.invalidRequest("真实姓名长度不能超过 50 个字符");
+        }
+
+        String phone = normalizeOptional(updateProfileRequest.getPhone());
+        if (phone != null && phone.length() > MAX_PHONE_LENGTH) {
+            throw AuthException.invalidRequest("手机号长度不能超过 20 个字符");
+        }
+
+        String email = normalizeOptional(updateProfileRequest.getEmail());
+        if (email != null && email.length() > MAX_EMAIL_LENGTH) {
+            throw AuthException.invalidRequest("电子邮箱长度不能超过 100 个字符");
+        }
+
+        sysUserMapper.updateProfileById(currentUserId, realName, phone, email);
+        SysUser updated = sysUserMapper.selectCurrentUserById(currentUserId);
+        if (updated == null) {
+            throw AuthException.invalidRequest("当前用户不存在");
+        }
+        return LoginUser.fromSysUser(updated);
+    }
+
+    private String normalizeOptional(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    /**
+     * 校验当前登录用户的旧密码，并将通过 BCrypt 编码的新密码哈希保存到该用户。
+     * 只更新当前用户 ID 对应的 password 字段；不修改密码规则中的任何空白字符。
+     *
+     * @param currentUserId 当前登录用户 ID
+     * @param changePasswordRequest 修改密码请求
+     */
+    @Override
+    @Transactional
+    public void changePassword(Long currentUserId, ChangePasswordRequest changePasswordRequest) {
+        if (currentUserId == null) {
+            throw AuthException.invalidRequest("当前用户 ID 不能为空");
+        }
+        if (changePasswordRequest == null) {
+            throw AuthException.invalidRequest("修改密码请求不能为空");
+        }
+
+        String oldPassword = changePasswordRequest.getOldPassword();
+        if (oldPassword == null || oldPassword.isEmpty()) {
+            throw AuthException.invalidRequest("旧密码不能为空");
+        }
+
+        String newPassword = changePasswordRequest.getNewPassword();
+        if (newPassword == null || newPassword.isEmpty()) {
+            throw AuthException.invalidRequest("新密码不能为空");
+        }
+        if (newPassword.length() < MIN_PASSWORD_LENGTH
+                || newPassword.length() > MAX_PASSWORD_LENGTH) {
+            throw AuthException.invalidRequest("新密码长度必须为 8 至 50 个字符");
+        }
+        if (!newPassword.equals(changePasswordRequest.getConfirmPassword())) {
+            throw AuthException.invalidRequest("两次输入的新密码不一致");
+        }
+
+        String storedHash = sysUserMapper.selectPasswordHashById(currentUserId);
+        if (storedHash == null || storedHash.trim().isEmpty()
+                || !passwordEncoder.matches(oldPassword, storedHash)) {
+            throw AuthException.invalidOldPassword();
+        }
+
+        String encodedPassword = passwordEncoder.encode(newPassword);
+        int updatedRows = sysUserMapper.updatePasswordById(currentUserId, encodedPassword);
+        if (updatedRows != 1) {
+            throw new IllegalStateException("密码更新影响行数异常");
+        }
     }
 
     /**
