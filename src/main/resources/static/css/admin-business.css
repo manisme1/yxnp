@@ -1,0 +1,178 @@
+/* 管理员分类、供应审核、采购需求审核页面的补充样式。 */
+.business-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.business-toolbar h2 {
+    margin-bottom: 6px;
+}
+
+.business-toolbar .table-hint {
+    max-width: 760px;
+    margin: 0;
+}
+
+.business-filter-form {
+    grid-template-columns: repeat(3, minmax(130px, 1fr)) auto;
+    margin-top: 16px;
+}
+
+.business-table td {
+    vertical-align: top;
+}
+
+.business-table td:last-child {
+    min-width: 132px;
+}
+
+.business-table .cell-title {
+    display: block;
+    color: #173c2e;
+    font-weight: 700;
+}
+
+.business-table .cell-note {
+    display: block;
+    margin-top: 4px;
+    color: #728a7b;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.business-table .cell-wrap {
+    max-width: 270px;
+    line-height: 1.65;
+    word-break: break-word;
+}
+
+.business-table .cell-actions {
+    min-width: 136px;
+}
+
+.status-badge.status-pending {
+    background: #fff4d6;
+    color: #875b00;
+}
+
+.status-badge.status-approved {
+    background: #e6f5eb;
+    color: #186c42;
+}
+
+.status-badge.status-rejected {
+    background: #fdeceb;
+    color: #9e402f;
+}
+
+.status-badge.status-neutral {
+    background: #edf2ee;
+    color: #5c7465;
+}
+
+.business-dialog {
+    width: min(620px, calc(100vw - 36px));
+}
+
+.business-dialog .form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-top: 14px;
+    color: #3d6150;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.business-dialog input,
+.business-dialog textarea,
+.business-dialog select {
+    width: 100%;
+    padding: 9px 11px;
+    border: 1px solid #bdd8c7;
+    border-radius: 9px;
+    background: #fff;
+    color: #173c2e;
+    font: inherit;
+    font-weight: 400;
+}
+
+.business-dialog textarea {
+    min-height: 78px;
+    resize: vertical;
+}
+
+.business-dialog input:focus,
+.business-dialog textarea:focus {
+    outline: 3px solid rgba(28, 112, 73, 0.15);
+    border-color: #2c8a5e;
+}
+
+.business-dialog .dialog-hint {
+    margin: 0 0 4px;
+    color: #668172;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.business-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.business-dialog .notice {
+    margin-top: 12px;
+}
+
+.business-detail-list {
+    grid-template-columns: 110px 1fr;
+}
+
+.business-detail-list dd {
+    word-break: break-word;
+    white-space: pre-wrap;
+}
+
+.audit-result-card {
+    border-color: #cfe4d5;
+}
+
+.audit-result-card .audit-result-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    line-height: 1.8;
+}
+
+.audit-result-card .audit-result-note {
+    margin: 8px 0 0;
+    color: #5d7a68;
+}
+
+@media (max-width: 900px) {
+    .business-filter-form {
+        grid-template-columns: repeat(2, minmax(140px, 1fr));
+    }
+}
+
+@media (max-width: 560px) {
+    .business-filter-form {
+        grid-template-columns: 1fr;
+    }
+
+    .business-table td:last-child {
+        min-width: 110px;
+    }
+
+    .business-dialog {
+        padding: 20px;
+    }
+}

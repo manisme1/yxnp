@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>采购商工作台 - 粤乡农品</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+    <link rel="stylesheet" th:href="@{/css/buyer.css}" href="/css/buyer.css">
+</head>
+<body class="buyer-page">
+<header th:replace="~{/fragments/common :: siteHeader}"></header>
+<main class="buyer-shell">
+    <section class="buyer-hero">
+        <p class="eyebrow">采购商工作台</p>
+        <h1>欢迎进入粤乡农品采购专区</h1>
+        <p class="buyer-hero-text">
+            在这里浏览农户发布的农产品，比较价格与库存，将需要的商品加入购物车并完成采购。
+        </p>
+        <p class="buyer-account-line">当前身份：<strong data-current-user>采购商</strong></p>
+        <div class="buyer-hero-actions">
+            <a class="btn btn-primary" th:href="@{/buyer/supplies}" href="/buyer/supplies">开始浏览供应</a>
+            <a class="btn btn-secondary" th:href="@{/buyer/orders}" href="/buyer/orders">查看我的订单</a>
+        </div>
+    </section>
+
+    <div th:replace="~{/fragments/common :: buyerNav}"></div>
+
+    <section class="buyer-panel">
+        <h2>采购流程</h2>
+        <ol class="buyer-flow">
+            <li><strong>浏览供应</strong><span>按关键词、分类或价格排序查找农产品。</span></li>
+            <li><strong>加入购物车</strong><span>核对数量、单价、小计和库存。</span></li>
+            <li><strong>结算下单</strong><span>填写联系信息，按购物车整单提交订单。</span></li>
+            <li><strong>订单支付</strong><span>农户确认订单后完成模拟支付。</span></li>
+            <li><strong>确认收货</strong><span>农户发货后确认收货，完成本次采购。</span></li>
+        </ol>
+    </section>
+
+    <section class="buyer-shortcut-grid" aria-label="采购商快捷入口">
+        <a class="buyer-shortcut" th:href="@{/buyer/supplies}" href="/buyer/supplies">
+            <strong>供应浏览</strong>
+            <span>查找农产品，查看库存和农户信息</span>
+        </a>
+        <a class="buyer-shortcut" th:href="@{/buyer/cart}" href="/buyer/cart">
+            <strong>购物车</strong>
+            <span>调整购买数量并提交结算</span>
+        </a>
+        <a class="buyer-shortcut" th:href="@{/buyer/orders}" href="/buyer/orders">
+            <strong>我的订单</strong>
+            <span>查看订单、模拟支付和确认收货</span>
+        </a>
+        <a class="buyer-shortcut" th:href="@{/buyer/demands}" href="/buyer/demands">
+            <strong>采购需求</strong>
+            <span>发布和查看自己的采购需求</span>
+        </a>
+        <a class="buyer-shortcut" th:href="@{/buyer/messages}" href="/buyer/messages">
+            <strong>咨询消息</strong>
+            <span>向农户发送咨询并查看回复</span>
+        </a>
+        <a class="buyer-shortcut" th:href="@{/buyer/profile}" href="/buyer/profile">
+            <strong>个人资料</strong>
+            <span>修改联系信息或登录密码</span>
+        </a>
+    </section>
+</main>
+<footer th:replace="~{/fragments/common :: siteFooter}"></footer>
+<script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
+</body>
+</html>

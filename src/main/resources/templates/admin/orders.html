@@ -7,6 +7,7 @@
     <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
     <link rel="stylesheet" th:href="@{/css/admin-users.css}" href="/css/admin-users.css">
     <link rel="stylesheet" th:href="@{/css/admin-orders.css}" href="/css/admin-orders.css">
+    <script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
 </head>
 <body class="admin-page">
 <main class="admin-shell order-shell">
@@ -16,12 +17,7 @@
             <h1>订单管理</h1>
             <p class="admin-subtitle">按交易双方、支付状态和创建日期查询订单，以只读方式查看平台订单信息。</p>
         </div>
-        <div class="admin-identity">
-            <span id="current-admin-name">管理员</span>
-            <a th:href="@{/admin/users}" href="/admin/users">用户管理</a>
-            <a th:href="@{/admin/statistics}" href="/admin/statistics">业务统计</a>
-            <a th:href="@{/}" href="/">返回首页</a>
-        </div>
+        <div th:replace="~{/fragments/common :: adminNav}"></div>
     </header>
 
     <noscript>

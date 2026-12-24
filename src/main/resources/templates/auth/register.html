@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>注册 - 粤乡农品</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+</head>
+<body class="public-page auth-page">
+<div th:replace="~{/fragments/common :: siteHeader}"></div>
+
+<main class="auth-shell">
+    <section class="auth-card auth-card-wide" aria-labelledby="register-title">
+        <p class="eyebrow">加入粤乡农品</p>
+        <h1 id="register-title">注册新账号</h1>
+        <p class="auth-subtitle">请选择真实身份；管理员账号不能通过公开注册创建。</p>
+
+        <div id="register-message" class="form-message" role="status" aria-live="polite" hidden></div>
+        <div id="register-success" class="form-success-actions" hidden>
+            <a class="btn btn-primary" th:href="@{/login(registered=1)}" href="/login?registered=1">前往登录</a>
+        </div>
+
+        <form id="register-form" class="auth-form" novalidate>
+            <div class="form-grid">
+                <div class="form-field">
+                    <label for="register-username">用户名</label>
+                    <input id="register-username" name="username" type="text" maxlength="50"
+                           autocomplete="username" placeholder="请输入登录用户名" required autofocus>
+                </div>
+                <div class="form-field">
+                    <label for="register-real-name">真实姓名</label>
+                    <input id="register-real-name" name="realName" type="text" maxlength="50"
+                           autocomplete="name" placeholder="请输入真实姓名" required>
+                </div>
+                <div class="form-field">
+                    <label for="register-role">身份</label>
+                    <select id="register-role" name="role" required>
+                        <option value="">请选择身份</option>
+                        <option value="1">农户</option>
+                        <option value="2">采购商</option>
+                    </select>
+                </div>
+                <div class="form-field">
+                    <label for="register-phone">手机号 <span class="optional">选填</span></label>
+                    <input id="register-phone" name="phone" type="tel" maxlength="20"
+                           autocomplete="tel" placeholder="选填">
+                </div>
+                <div class="form-field">
+                    <label for="register-password">密码</label>
+                    <input id="register-password" name="password" type="password" minlength="8"
+                           maxlength="50" autocomplete="new-password" placeholder="8 至 50 个字符" required>
+                </div>
+                <div class="form-field">
+                    <label for="register-confirm-password">确认密码</label>
+                    <input id="register-confirm-password" name="confirmPassword" type="password"
+                           minlength="8" maxlength="50" autocomplete="new-password"
+                           placeholder="请再次输入密码" required>
+                </div>
+                <div class="form-field form-field-full">
+                    <label for="register-email">邮箱 <span class="optional">选填</span></label>
+                    <input id="register-email" name="email" type="email" maxlength="100"
+                           autocomplete="email" placeholder="选填">
+                </div>
+            </div>
+            <button id="register-submit" class="btn btn-primary btn-wide" type="submit">注册账号</button>
+        </form>
+
+        <p class="auth-switch">已经有账号？<a th:href="@{/login}" href="/login">返回登录</a></p>
+    </section>
+</main>
+
+<div th:replace="~{/fragments/common :: siteFooter}"></div>
+<script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
+<script th:src="@{/js/auth-register.js}" src="/js/auth-register.js" defer></script>
+</body>
+</html>

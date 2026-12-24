@@ -13,6 +13,8 @@ public interface ProductCategoryMapper {
 
     List<ProductCategory> selectAllCategories();
 
+    List<ProductCategory> selectEnabledCategories();
+
     ProductCategory selectCategoryById(@Param("id") Long id);
 
     ProductCategory selectCategoryByName(@Param("categoryName") String categoryName);

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>登录 - 粤乡农品</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+</head>
+<body class="public-page auth-page">
+<div th:replace="~{/fragments/common :: siteHeader}"></div>
+
+<main class="auth-shell">
+    <section class="auth-card" aria-labelledby="login-title">
+        <p class="eyebrow">欢迎回来</p>
+        <h1 id="login-title">登录粤乡农品</h1>
+        <p class="auth-subtitle">使用已注册的农户、采购商或管理员账号登录。</p>
+
+        <div id="login-message" class="form-message" role="status" aria-live="polite" hidden></div>
+
+        <form id="login-form" class="auth-form" novalidate>
+            <div class="form-field">
+                <label for="login-username">用户名</label>
+                <input id="login-username" name="username" type="text" maxlength="50"
+                       autocomplete="username" placeholder="请输入用户名" required autofocus>
+            </div>
+            <div class="form-field">
+                <label for="login-password">密码</label>
+                <input id="login-password" name="password" type="password" maxlength="50"
+                       autocomplete="current-password" placeholder="请输入密码" required>
+            </div>
+            <button id="login-submit" class="btn btn-primary btn-wide" type="submit">登录</button>
+        </form>
+
+        <p class="auth-switch">还没有账号？<a th:href="@{/register}" href="/register">立即注册</a></p>
+        <p class="auth-help">农户和采购商可自行注册；管理员账号由系统初始化提供。</p>
+    </section>
+</main>
+
+<div th:replace="~{/fragments/common :: siteFooter}"></div>
+<script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
+<script th:src="@{/js/auth-login.js}" src="/js/auth-login.js" defer></script>
+</body>
+</html>

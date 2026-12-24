@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>无权限访问 - 粤乡农品</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+</head>
+<body class="public-page error-page">
+<div th:replace="~{/fragments/common :: siteHeader}"></div>
+
+<main class="error-shell">
+    <section class="error-card" aria-labelledby="forbidden-title">
+        <p class="error-code">403</p>
+        <h1 id="forbidden-title">抱歉，当前账号不能访问这个页面</h1>
+        <p>该页面只对对应角色的用户开放。你可以返回首页，或退出当前账号后，使用合适的账号重新登录。</p>
+        <div class="error-actions">
+            <a class="btn btn-primary" th:href="@{/}" href="/">返回首页</a>
+            <a class="btn btn-secondary" th:href="@{/login}" href="/login">使用其他账号登录</a>
+        </div>
+    </section>
+</main>
+
+<div th:replace="~{/fragments/common :: siteFooter}"></div>
+<script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
+</body>
+</html>

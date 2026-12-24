@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>农户工作台 - 粤乡农品</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+    <link rel="stylesheet" th:href="@{/css/buyer.css}" href="/css/buyer.css">
+    <link rel="stylesheet" th:href="@{/css/farmer.css}" href="/css/farmer.css">
+</head>
+<body class="buyer-page farmer-page">
+<header th:replace="~{/fragments/common :: siteHeader}"></header>
+<main class="buyer-shell">
+    <section class="buyer-hero">
+        <p class="eyebrow">农户工作台</p>
+        <h1>欢迎进入粤乡农品农户专区</h1>
+        <p class="buyer-hero-text">
+            发布和调整农产品供应，维护库存，及时处理采购商订单与咨询。
+        </p>
+        <p class="buyer-account-line">当前身份：<strong data-current-user>农户</strong></p>
+        <div class="buyer-hero-actions">
+            <a class="btn btn-primary" th:href="@{/farmer/supplies/new}" href="/farmer/supplies/new">发布新供应</a>
+            <a class="btn btn-secondary" th:href="@{/farmer/orders}" href="/farmer/orders">处理我的订单</a>
+        </div>
+    </section>
+
+    <div th:replace="~{/fragments/common :: farmerNav}"></div>
+    <div id="page-message" class="form-message" role="status" aria-live="polite" hidden></div>
+
+    <section class="buyer-panel" aria-labelledby="overview-title">
+        <div class="section-heading">
+            <h2 id="overview-title">业务概览</h2>
+            <button id="overview-refresh" class="btn btn-secondary" type="button">刷新概览</button>
+        </div>
+        <p id="overview-loading" class="loading-state">正在加载业务概览…</p>
+        <div class="farmer-overview-grid">
+            <article class="farmer-overview-card">
+                <p class="overview-label">我的供应</p>
+                <p id="overview-supply-total" class="overview-value">—</p>
+                <p class="overview-note">全部供应信息</p>
+            </article>
+            <article class="farmer-overview-card">
+                <p class="overview-label">待审核供应</p>
+                <p id="overview-supply-pending" class="overview-value">—</p>
+                <p class="overview-note">等待管理员审核</p>
+            </article>
+            <article class="farmer-overview-card">
+                <p class="overview-label">已通过供应</p>
+                <p id="overview-supply-approved" class="overview-value">—</p>
+                <p class="overview-note">审核通过</p>
+            </article>
+            <article class="farmer-overview-card">
+                <p class="overview-label">待确认订单</p>
+                <p id="overview-order-pending" class="overview-value">—</p>
+                <p class="overview-note">采购商新建未确认</p>
+            </article>
+            <article class="farmer-overview-card">
+                <p class="overview-label">待发货订单</p>
+                <p id="overview-order-shipping" class="overview-value">—</p>
+                <p class="overview-note">已支付等待发货</p>
+            </article>
+            <article class="farmer-overview-card">
+                <p class="overview-label">未读咨询</p>
+                <p id="overview-unread-message" class="overview-value">—</p>
+                <p class="overview-note">采购商发来的未读消息</p>
+            </article>
+        </div>
+    </section>
+
+    <section class="buyer-panel">
+        <h2>农户操作流程</h2>
+        <ol class="buyer-flow">
+            <li><strong>发布供应</strong><span>填写分类、价格、库存和产地等信息，等待管理员审核。</span></li>
+            <li><strong>管理库存</strong><span>根据库存情况调整数量，审核通过后可以上架或下架。</span></li>
+            <li><strong>确认订单</strong><span>查看采购商订单并及时确认，等待采购商完成模拟支付。</span></li>
+            <li><strong>发货处理</strong><span>仅对已支付的订单发货，采购商确认收货后订单完成。</span></li>
+            <li><strong>回复咨询</strong><span>查看采购商咨询并回复一次，阅读后及时标记已读。</span></li>
+        </ol>
+    </section>
+
+    <section class="buyer-shortcut-grid" aria-label="农户快捷入口">
+        <a class="buyer-shortcut" th:href="@{/farmer/supplies}" href="/farmer/supplies">
+            <strong>供应信息管理</strong>
+            <span>发布、修改供应，调整库存和上下架</span>
+        </a>
+        <a class="buyer-shortcut" th:href="@{/farmer/orders}" href="/farmer/orders">
+            <strong>订单管理</strong>
+            <span>确认订单、查看已支付订单并发货</span>
+        </a>
+        <a class="buyer-shortcut" th:href="@{/farmer/messages}" href="/farmer/messages">
+            <strong>咨询消息</strong>
+            <span>查看采购商咨询、回复并标记已读</span>
+        </a>
+        <a class="buyer-shortcut" th:href="@{/farmer/profile}" href="/farmer/profile">
+            <strong>个人资料</strong>
+            <span>维护联系信息或修改登录密码</span>
+        </a>
+    </section>
+</main>
+<footer th:replace="~{/fragments/common :: siteFooter}"></footer>
+<script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
+<script th:src="@{/js/buyer-common.js}" src="/js/buyer-common.js" defer></script>
+<script th:src="@{/js/farmer-home.js}" src="/js/farmer-home.js" defer></script>
+</body>
+</html>

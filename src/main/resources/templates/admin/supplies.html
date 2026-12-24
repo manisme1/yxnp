@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>供应信息审核 - 粤乡农品</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+    <link rel="stylesheet" th:href="@{/css/admin-users.css}" href="/css/admin-users.css">
+    <link rel="stylesheet" th:href="@{/css/admin-business.css}" href="/css/admin-business.css">
+    <script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
+</head>
+<body class="admin-page admin-business-page">
+<main class="admin-shell admin-business-shell">
+    <header class="admin-header">
+        <div>
+            <p class="eyebrow">粤乡农品 · 管理员工作台</p>
+            <h1>供应信息审核</h1>
+            <p class="admin-subtitle">审核农户提交的供应信息。审核通过后，农户方可在后台选择上架。</p>
+        </div>
+        <div th:replace="~{/fragments/common :: adminNav}"></div>
+    </header>
+
+    <noscript>
+        <p class="notice error">本页面需要启用 JavaScript 才能使用供应信息审核功能。</p>
+    </noscript>
+
+    <div id="page-message" class="notice" role="status" aria-live="polite" hidden></div>
+
+    <section class="admin-card" aria-labelledby="supply-list-title">
+        <div class="business-toolbar">
+            <div>
+                <h2 id="supply-list-title">待审核供应</h2>
+                <p class="table-hint">当前接口提供待审核供应分页列表；审核完成后该记录会移出此列表，并在下方显示本次审核结果。</p>
+            </div>
+            <div class="cell-actions">
+                <span class="status-badge status-pending">待审核</span>
+                <button id="supply-refresh-button" class="btn btn-secondary" type="button">刷新列表</button>
+            </div>
+        </div>
+    </section>
+
+    <section class="admin-card table-card" aria-labelledby="supply-table-title">
+        <div class="table-heading">
+            <div>
+                <h2 id="supply-table-title">供应信息列表</h2>
+                <p class="table-hint">查看商品信息、农户、分类、价格、库存和产地后，可直接审核通过或拒绝。</p>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table class="user-table business-table">
+                <thead>
+                <tr>
+                    <th scope="col">商品名称</th>
+                    <th scope="col">农户</th>
+                    <th scope="col">分类</th>
+                    <th scope="col">价格与库存</th>
+                    <th scope="col">产地</th>
+                    <th scope="col">提交时间</th>
+                    <th scope="col">审核状态</th>
+                    <th scope="col">操作</th>
+                </tr>
+                </thead>
+                <tbody id="supply-table-body">
+                <tr><td colspan="8" class="table-empty">正在加载待审核供应…</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="pagination">
+            <button id="previous-page" class="btn btn-secondary" type="button">上一页</button>
+            <span id="page-summary" class="page-summary">第 1 / 1 页</span>
+            <button id="next-page" class="btn btn-secondary" type="button">下一页</button>
+            <span id="total-summary" class="total-summary"></span>
+        </div>
+    </section>
+
+    <section id="last-audit-card" class="admin-card audit-result-card" aria-labelledby="last-audit-title" hidden>
+        <h2 id="last-audit-title">最近一次审核结果</h2>
+        <p class="audit-result-summary">
+            <span id="last-audit-product"></span>
+            <span id="last-audit-status"></span>
+        </p>
+        <p id="last-audit-meta" class="audit-result-note"></p>
+        <p id="last-audit-remark" class="audit-result-note"></p>
+    </section>
+
+    <dialog id="supply-detail-dialog" class="detail-dialog business-dialog">
+        <div class="detail-heading">
+            <h2>供应详情</h2>
+            <button id="detail-close-button" class="btn btn-secondary btn-small" type="button">关闭</button>
+        </div>
+        <dl class="detail-list business-detail-list">
+            <dt>商品名称</dt>
+            <dd id="detail-product-name">—</dd>
+            <dt>供应编号</dt>
+            <dd id="detail-supply-id">—</dd>
+            <dt>所属农户</dt>
+            <dd id="detail-farmer">—</dd>
+            <dt>分类</dt>
+            <dd id="detail-category">—</dd>
+            <dt>单价</dt>
+            <dd id="detail-price">—</dd>
+            <dt>库存</dt>
+            <dd id="detail-stock">—</dd>
+            <dt>产地</dt>
+            <dd id="detail-origin">—</dd>
+            <dt>审核状态</dt>
+            <dd id="detail-audit-status">—</dd>
+            <dt>提交时间</dt>
+            <dd id="detail-create-time">—</dd>
+            <dt>商品描述</dt>
+            <dd id="detail-description">—</dd>
+            <dt>审核意见</dt>
+            <dd id="detail-audit-remark">—</dd>
+        </dl>
+    </dialog>
+
+    <dialog id="audit-dialog" class="detail-dialog business-dialog">
+        <form id="audit-form" novalidate>
+            <div class="detail-heading">
+                <h2 id="audit-dialog-title">审核供应信息</h2>
+            </div>
+            <p id="audit-target-text" class="dialog-hint"></p>
+            <label id="audit-remark-field" class="form-field" for="audit-remark">
+                <span>审核意见</span>
+                <textarea id="audit-remark" name="auditRemark" rows="3" maxlength="255"
+                          placeholder="拒绝时可填写审核意见，最多 255 个字符"></textarea>
+                <small class="cell-note">拒绝时可填写审核意见；点击通过时后端会清空审核意见。</small>
+            </label>
+            <p id="audit-form-error" class="notice error" role="alert" hidden></p>
+            <div class="business-dialog-actions">
+                <button id="audit-cancel-button" class="btn btn-secondary" type="button">取消</button>
+                <button id="audit-submit-button" class="btn btn-primary" type="submit">确认审核</button>
+            </div>
+        </form>
+    </dialog>
+
+    <script th:src="@{/js/admin-business-common.js}" src="/js/admin-business-common.js" defer></script>
+    <script th:src="@{/js/admin-supplies.js}" src="/js/admin-supplies.js" defer></script>
+</main>
+</body>
+</html>

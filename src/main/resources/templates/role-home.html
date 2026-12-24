@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${workspaceTitle} + ' - 粤乡农品'">角色工作台 - 粤乡农品</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+</head>
+<body class="public-page role-page">
+<div th:replace="~{/fragments/common :: siteHeader}"></div>
+
+<main class="role-shell">
+    <section class="role-card" aria-labelledby="role-title">
+        <p class="eyebrow">粤乡农品 · 角色工作台</p>
+        <h1 id="role-title" th:text="${workspaceTitle}">我的工作台</h1>
+        <p class="role-intro" th:text="${intro}">欢迎进入对应角色的功能区域。</p>
+
+        <div class="role-badge-row">
+            <span class="role-badge" th:text="'当前身份：' + ${roleName}">当前身份</span>
+        </div>
+
+        <div th:if="${roleCode == 2}" class="role-preview">
+            <h2>采购商功能</h2>
+            <p>后续将提供以下页面入口：供应信息浏览、购物车与结算、我的订单、模拟支付、咨询消息和采购需求管理。</p>
+            <p class="role-note">当前先提供登录后的角色欢迎入口，采购业务页面将在第十阶段后续任务中逐步完善。</p>
+        </div>
+        <div th:if="${roleCode == 1}" class="role-preview">
+            <h2>农户功能</h2>
+            <p>后续将提供以下页面入口：我的供应信息、供应发布与修改、库存管理、我的订单、订单确认与发货、咨询消息回复。</p>
+            <p class="role-note">当前先提供登录后的角色欢迎入口，农户业务页面将在第十阶段后续任务中逐步完善。</p>
+        </div>
+
+        <div class="role-actions">
+            <a class="btn btn-secondary" th:href="@{/}" href="/">返回首页</a>
+        </div>
+    </section>
+</main>
+
+<div th:replace="~{/fragments/common :: siteFooter}"></div>
+<script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
+</body>
+</html>

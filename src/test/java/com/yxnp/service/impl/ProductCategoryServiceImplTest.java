@@ -59,6 +59,28 @@ class ProductCategoryServiceImplTest {
     }
 
     @Test
+    void getEnabledCategoriesUsesEnabledQueryAndMapsResponses() {
+        ProductCategory enabled = category(1L, "水果", 1, 1);
+        when(productCategoryMapper.selectEnabledCategories())
+                .thenReturn(Arrays.asList(enabled));
+
+        List<CategoryResponse> result = service.getEnabledCategories();
+
+        assertThat(result).extracting(CategoryResponse::getId).containsExactly(1L);
+        assertThat(result).extracting(CategoryResponse::getCategoryName).containsExactly("水果");
+        assertThat(result).extracting(CategoryResponse::getStatus).containsExactly(1);
+        verify(productCategoryMapper).selectEnabledCategories();
+        verify(productCategoryMapper, never()).selectAllCategories();
+    }
+
+    @Test
+    void getEnabledCategoriesReturnsEmptyListWhenMapperReturnsNull() {
+        when(productCategoryMapper.selectEnabledCategories()).thenReturn(null);
+
+        assertThat(service.getEnabledCategories()).isEmpty();
+    }
+
+    @Test
     void createCategoryTrimsNameAppliesDefaultSortAndStoresEnabledStatus() {
         CategoryCreateRequest request = new CategoryCreateRequest("  特色农产品  ", "特色农产品分类", null);
         when(productCategoryMapper.selectCategoryByName("特色农产品")).thenReturn(null);

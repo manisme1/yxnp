@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>供应详情 - 粤乡农品</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+    <link rel="stylesheet" th:href="@{/css/buyer.css}" href="/css/buyer.css">
+</head>
+<body class="buyer-page" th:attr="data-supply-id=${supplyId}">
+<header th:replace="~{/fragments/common :: siteHeader}"></header>
+<main class="buyer-shell">
+    <div class="buyer-page-heading">
+        <div>
+            <p class="eyebrow">采购商工作台</p>
+            <h1>供应详情</h1>
+            <p class="buyer-subtitle">加入购物车前请核对商品价格、库存和购买数量。</p>
+        </div>
+        <a class="btn btn-secondary" th:href="@{/buyer/supplies}" href="/buyer/supplies">返回供应列表</a>
+    </div>
+
+    <div th:replace="~{/fragments/common :: buyerNav}"></div>
+    <div id="page-message" class="form-message" role="status" aria-live="polite" hidden></div>
+
+    <p id="supply-detail-loading" class="loading-state">正在加载供应详情…</p>
+    <p id="supply-detail-unavailable" class="empty-state" hidden>该供应信息不存在或当前不可购买。</p>
+
+    <section id="supply-detail-content" class="buyer-panel supply-detail" hidden>
+        <div class="supply-detail-layout">
+            <div id="supply-detail-image" class="supply-detail-image"></div>
+            <div>
+                <p class="eyebrow">农产品供应</p>
+                <h2 id="supply-detail-name" class="supply-detail-name">—</h2>
+                <dl class="detail-list">
+                    <dt>农产品分类</dt>
+                    <dd id="supply-detail-category">—</dd>
+                    <dt>销售单价</dt>
+                    <dd id="supply-detail-price">—</dd>
+                    <dt>当前库存</dt>
+                    <dd id="supply-detail-stock">—</dd>
+                    <dt>产地</dt>
+                    <dd id="supply-detail-origin">—</dd>
+                    <dt>供应农户</dt>
+                    <dd id="supply-detail-farmer">—</dd>
+                    <dt>商品描述</dt>
+                    <dd id="supply-detail-description">—</dd>
+                </dl>
+
+                <form id="add-cart-form" class="purchase-form">
+                    <div class="form-field">
+                        <label for="add-cart-quantity">购买数量</label>
+                        <input id="add-cart-quantity" name="quantity" type="number"
+                               min="1" step="1" value="1" required>
+                    </div>
+                    <button id="add-cart-submit" class="btn btn-primary" type="submit">加入购物车</button>
+                    <a id="supply-message-link" class="btn btn-secondary"
+                       th:href="@{/buyer/messages}" href="/buyer/messages">向农户咨询</a>
+                </form>
+                <p class="hint">库存与商品状态最终以服务端校验为准；也可在购物车中调整数量。</p>
+            </div>
+        </div>
+    </section>
+</main>
+<footer th:replace="~{/fragments/common :: siteFooter}"></footer>
+<script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
+<script th:src="@{/js/buyer-common.js}" src="/js/buyer-common.js" defer></script>
+<script th:src="@{/js/buyer-supply-detail.js}" src="/js/buyer-supply-detail.js" defer></script>
+</body>
+</html>

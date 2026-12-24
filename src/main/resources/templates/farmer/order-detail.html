@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>农户订单详情 - 粤乡农品</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+    <link rel="stylesheet" th:href="@{/css/buyer.css}" href="/css/buyer.css">
+    <link rel="stylesheet" th:href="@{/css/farmer.css}" href="/css/farmer.css">
+</head>
+<body class="buyer-page farmer-page" th:attr="data-order-id=${orderId}">
+<header th:replace="~{/fragments/common :: siteHeader}"></header>
+<main class="buyer-shell">
+    <div class="buyer-page-heading">
+        <div>
+            <p class="eyebrow">农户工作台</p>
+            <h1>订单详情</h1>
+            <p class="buyer-subtitle">查看订单商品、采购商联系信息和履约进度。</p>
+        </div>
+        <a class="btn btn-secondary" th:href="@{/farmer/orders}" href="/farmer/orders">返回订单管理</a>
+    </div>
+
+    <div th:replace="~{/fragments/common :: farmerNav}"></div>
+    <div id="page-message" class="form-message" role="status" aria-live="polite" hidden></div>
+
+    <p id="order-detail-loading" class="loading-state">正在加载订单详情…</p>
+    <p id="order-detail-unavailable" class="empty-state" hidden>订单不存在，或你无权查看该订单。</p>
+
+    <div id="order-detail-content" hidden>
+        <section class="buyer-panel">
+            <div class="section-heading">
+                <h2>订单信息</h2>
+                <span id="order-detail-status" class="status-badge">—</span>
+            </div>
+            <dl class="detail-list detail-list-wide">
+                <dt>订单编号</dt>
+                <dd id="order-detail-no">—</dd>
+                <dt>订单金额</dt>
+                <dd id="order-detail-amount">—</dd>
+                <dt>订单状态</dt>
+                <dd id="order-detail-status-text">—</dd>
+                <dt>支付状态</dt>
+                <dd id="order-detail-pay-status">—</dd>
+                <dt>支付方式</dt>
+                <dd id="order-detail-pay-method">—</dd>
+                <dt>创建时间</dt>
+                <dd id="order-detail-create-time">—</dd>
+                <dt>支付时间</dt>
+                <dd id="order-detail-pay-time">—</dd>
+                <dt>发货时间</dt>
+                <dd id="order-detail-ship-time">—</dd>
+                <dt>收货时间</dt>
+                <dd id="order-detail-receive-time">—</dd>
+                <dt>联系人</dt>
+                <dd id="order-detail-contact-name">—</dd>
+                <dt>联系电话</dt>
+                <dd id="order-detail-contact-phone">—</dd>
+                <dt>收货地址</dt>
+                <dd id="order-detail-address">—</dd>
+                <dt>农户编号</dt>
+                <dd id="order-detail-farmer-id">—</dd>
+                <dt>采购商编号</dt>
+                <dd id="order-detail-buyer-id">—</dd>
+            </dl>
+        </section>
+
+        <section class="buyer-panel" aria-labelledby="order-item-title">
+            <h2 id="order-item-title">商品信息</h2>
+            <div class="table-wrap">
+                <table class="buyer-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">商品</th>
+                        <th scope="col">商品单价</th>
+                        <th scope="col">购买数量</th>
+                        <th scope="col">小计</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr>
+                        <td id="order-item-name">—</td>
+                        <td id="order-item-price">—</td>
+                        <td id="order-item-quantity">—</td>
+                        <td id="order-item-subtotal">—</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div id="order-detail-actions" class="form-actions">
+                <button id="order-detail-confirm-button" class="btn btn-primary" type="button" hidden>确认订单</button>
+                <button id="order-detail-ship-button" class="btn btn-primary" type="button" hidden>发货</button>
+            </div>
+            <p class="hint">只有“新建未支付”的订单可以确认；只有“已支付”且支付状态为已支付的订单可以发货。</p>
+        </section>
+    </div>
+</main>
+<footer th:replace="~{/fragments/common :: siteFooter}"></footer>
+<script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
+<script th:src="@{/js/buyer-common.js}" src="/js/buyer-common.js" defer></script>
+<script th:src="@{/js/farmer-order-detail.js}" src="/js/farmer-order-detail.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>供应信息编辑 - 粤乡农品</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+    <link rel="stylesheet" th:href="@{/css/buyer.css}" href="/css/buyer.css">
+    <link rel="stylesheet" th:href="@{/css/farmer.css}" href="/css/farmer.css">
+</head>
+<body class="buyer-page farmer-page" th:attr="data-supply-id=${supplyId}">
+<header th:replace="~{/fragments/common :: siteHeader}"></header>
+<main class="buyer-shell">
+    <div class="buyer-page-heading">
+        <div>
+            <p class="eyebrow">农户工作台</p>
+            <h1 id="supply-form-title" th:text="${supplyId == null ? '发布供应信息' : '修改供应信息'}">发布供应信息</h1>
+            <p id="supply-form-subtitle" class="buyer-subtitle">填写供应信息并提交审核。审核通过后，采购商才能看到该供应。</p>
+        </div>
+        <a class="btn btn-secondary" th:href="@{/farmer/supplies}" href="/farmer/supplies">返回供应管理</a>
+    </div>
+
+    <div th:replace="~{/fragments/common :: farmerNav}"></div>
+    <div id="page-message" class="form-message" role="status" aria-live="polite" hidden></div>
+
+    <section class="buyer-panel" aria-labelledby="supply-form-section-title">
+        <h2 id="supply-form-section-title">供应基本信息</h2>
+        <p id="supply-form-loading" class="loading-state" hidden>正在加载供应信息…</p>
+        <form id="supply-form" class="form-grid">
+            <div class="form-field">
+                <label for="supply-category">农产品分类</label>
+                <select id="supply-category" name="categoryId" required>
+                    <option value="">正在加载分类…</option>
+                </select>
+            </div>
+            <div class="form-field">
+                <label for="supply-product-name">商品名称</label>
+                <input id="supply-product-name" name="productName" type="text"
+                       maxlength="100" placeholder="例如：徐闻菠萝" required>
+            </div>
+            <div class="form-field">
+                <label for="supply-price">价格（元）</label>
+                <input id="supply-price" name="price" type="number" min="0.01"
+                       step="0.01" placeholder="0.00" required>
+            </div>
+            <div id="supply-stock-field" class="form-field">
+                <label for="supply-stock">初始库存</label>
+                <input id="supply-stock" name="stock" type="number" min="0"
+                       step="0.01" placeholder="0.00" required>
+                <p class="hint">发布后库存可在供应管理列表中单独调整。</p>
+            </div>
+            <div class="form-field">
+                <label for="supply-unit">单位</label>
+                <input id="supply-unit" name="unit" type="text" maxlength="20"
+                       placeholder="例如：斤、件、箱" required>
+            </div>
+            <div class="form-field">
+                <label for="supply-origin">产地</label>
+                <input id="supply-origin" name="origin" type="text" maxlength="100"
+                       placeholder="例如：广东省湛江市徐闻县">
+            </div>
+            <div class="form-field form-field-full">
+                <label for="supply-image-url">图片地址（可选）</label>
+                <input id="supply-image-url" name="imageUrl" type="text" maxlength="255"
+                       placeholder="例如：/images/supply/product.jpg">
+                <p class="hint">当前阶段只填写图片路径，不提供图片上传。</p>
+            </div>
+            <div class="form-field form-field-full">
+                <label for="supply-description">商品描述</label>
+                <textarea id="supply-description" name="description" rows="4" maxlength="2000"
+                          placeholder="填写产品特点、种植或养殖情况等"></textarea>
+            </div>
+            <p id="supply-edit-stock-hint" class="hint form-field-full" hidden>
+                修改基本信息时不能修改库存，请返回供应管理列表使用“保存库存”调整。
+            </p>
+            <div class="form-actions form-field-full">
+                <button id="supply-submit" class="btn btn-primary" type="submit"
+                        th:text="${supplyId == null ? '发布供应' : '保存修改'}">发布供应</button>
+                <a id="supply-cancel" class="btn btn-secondary"
+                   th:href="@{/farmer/supplies}" href="/farmer/supplies">取消</a>
+            </div>
+        </form>
+        <p class="hint">新发布或修改后供应将重新进入待审核状态；审核通过后才能上下架。</p>
+    </section>
+</main>
+<footer th:replace="~{/fragments/common :: siteFooter}"></footer>
+<script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
+<script th:src="@{/js/buyer-common.js}" src="/js/buyer-common.js" defer></script>
+<script th:src="@{/js/farmer-supply-form.js}" src="/js/farmer-supply-form.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>个人资料 - 粤乡农品</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+    <link rel="stylesheet" th:href="@{/css/buyer.css}" href="/css/buyer.css">
+    <link rel="stylesheet" th:href="@{/css/farmer.css}" href="/css/farmer.css">
+</head>
+<body class="buyer-page farmer-page">
+<header th:replace="~{/fragments/common :: siteHeader}"></header>
+<main class="buyer-shell">
+    <div class="buyer-page-heading">
+        <div>
+            <p class="eyebrow">农户工作台</p>
+            <h1>个人资料</h1>
+            <p class="buyer-subtitle">维护个人联系信息。用户名、角色和账号状态不可自行修改。</p>
+        </div>
+    </div>
+
+    <div th:replace="~{/fragments/common :: farmerNav}"></div>
+    <div id="page-message" class="form-message" role="status" aria-live="polite" hidden></div>
+
+    <section class="buyer-panel" aria-labelledby="account-info-title">
+        <h2 id="account-info-title">账号信息</h2>
+        <dl class="detail-list detail-list-wide">
+            <dt>用户编号</dt>
+            <dd id="profile-user-id">—</dd>
+            <dt>用户名</dt>
+            <dd id="profile-username">—</dd>
+            <dt>当前角色</dt>
+            <dd id="profile-role">—</dd>
+            <dt>账号状态</dt>
+            <dd id="profile-status">—</dd>
+        </dl>
+    </section>
+
+    <section class="buyer-panel" aria-labelledby="profile-edit-title">
+        <h2 id="profile-edit-title">修改基本资料</h2>
+        <form id="profile-form" class="form-grid">
+            <div class="form-field">
+                <label for="profile-real-name">真实姓名</label>
+                <input id="profile-real-name" name="realName" type="text" maxlength="50" required>
+            </div>
+            <div class="form-field">
+                <label for="profile-phone">手机号</label>
+                <input id="profile-phone" name="phone" type="tel" maxlength="20">
+            </div>
+            <div class="form-field form-field-full">
+                <label for="profile-email">邮箱</label>
+                <input id="profile-email" name="email" type="email" maxlength="100">
+            </div>
+            <div class="form-actions form-field-full">
+                <button id="profile-submit" class="btn btn-primary" type="submit">保存资料</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="buyer-panel" aria-labelledby="password-edit-title">
+        <h2 id="password-edit-title">修改密码</h2>
+        <p class="hint">新密码需要 8 至 50 位。修改成功后当前登录会失效，需要使用新密码重新登录。</p>
+        <div id="password-message" class="form-message" role="status" aria-live="polite" hidden></div>
+        <form id="password-form" class="form-grid">
+            <div class="form-field form-field-full">
+                <label for="password-old">当前密码</label>
+                <input id="password-old" name="oldPassword" type="password"
+                       autocomplete="current-password" required>
+            </div>
+            <div class="form-field">
+                <label for="password-new">新密码</label>
+                <input id="password-new" name="newPassword" type="password"
+                       autocomplete="new-password" minlength="8" maxlength="50" required>
+            </div>
+            <div class="form-field">
+                <label for="password-confirm">确认新密码</label>
+                <input id="password-confirm" name="confirmPassword" type="password"
+                       autocomplete="new-password" minlength="8" maxlength="50" required>
+            </div>
+            <div class="form-actions form-field-full">
+                <button id="password-submit" class="btn btn-primary" type="submit">修改密码</button>
+            </div>
+        </form>
+    </section>
+</main>
+<footer th:replace="~{/fragments/common :: siteFooter}"></footer>
+<script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
+<script th:src="@{/js/buyer-common.js}" src="/js/buyer-common.js" defer></script>
+<script th:src="@{/js/farmer-profile.js}" src="/js/farmer-profile.js" defer></script>
+</body>
+</html>

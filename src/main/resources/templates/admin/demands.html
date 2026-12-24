@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>采购需求审核 - 粤乡农品</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+    <link rel="stylesheet" th:href="@{/css/admin-users.css}" href="/css/admin-users.css">
+    <link rel="stylesheet" th:href="@{/css/admin-business.css}" href="/css/admin-business.css">
+    <script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
+</head>
+<body class="admin-page admin-business-page">
+<main class="admin-shell admin-business-shell">
+    <header class="admin-header">
+        <div>
+            <p class="eyebrow">粤乡农品 · 管理员工作台</p>
+            <h1>采购需求审核</h1>
+            <p class="admin-subtitle">查看采购商发布的需求，并对符合条件的待审核需求进行通过或拒绝处理。</p>
+        </div>
+        <div th:replace="~{/fragments/common :: adminNav}"></div>
+    </header>
+
+    <noscript>
+        <p class="notice error">本页面需要启用 JavaScript 才能使用采购需求审核功能。</p>
+    </noscript>
+
+    <div id="page-message" class="notice" role="status" aria-live="polite" hidden></div>
+
+    <section class="admin-card" aria-labelledby="demand-filter-title">
+        <h2 id="demand-filter-title">筛选采购需求</h2>
+        <form id="demand-filter-form" class="filter-form business-filter-form" novalidate>
+            <label class="filter-field" for="demand-status-filter">
+                <span>审核状态</span>
+                <select id="demand-status-filter">
+                    <option value="">全部状态</option>
+                    <option value="0">待审核</option>
+                    <option value="1">已通过</option>
+                    <option value="2">已拒绝</option>
+                </select>
+            </label>
+            <label class="filter-field" for="demand-category-filter">
+                <span>农产品分类</span>
+                <select id="demand-category-filter">
+                    <option value="">全部分类</option>
+                </select>
+            </label>
+            <div class="filter-actions">
+                <button class="btn btn-primary" type="submit">查询</button>
+                <button id="demand-filter-reset" class="btn btn-secondary" type="button">重置</button>
+                <button id="demand-refresh-button" class="btn btn-secondary" type="button">刷新</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="admin-card table-card" aria-labelledby="demand-table-title">
+        <div class="table-heading">
+            <div>
+                <h2 id="demand-table-title">需求列表</h2>
+                <p class="table-hint">支持按审核状态和分类筛选，可按现有接口分页查看全部采购需求。</p>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table class="user-table business-table">
+                <thead>
+                <tr>
+                    <th scope="col">需求名称</th>
+                    <th scope="col">发布采购商</th>
+                    <th scope="col">分类</th>
+                    <th scope="col">数量</th>
+                    <th scope="col">期望价格</th>
+                    <th scope="col">截止日期</th>
+                    <th scope="col">审核状态</th>
+                    <th scope="col">提交时间</th>
+                    <th scope="col">操作</th>
+                </tr>
+                </thead>
+                <tbody id="demand-table-body">
+                <tr><td colspan="9" class="table-empty">正在加载采购需求…</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="pagination">
+            <button id="previous-page" class="btn btn-secondary" type="button">上一页</button>
+            <span id="page-summary" class="page-summary">第 1 / 1 页</span>
+            <button id="next-page" class="btn btn-secondary" type="button">下一页</button>
+            <span id="total-summary" class="total-summary"></span>
+        </div>
+    </section>
+
+    <section id="last-audit-card" class="admin-card audit-result-card" aria-labelledby="last-audit-title" hidden>
+        <h2 id="last-audit-title">最近一次审核结果</h2>
+        <p class="audit-result-summary">
+            <span id="last-audit-demand"></span>
+            <span id="last-audit-status"></span>
+        </p>
+        <p id="last-audit-meta" class="audit-result-note"></p>
+        <p id="last-audit-remark" class="audit-result-note"></p>
+    </section>
+
+    <dialog id="demand-detail-dialog" class="detail-dialog business-dialog">
+        <div class="detail-heading">
+            <h2>采购需求详情</h2>
+            <button id="demand-detail-close-button" class="btn btn-secondary btn-small" type="button">关闭</button>
+        </div>
+        <dl class="detail-list business-detail-list">
+            <dt>需求编号</dt>
+            <dd id="demand-detail-id">—</dd>
+            <dt>需求名称</dt>
+            <dd id="demand-detail-title">—</dd>
+            <dt>发布用户</dt>
+            <dd id="demand-detail-buyer">—</dd>
+            <dt>分类</dt>
+            <dd id="demand-detail-category">—</dd>
+            <dt>采购数量</dt>
+            <dd id="demand-detail-quantity">—</dd>
+            <dt>期望价格</dt>
+            <dd id="demand-detail-price">—</dd>
+            <dt>截止日期</dt>
+            <dd id="demand-detail-deadline">—</dd>
+            <dt>交付地址</dt>
+            <dd id="demand-detail-address">—</dd>
+            <dt>审核状态</dt>
+            <dd id="demand-detail-status">—</dd>
+            <dt>提交时间</dt>
+            <dd id="demand-detail-created">—</dd>
+            <dt>需求描述</dt>
+            <dd id="demand-detail-description">—</dd>
+            <dt>审核意见</dt>
+            <dd id="demand-detail-remark">—</dd>
+        </dl>
+    </dialog>
+
+    <dialog id="demand-audit-dialog" class="detail-dialog business-dialog">
+        <form id="demand-audit-form" novalidate>
+            <div class="detail-heading">
+                <h2 id="demand-audit-title">审核采购需求</h2>
+            </div>
+            <p id="demand-audit-target" class="dialog-hint"></p>
+            <label id="demand-audit-remark-field" class="form-field" for="demand-audit-remark">
+                <span>审核意见</span>
+                <textarea id="demand-audit-remark" name="auditRemark" rows="3" maxlength="255"
+                          placeholder="拒绝时必须填写审核意见，最多 255 个字符"></textarea>
+                <small class="cell-note">拒绝时必须填写审核意见；通过时不需要填写。</small>
+            </label>
+            <p id="demand-audit-error" class="notice error" role="alert" hidden></p>
+            <div class="business-dialog-actions">
+                <button id="demand-audit-cancel-button" class="btn btn-secondary" type="button">取消</button>
+                <button id="demand-audit-submit-button" class="btn btn-primary" type="submit">确认审核</button>
+            </div>
+        </form>
+    </dialog>
+
+    <script th:src="@{/js/admin-business-common.js}" src="/js/admin-business-common.js" defer></script>
+    <script th:src="@{/js/admin-demands.js}" src="/js/admin-demands.js" defer></script>
+</main>
+</body>
+</html>

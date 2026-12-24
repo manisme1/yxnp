@@ -17,6 +17,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 /**
  * 登录认证与角色校验拦截器，执行顺序为 2。
  * 每次请求都根据 Session 中的用户 ID 重新读取数据库用户，重新构建不可变 LoginUser。
+ * API 请求保持 JSON 错误响应，页面请求在未登录时跳转登录页、角色不符时进入提示页。
  */
 @Component
 public class AuthInterceptor implements HandlerInterceptor {
@@ -46,7 +47,7 @@ public class AuthInterceptor implements HandlerInterceptor {
         Long userId = readUserId(session);
         if (userId == null) {
             LOGGER.warn("未认证访问被拒绝：{} {}", request.getMethod(), path);
-            writeError(response, HttpServletResponse.SC_UNAUTHORIZED,
+            rejectRequest(request, response, path, HttpServletResponse.SC_UNAUTHORIZED,
                     "UNAUTHENTICATED", "未登录或登录状态已失效，请重新登录");
             return false;
         }
@@ -55,14 +56,14 @@ public class AuthInterceptor implements HandlerInterceptor {
         if (user == null) {
             invalidateQuietly(session);
             LOGGER.warn("登录用户不存在：userId={}", userId);
-            writeError(response, HttpServletResponse.SC_UNAUTHORIZED,
+            rejectRequest(request, response, path, HttpServletResponse.SC_UNAUTHORIZED,
                     "UNAUTHENTICATED", "未登录或登录状态已失效，请重新登录");
             return false;
         }
         if (!Integer.valueOf(ACTIVE_STATUS).equals(user.getStatus())) {
             invalidateQuietly(session);
             LOGGER.warn("账号已禁用，拒绝访问：userId={}", userId);
-            writeError(response, HttpServletResponse.SC_FORBIDDEN,
+            rejectRequest(request, response, path, HttpServletResponse.SC_FORBIDDEN,
                     "ACCOUNT_DISABLED", "账号已被禁用，无法继续访问");
             return false;
         }
@@ -73,7 +74,7 @@ public class AuthInterceptor implements HandlerInterceptor {
         RequireRole requireRole = resolveRequireRole(handler);
         if (requireRole != null && !hasAllowedRole(requireRole, loginUser.getRole())) {
             LOGGER.warn("角色权限不足：userId={}, path={}", userId, path);
-            writeError(response, HttpServletResponse.SC_FORBIDDEN,
+            rejectRequest(request, response, path, HttpServletResponse.SC_FORBIDDEN,
                     "FORBIDDEN", "无权限访问该资源");
             return false;
         }
@@ -152,5 +153,15 @@ public class AuthInterceptor implements HandlerInterceptor {
         response.setCharacterEncoding("UTF-8");
         response.setContentType("application/json;charset=UTF-8");
         objectMapper.writeValue(response.getWriter(), ApiResponse.fail(code, message));
+    }
+
+    private void rejectRequest(HttpServletRequest request, HttpServletResponse response, String path,
+                               int status, String code, String message) throws IOException {
+        if ("/api".equals(path) || path.startsWith("/api/")) {
+            writeError(response, status, code, message);
+            return;
+        }
+        String target = "FORBIDDEN".equals(code) ? "/forbidden" : "/login";
+        response.sendRedirect(request.getContextPath() + target);
     }
 }

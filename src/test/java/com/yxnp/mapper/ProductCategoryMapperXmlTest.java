@@ -42,6 +42,7 @@ class ProductCategoryMapperXmlTest {
     @Test
     void mybatisParsesAllCategoryStatementsAndResultMap() {
         assertThat(configuration.hasStatement(NAMESPACE + "selectAllCategories")).isTrue();
+        assertThat(configuration.hasStatement(NAMESPACE + "selectEnabledCategories")).isTrue();
         assertThat(configuration.hasStatement(NAMESPACE + "selectCategoryById")).isTrue();
         assertThat(configuration.hasStatement(NAMESPACE + "selectCategoryByName")).isTrue();
         assertThat(configuration.hasStatement(NAMESPACE + "insertCategory")).isTrue();
@@ -65,6 +66,16 @@ class ProductCategoryMapperXmlTest {
         assertThat(sql).isEqualTo("select id, category_name, description, sort_order, status, "
                 + "create_time, update_time from product_category "
                 + "order by sort_order asc, id asc");
+        assertThat(sql).doesNotContain("select *").doesNotContain("${");
+    }
+
+    @Test
+    void selectEnabledCategoriesFiltersEnabledStatusAndUsesStableOrdering() {
+        String sql = normalize(boundSql("selectEnabledCategories", new HashMap<String, Object>()));
+
+        assertThat(sql).isEqualTo("select id, category_name, description, sort_order, status, "
+                + "create_time, update_time from product_category "
+                + "where status = 1 order by sort_order asc, id asc");
         assertThat(sql).doesNotContain("select *").doesNotContain("${");
     }
 

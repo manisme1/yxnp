@@ -8,7 +8,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
  * MVC 拦截器配置。
- * CSRF 拦截器 order=1，仅拦截 /api/**；认证拦截器 order=2，拦截 /api/** 与管理员页面 /admin/**。
+ * CSRF 拦截器 order=1，仅拦截 /api/**；认证拦截器 order=2，拦截 /api/** 和角色页面。
  */
 @Configuration
 public class WebMvcConfig implements WebMvcConfigurer {
@@ -28,7 +28,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                 .addPathPatterns("/api/**")
                 .order(1);
         registry.addInterceptor(authInterceptor)
-                .addPathPatterns("/api/**", "/admin/**")
+                .addPathPatterns("/api/**", "/admin/**", "/buyer/**", "/farmer/**")
                 .order(2);
     }
 }

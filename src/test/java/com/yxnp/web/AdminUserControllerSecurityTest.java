@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -268,13 +269,13 @@ class AdminUserControllerSecurityTest {
     }
 
     @Test
-    void adminPageRejectsAnonymousAndNonAdminAndDeclaresAdminRole() throws Exception {
+    void adminPageRedirectsAnonymousAndNonAdminAndDeclaresAdminRole() throws Exception {
         mockMvc.perform(get("/admin/users"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
         mockMvc.perform(get("/admin/users").session(sessionWithUser(4L)))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/forbidden"));
 
         Method method = AdminUserPageController.class.getMethod("adminUsersPage");
         RequireRole requireRole = method.getAnnotation(RequireRole.class);

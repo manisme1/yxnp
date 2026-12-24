@@ -25,6 +25,14 @@
         ORDER BY sort_order ASC, id ASC
     </select>
 
+    <select id="selectEnabledCategories" resultMap="categoryResultMap">
+        SELECT
+        <include refid="CategoryColumns"/>
+        FROM product_category
+        WHERE status = 1
+        ORDER BY sort_order ASC, id ASC
+    </select>
+
     <select id="selectCategoryById" resultMap="categoryResultMap">
         SELECT
         <include refid="CategoryColumns"/>

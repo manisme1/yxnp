@@ -38,6 +38,16 @@ public class ProductCategoryServiceImpl implements ProductCategoryService {
     @Override
     public List<CategoryResponse> getCategories() {
         List<ProductCategory> categories = productCategoryMapper.selectAllCategories();
+        return toResponses(categories);
+    }
+
+    @Override
+    public List<CategoryResponse> getEnabledCategories() {
+        List<ProductCategory> categories = productCategoryMapper.selectEnabledCategories();
+        return toResponses(categories);
+    }
+
+    private List<CategoryResponse> toResponses(List<ProductCategory> categories) {
         if (categories == null || categories.isEmpty()) {
             return Collections.emptyList();
         }

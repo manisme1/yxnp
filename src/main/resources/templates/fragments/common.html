@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>粤乡农品公共片段</title>
+</head>
+<body>
+
+<header th:fragment="siteHeader" class="site-header">
+    <div class="site-header-inner">
+        <a class="site-brand" th:href="@{/}" href="/">
+            <span class="site-brand-mark" aria-hidden="true">粤</span>
+            <span class="site-brand-text">
+                <strong>粤乡农品</strong>
+                <small>农产品供需对接管理系统</small>
+            </span>
+        </a>
+        <div class="site-account" data-auth-area>
+            <span class="site-guest-actions" data-guest-only>
+                <a class="site-link" th:href="@{/login}" href="/login">登录</a>
+                <a class="btn btn-primary site-register-link" th:href="@{/register}" href="/register">注册</a>
+            </span>
+            <span class="site-user" data-auth-only hidden>
+                <span id="current-user-name" data-current-user>已登录</span>
+            </span>
+            <a class="btn btn-primary site-role-link" data-auth-only data-role-link
+               th:href="@{/}" href="/" hidden>进入我的工作台</a>
+            <nav class="site-admin-links" data-auth-only data-admin-only
+                 aria-label="管理员快捷导航" hidden>
+                <a th:href="@{/admin/users}" href="/admin/users">用户管理</a>
+                <a th:href="@{/admin/orders}" href="/admin/orders">订单管理</a>
+                <a th:href="@{/admin/categories}" href="/admin/categories">分类管理</a>
+                <a th:href="@{/admin/supplies}" href="/admin/supplies">供应审核</a>
+                <a th:href="@{/admin/demands}" href="/admin/demands">需求审核</a>
+                <a th:href="@{/admin/statistics}" href="/admin/statistics">业务统计</a>
+            </nav>
+            <button class="site-logout" type="button" data-auth-only data-logout hidden>退出登录</button>
+        </div>
+    </div>
+</header>
+
+<nav th:fragment="adminNav" class="admin-identity" aria-label="管理员导航">
+    <span id="current-admin-name">管理员</span>
+    <a th:href="@{/admin/users}" href="/admin/users">用户管理</a>
+    <a th:href="@{/admin/orders}" href="/admin/orders">订单管理</a>
+    <a th:href="@{/admin/categories}" href="/admin/categories">分类管理</a>
+    <a th:href="@{/admin/supplies}" href="/admin/supplies">供应审核</a>
+    <a th:href="@{/admin/demands}" href="/admin/demands">需求审核</a>
+    <a th:href="@{/admin/statistics}" href="/admin/statistics">业务统计</a>
+    <a th:href="@{/}" href="/">返回首页</a>
+    <button type="button" class="nav-logout-button" data-logout>退出登录</button>
+</nav>
+
+<nav th:fragment="buyerNav" class="buyer-nav" aria-label="采购商导航">
+    <a th:href="@{/buyer}" href="/buyer">采购商首页</a>
+    <a th:href="@{/buyer/supplies}" href="/buyer/supplies">供应浏览</a>
+    <a th:href="@{/buyer/cart}" href="/buyer/cart">购物车</a>
+    <a th:href="@{/buyer/orders}" href="/buyer/orders">我的订单</a>
+    <a th:href="@{/buyer/messages}" href="/buyer/messages">咨询消息</a>
+    <a th:href="@{/buyer/demands}" href="/buyer/demands">采购需求</a>
+    <a th:href="@{/buyer/profile}" href="/buyer/profile">个人资料</a>
+</nav>
+
+<nav th:fragment="farmerNav" class="buyer-nav farmer-nav" aria-label="农户导航">
+    <a th:href="@{/farmer}" href="/farmer">农户首页</a>
+    <a th:href="@{/farmer/supplies}" href="/farmer/supplies">供应管理</a>
+    <a th:href="@{/farmer/orders}" href="/farmer/orders">订单管理</a>
+    <a th:href="@{/farmer/messages}" href="/farmer/messages">咨询消息</a>
+    <a th:href="@{/farmer/profile}" href="/farmer/profile">个人资料</a>
+</nav>
+
+<footer th:fragment="siteFooter" class="site-footer">
+    <p>粤乡农品 · 农产品供需对接管理系统</p>
+</footer>
+
+</body>
+</html>

@@ -3,35 +3,77 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>粤乡农品农产品供需对接管理系统</title>
+    <title>粤乡农品 - 农产品供需对接管理系统</title>
     <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
 </head>
-<body>
-<main class="page">
-    <p class="eyebrow">粤乡农品 · 基础环境</p>
-    <h1 th:text="${systemName}">粤乡农品农产品供需对接管理系统</h1>
+<body class="public-page home-page">
+<div th:replace="~{/fragments/common :: siteHeader}"></div>
 
-    <section class="status-card">
-        <p class="status-title" th:if="${databaseHealth.status == 'UP'}">系统基础环境运行正常</p>
-        <p class="status-title" th:if="${databaseHealth.status != 'UP'}">系统基础环境异常：数据库连接失败</p>
-        <dl class="status-list">
-            <div>
-                <dt>数据库</dt>
-                <dd th:text="${databaseHealth.database != null ? databaseHealth.database : '未连接'}">yxnp</dd>
-            </div>
-            <div>
-                <dt>MySQL 版本</dt>
-                <dd th:text="${databaseHealth.mysqlVersion != null ? databaseHealth.mysqlVersion : '未获取'}">5.7.33</dd>
-            </div>
-            <div>
-                <dt>业务表数量</dt>
-                <dd th:text="${databaseHealth.businessTableCount != null ? databaseHealth.businessTableCount : '未获取'}">7</dd>
-            </div>
-        </dl>
+<main class="home-shell">
+    <section class="home-hero" aria-labelledby="home-title">
+        <p class="eyebrow">连接乡村好物与真实需求</p>
+        <h1 id="home-title">粤乡农品</h1>
+        <p class="home-tagline">让农户的供应被看见，让采购商的需求有回应。</p>
+        <p class="home-description">
+            粤乡农品是一个面向农户和采购商的农产品供需对接管理系统，
+            提供供应信息、采购需求、购物车结算、订单履约和咨询沟通等基本业务功能。
+        </p>
+        <div class="home-actions">
+            <span class="home-guest-actions" data-guest-only>
+                <a class="btn btn-primary" th:href="@{/login}" href="/login">登录系统</a>
+                <a class="btn btn-secondary" th:href="@{/register}" href="/register">注册账号</a>
+            </span>
+            <span class="home-user-actions" data-auth-only hidden>
+                <span class="home-welcome">欢迎，<strong data-current-user>当前用户</strong></span>
+                <a class="btn btn-primary" data-role-link th:href="@{/}" href="/">进入我的工作台</a>
+            </span>
+        </div>
     </section>
 
-    <p class="hint">当前为第三阶段基础环境验证首页，暂不提供登录或业务功能。</p>
-    <p class="api-hint">数据库只读检查接口：<a href="/health/db">/health/db</a></p>
+    <section class="home-section" aria-labelledby="feature-title">
+        <div class="home-section-heading">
+            <p class="eyebrow">主要功能</p>
+            <h2 id="feature-title">从一个供应信息开始，完成一笔简单的交易</h2>
+        </div>
+        <div class="home-features">
+            <article class="home-feature-card">
+                <span class="home-feature-number">01</span>
+                <h3>农户发布供应</h3>
+                <p>维护农产品供应信息、库存和上下架状态，确认订单并安排发货。</p>
+            </article>
+            <article class="home-feature-card">
+                <span class="home-feature-number">02</span>
+                <h3>采购商选品下单</h3>
+                <p>浏览供应信息，加入购物车结算，查看订单并完成模拟支付和收货。</p>
+            </article>
+            <article class="home-feature-card">
+                <span class="home-feature-number">03</span>
+                <h3>供需双方沟通</h3>
+                <p>采购商发起咨询，农户回复并标记已读，让交易信息更清楚。</p>
+            </article>
+            <article class="home-feature-card">
+                <span class="home-feature-number">04</span>
+                <h3>管理员维护</h3>
+                <p>审核供应与采购需求，管理分类和用户，查看订单及基础业务统计。</p>
+            </article>
+        </div>
+    </section>
+
+    <section class="home-notes" aria-labelledby="role-entry-title">
+        <div>
+            <p class="eyebrow">开始使用</p>
+            <h2 id="role-entry-title">选择你的身份入口</h2>
+            <p>支持农户、采购商和管理员三类角色。登录后系统会带你进入对应的功能区域。</p>
+        </div>
+        <div class="home-role-list" aria-label="用户角色介绍">
+            <span>农户</span>
+            <span>采购商</span>
+            <span>管理员</span>
+        </div>
+    </section>
 </main>
+
+<div th:replace="~{/fragments/common :: siteFooter}"></div>
+<script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
 </body>
 </html>

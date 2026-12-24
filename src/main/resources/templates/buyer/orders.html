@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>我的订单 - 粤乡农品</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+    <link rel="stylesheet" th:href="@{/css/buyer.css}" href="/css/buyer.css">
+</head>
+<body class="buyer-page">
+<header th:replace="~{/fragments/common :: siteHeader}"></header>
+<main class="buyer-shell">
+    <div class="buyer-page-heading">
+        <div>
+            <p class="eyebrow">采购商工作台</p>
+            <h1>我的订单</h1>
+            <p class="buyer-subtitle">只显示当前登录采购商自己的订单。</p>
+        </div>
+        <a class="btn btn-secondary" th:href="@{/buyer/cart}" href="/buyer/cart">查看购物车</a>
+    </div>
+
+    <div th:replace="~{/fragments/common :: buyerNav}"></div>
+    <div id="page-message" class="form-message" role="status" aria-live="polite" hidden></div>
+
+    <section class="buyer-panel" aria-labelledby="order-filter-title">
+        <h2 id="order-filter-title">筛选订单</h2>
+        <form id="order-filter-form" class="filter-form">
+            <div class="form-field">
+                <label for="order-status-filter">订单状态</label>
+                <select id="order-status-filter" name="status">
+                    <option value="">全部状态</option>
+                    <option value="0">新建未支付</option>
+                    <option value="1">农户确认未支付</option>
+                    <option value="2">已支付</option>
+                    <option value="3">已发货</option>
+                    <option value="4">已收货</option>
+                </select>
+            </div>
+            <div class="form-field">
+                <label for="order-sort">时间排序</label>
+                <select id="order-sort" name="sort">
+                    <option value="newest">最新优先</option>
+                    <option value="oldest">最早优先</option>
+                </select>
+            </div>
+            <div class="filter-actions">
+                <button id="order-filter-submit" class="btn btn-primary" type="submit">查询</button>
+                <button id="order-filter-reset" class="btn btn-secondary" type="button">重置</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="buyer-panel" aria-labelledby="order-list-title">
+        <div class="section-heading">
+            <h2 id="order-list-title">订单列表</h2>
+            <span id="orders-total" class="section-note">共 0 笔</span>
+        </div>
+        <p id="orders-loading" class="loading-state">正在加载订单…</p>
+        <div id="orders-empty" class="empty-state" hidden>暂无符合条件的订单。</div>
+        <div id="order-list" class="order-list"></div>
+        <div id="orders-pagination" class="pagination"></div>
+    </section>
+</main>
+<footer th:replace="~{/fragments/common :: siteFooter}"></footer>
+<script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
+<script th:src="@{/js/buyer-common.js}" src="/js/buyer-common.js" defer></script>
+<script th:src="@{/js/buyer-orders.js}" src="/js/buyer-orders.js" defer></script>
+</body>
+</html>

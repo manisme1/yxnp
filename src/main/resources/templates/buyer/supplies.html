@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>供应浏览 - 粤乡农品</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+    <link rel="stylesheet" th:href="@{/css/buyer.css}" href="/css/buyer.css">
+</head>
+<body class="buyer-page">
+<header th:replace="~{/fragments/common :: siteHeader}"></header>
+<main class="buyer-shell">
+    <div class="buyer-page-heading">
+        <div>
+            <p class="eyebrow">采购商工作台</p>
+            <h1>供应浏览</h1>
+            <p class="buyer-subtitle">只展示当前可购买的农产品供应，价格和库存以服务端数据为准。</p>
+        </div>
+        <a class="btn btn-secondary" th:href="@{/buyer/cart}" href="/buyer/cart">查看购物车</a>
+    </div>
+
+    <div th:replace="~{/fragments/common :: buyerNav}"></div>
+    <div id="page-message" class="form-message" role="status" aria-live="polite" hidden></div>
+
+    <section class="buyer-panel" aria-labelledby="supply-filter-title">
+        <h2 id="supply-filter-title">筛选供应</h2>
+        <form id="supply-filter-form" class="filter-form">
+            <div class="form-field">
+                <label for="supply-keyword">商品关键词</label>
+                <input id="supply-keyword" name="keyword" type="search" maxlength="100"
+                       placeholder="例如：菠萝、大米">
+            </div>
+            <div class="form-field">
+                <label for="supply-category">农产品分类</label>
+                <select id="supply-category" name="categoryId">
+                    <option value="">全部分类</option>
+                </select>
+            </div>
+            <div class="form-field">
+                <label for="supply-sort">价格排序</label>
+                <select id="supply-sort" name="sortPrice">
+                    <option value="">默认排序</option>
+                    <option value="asc">价格从低到高</option>
+                    <option value="desc">价格从高到低</option>
+                </select>
+            </div>
+            <div class="filter-actions">
+                <button id="supply-filter-submit" class="btn btn-primary" type="submit">查询</button>
+                <button id="supply-filter-reset" class="btn btn-secondary" type="button">重置</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="buyer-panel" aria-labelledby="supply-list-title">
+        <div class="section-heading">
+            <h2 id="supply-list-title">可购买供应</h2>
+            <span id="supply-total" class="section-note">共 0 条</span>
+        </div>
+        <p id="supply-loading" class="loading-state">正在加载供应信息…</p>
+        <div id="supply-empty" class="empty-state" hidden>没有找到符合条件的供应信息，请调整筛选条件后重试。</div>
+        <div id="supply-list" class="supply-grid"></div>
+        <div id="supply-pagination" class="pagination"></div>
+    </section>
+</main>
+<footer th:replace="~{/fragments/common :: siteFooter}"></footer>
+<script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
+<script th:src="@{/js/buyer-common.js}" src="/js/buyer-common.js" defer></script>
+<script th:src="@{/js/buyer-supplies.js}" src="/js/buyer-supplies.js" defer></script>
+</body>
+</html>

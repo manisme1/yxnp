@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>采购需求 - 粤乡农品</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+    <link rel="stylesheet" th:href="@{/css/buyer.css}" href="/css/buyer.css">
+</head>
+<body class="buyer-page">
+<header th:replace="~{/fragments/common :: siteHeader}"></header>
+<main class="buyer-shell">
+    <div class="buyer-page-heading">
+        <div>
+            <p class="eyebrow">采购商工作台</p>
+            <h1>采购需求</h1>
+            <p class="buyer-subtitle">发布自己的采购需求，查看审核状态；待审核需求可以修改或撤回。</p>
+        </div>
+        <a class="btn btn-secondary" th:href="@{/buyer/supplies}" href="/buyer/supplies">浏览供应</a>
+    </div>
+
+    <div th:replace="~{/fragments/common :: buyerNav}"></div>
+    <div id="page-message" class="form-message" role="status" aria-live="polite" hidden></div>
+
+    <section class="buyer-panel" aria-labelledby="demand-form-title">
+        <h2 id="demand-form-title">发布采购需求</h2>
+        <form id="demand-form" class="form-grid">
+            <div class="form-field">
+                <label for="demand-category">农产品分类</label>
+                <select id="demand-category" name="categoryId" required>
+                    <option value="">请选择分类</option>
+                </select>
+            </div>
+            <div class="form-field">
+                <label for="demand-title">需求标题</label>
+                <input id="demand-title" name="title" type="text" maxlength="100" required>
+            </div>
+            <div class="form-field form-field-full">
+                <label for="demand-description">需求说明</label>
+                <textarea id="demand-description" name="description" rows="3"></textarea>
+            </div>
+            <div class="form-field">
+                <label for="demand-quantity">采购数量</label>
+                <input id="demand-quantity" name="quantity" type="number"
+                       min="0.01" step="0.01" required>
+            </div>
+            <div class="form-field">
+                <label for="demand-expected-price">期望单价</label>
+                <input id="demand-expected-price" name="expectedPrice" type="number"
+                       min="0.01" step="0.01" required>
+            </div>
+            <div class="form-field">
+                <label for="demand-delivery-address">交付地址</label>
+                <input id="demand-delivery-address" name="deliveryAddress" type="text" maxlength="255">
+            </div>
+            <div class="form-field">
+                <label for="demand-deadline">期望交付日期</label>
+                <input id="demand-deadline" name="deadline" type="date">
+            </div>
+            <div class="form-actions form-field-full">
+                <button id="demand-submit" class="btn btn-primary" type="submit">发布需求</button>
+                <button id="demand-cancel-edit" class="btn btn-secondary" type="button" hidden>取消修改</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="buyer-panel" aria-labelledby="demand-list-title">
+        <div class="section-heading">
+            <h2 id="demand-list-title">我的采购需求</h2>
+            <span id="demands-total" class="section-note">共 0 条</span>
+        </div>
+        <form id="demand-filter-form" class="filter-form">
+            <div class="form-field">
+                <label for="demand-status-filter">审核状态</label>
+                <select id="demand-status-filter" name="auditStatus">
+                    <option value="">全部状态</option>
+                    <option value="0">待审核</option>
+                    <option value="1">已通过</option>
+                    <option value="2">已拒绝</option>
+                </select>
+            </div>
+            <div class="filter-actions">
+                <button id="demand-filter-submit" class="btn btn-primary" type="submit">筛选</button>
+            </div>
+        </form>
+        <p id="demands-loading" class="loading-state">正在加载采购需求…</p>
+        <div id="demands-empty" class="empty-state" hidden>暂无采购需求。</div>
+        <div id="demand-list" class="demand-list"></div>
+        <div id="demands-pagination" class="pagination"></div>
+    </section>
+</main>
+<footer th:replace="~{/fragments/common :: siteFooter}"></footer>
+<script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
+<script th:src="@{/js/buyer-common.js}" src="/js/buyer-common.js" defer></script>
+<script th:src="@{/js/buyer-demands.js}" src="/js/buyer-demands.js" defer></script>
+</body>
+</html>

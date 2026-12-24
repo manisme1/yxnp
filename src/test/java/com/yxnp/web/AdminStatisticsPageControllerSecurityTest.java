@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
@@ -74,16 +74,16 @@ class AdminStatisticsPageControllerSecurityTest {
     }
 
     @Test
-    void adminPageRejectsAnonymousBuyerAndFarmer() throws Exception {
+    void adminPageRedirectsAnonymousToLoginAndNonAdminToForbidden() throws Exception {
         mockMvc.perform(get("/admin/statistics"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
         mockMvc.perform(get("/admin/statistics").session(sessionWithUser(4L)))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/forbidden"));
         mockMvc.perform(get("/admin/statistics").session(sessionWithUser(2L)))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/forbidden"));
     }
 
     @Test
@@ -134,14 +134,24 @@ class AdminStatisticsPageControllerSecurityTest {
     }
 
     @Test
-    void existingAdminPagesExposeStatisticsNavigationEntry() throws Exception {
+    void existingAdminPagesShareCommonAdminNavigation() throws Exception {
         String users = readResource("templates/admin/users.html");
         String orders = readResource("templates/admin/orders.html");
+        String adminStatistics = readResource("templates/admin/statistics.html");
+        String fragment = readResource("templates/fragments/common.html");
 
-        assertThat(users).contains(
-                "th:href=\"@{/admin/statistics}\" href=\"/admin/statistics\"", "业务统计");
-        assertThat(orders).contains(
-                "th:href=\"@{/admin/statistics}\" href=\"/admin/statistics\"", "业务统计");
+        assertThat(fragment).contains("th:fragment=\"adminNav\"", "id=\"current-admin-name\"",
+                "th:href=\"@{/admin/users}\" href=\"/admin/users\"",
+                "th:href=\"@{/admin/orders}\" href=\"/admin/orders\"",
+                "th:href=\"@{/admin/statistics}\" href=\"/admin/statistics\"",
+                "data-logout", "退出登录");
+        for (String html : new String[]{users, orders, adminStatistics}) {
+            assertThat(html).contains("th:replace=\"~{/fragments/common :: adminNav}\"",
+                    "/js/common.js");
+        }
+        assertThat(users).contains("/js/admin-users.js");
+        assertThat(orders).contains("/js/admin-orders.js");
+        assertThat(adminStatistics).contains("/js/admin-statistics.js");
     }
 
     private MockHttpSession sessionWithUser(Long userId) {

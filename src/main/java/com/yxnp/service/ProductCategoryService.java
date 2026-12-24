@@ -13,6 +13,8 @@ public interface ProductCategoryService {
 
     List<CategoryResponse> getCategories();
 
+    List<CategoryResponse> getEnabledCategories();
+
     CategoryResponse createCategory(CategoryCreateRequest request);
 
     CategoryResponse updateCategory(Long categoryId, CategoryUpdateRequest request);

@@ -6,6 +6,7 @@
     <title>用户管理 - 粤乡农品</title>
     <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
     <link rel="stylesheet" th:href="@{/css/admin-users.css}" href="/css/admin-users.css">
+    <script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
 </head>
 <body class="admin-page">
 <main class="admin-shell">
@@ -15,12 +16,7 @@
             <h1>用户管理</h1>
             <p class="admin-subtitle">查看平台用户资料，并按需启用或禁用普通用户账号。</p>
         </div>
-        <div class="admin-identity">
-            <span id="current-admin-name">管理员</span>
-            <a th:href="@{/admin/statistics}" href="/admin/statistics">业务统计</a>
-            <a th:href="@{/admin/orders}" href="/admin/orders">订单管理</a>
-            <a th:href="@{/}" href="/">返回首页</a>
-        </div>
+        <div th:replace="~{/fragments/common :: adminNav}"></div>
     </header>
 
     <noscript>

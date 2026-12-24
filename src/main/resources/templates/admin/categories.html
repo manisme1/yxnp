@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>分类管理 - 粤乡农品</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+    <link rel="stylesheet" th:href="@{/css/admin-users.css}" href="/css/admin-users.css">
+    <link rel="stylesheet" th:href="@{/css/admin-business.css}" href="/css/admin-business.css">
+    <script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
+</head>
+<body class="admin-page admin-business-page">
+<main class="admin-shell admin-business-shell">
+    <header class="admin-header">
+        <div>
+            <p class="eyebrow">粤乡农品 · 管理员工作台</p>
+            <h1>分类管理</h1>
+            <p class="admin-subtitle">维护农产品分类名称、说明和排序。停用分类不会删除已有业务数据。</p>
+        </div>
+        <div th:replace="~{/fragments/common :: adminNav}"></div>
+    </header>
+
+    <noscript>
+        <p class="notice error">本页面需要启用 JavaScript 才能使用分类管理功能。</p>
+    </noscript>
+
+    <div id="page-message" class="notice" role="status" aria-live="polite" hidden></div>
+
+    <section class="admin-card" aria-labelledby="category-filter-title">
+        <div class="business-toolbar">
+            <div>
+                <h2 id="category-filter-title">查找分类</h2>
+                <p class="table-hint">可按启用状态和名称关键词筛选当前分类列表。</p>
+            </div>
+            <button id="category-add-button" class="btn btn-primary" type="button">新增分类</button>
+        </div>
+        <form id="category-filter-form" class="filter-form business-filter-form" novalidate>
+            <label class="filter-field" for="category-status-filter">
+                <span>启用状态</span>
+                <select id="category-status-filter">
+                    <option value="">全部状态</option>
+                    <option value="1">启用</option>
+                    <option value="0">停用</option>
+                </select>
+            </label>
+            <label class="filter-field" for="category-keyword-filter">
+                <span>名称关键词</span>
+                <input id="category-keyword-filter" type="search" maxlength="50"
+                       placeholder="输入分类名称或说明">
+            </label>
+            <div class="filter-actions">
+                <button class="btn btn-primary" type="submit">筛选</button>
+                <button id="category-filter-reset" class="btn btn-secondary" type="button">重置</button>
+                <button id="category-refresh-button" class="btn btn-secondary" type="button">刷新</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="admin-card table-card" aria-labelledby="category-list-title">
+        <div class="table-heading">
+            <div>
+                <h2 id="category-list-title">分类列表</h2>
+                <p id="category-list-summary" class="table-hint">正在加载分类…</p>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table class="user-table business-table">
+                <thead>
+                <tr>
+                    <th scope="col">排序</th>
+                    <th scope="col">分类名称</th>
+                    <th scope="col">分类说明</th>
+                    <th scope="col">状态</th>
+                    <th scope="col">创建时间</th>
+                    <th scope="col">操作</th>
+                </tr>
+                </thead>
+                <tbody id="category-table-body">
+                <tr><td colspan="6" class="table-empty">正在加载分类…</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="table-hint">分类不提供物理删除。停用后，农户发布供应和采购商发布需求时不再出现该分类。</p>
+    </section>
+
+    <dialog id="category-dialog" class="detail-dialog business-dialog">
+        <form id="category-form" novalidate>
+            <div class="detail-heading">
+                <h2 id="category-dialog-title">新增分类</h2>
+            </div>
+            <p id="category-dialog-hint" class="dialog-hint">新增分类保存后默认为启用状态。</p>
+            <label class="form-field" for="category-name">
+                <span>分类名称 <em aria-hidden="true">*</em></span>
+                <input id="category-name" name="categoryName" type="text" maxlength="50"
+                       required placeholder="例如：新鲜水果">
+            </label>
+            <label class="form-field" for="category-sort-order">
+                <span>排序值 <em aria-hidden="true">*</em></span>
+                <input id="category-sort-order" name="sortOrder" type="number" min="0"
+                       step="1" value="0" required>
+                <small class="cell-note">数值越小显示越靠前。</small>
+            </label>
+            <label class="form-field" for="category-description">
+                <span>分类说明</span>
+                <textarea id="category-description" name="description" rows="3"
+                          maxlength="255" placeholder="可选，说明该分类包含的农产品"></textarea>
+            </label>
+            <p id="category-form-error" class="notice error" role="alert" hidden></p>
+            <div class="business-dialog-actions">
+                <button id="category-form-cancel" class="btn btn-secondary" type="button">取消</button>
+                <button id="category-form-submit" class="btn btn-primary" type="submit">保存分类</button>
+            </div>
+        </form>
+    </dialog>
+
+    <script th:src="@{/js/admin-business-common.js}" src="/js/admin-business-common.js" defer></script>
+    <script th:src="@{/js/admin-categories.js}" src="/js/admin-categories.js" defer></script>
+</main>
+</body>
+</html>
