@@ -1,0 +1,196 @@
+/* 管理员业务统计页面样式，依赖现有 app.css 与 admin-users.css。 */
+.statistics-shell {
+    max-width: 1220px;
+}
+
+.statistics-intro {
+    margin-top: 0;
+}
+
+.statistics-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    flex-wrap: wrap;
+}
+
+.statistics-heading h2 {
+    margin-bottom: 8px;
+}
+
+.statistics-note,
+.stat-group-note,
+.status-note {
+    margin: 0;
+    color: #5d7a68;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.statistics-intro .notice {
+    margin-top: 14px;
+}
+
+.stat-group {
+    margin-top: 18px;
+}
+
+.stat-group-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 18px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.stat-group-heading h2 {
+    margin: 0;
+}
+
+.statistics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 16px;
+}
+
+.statistics-grid-order {
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.stat-card {
+    min-width: 0;
+    padding: 18px 20px;
+    border: 1px solid #d4e7da;
+    border-radius: 14px;
+    background: linear-gradient(145deg, #fbfdfb 0%, #f2faf4 100%);
+}
+
+.stat-label {
+    margin: 0;
+    color: #446653;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.stat-value {
+    margin: 8px 0 5px;
+    color: #1c7049;
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.stat-value-amount {
+    font-size: 28px;
+}
+
+.stat-hint {
+    margin: 0;
+    color: #6b8375;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.status-block {
+    margin-top: 22px;
+    padding-top: 20px;
+    border-top: 1px dashed #c9e0d0;
+}
+
+.status-block h3 {
+    margin: 0 0 5px;
+    color: #1e6040;
+    font-size: 17px;
+}
+
+.status-note {
+    margin-bottom: 12px;
+}
+
+.status-table-wrap {
+    overflow-x: auto;
+    border: 1px solid #d4e7da;
+    border-radius: 12px;
+}
+
+.status-table {
+    width: 100%;
+    min-width: 320px;
+    border-collapse: collapse;
+    color: #2f503d;
+    font-size: 14px;
+}
+
+.status-table th,
+.status-table td {
+    padding: 12px 16px;
+    text-align: left;
+    border-bottom: 1px solid #e2eee6;
+}
+
+.status-table th {
+    background: #f2faf4;
+    color: #3e6550;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.status-table th:last-child,
+.status-table td:last-child {
+    text-align: right;
+}
+
+.status-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.status-table tbody tr:hover {
+    background: #f7fcf8;
+}
+
+.status-name {
+    color: #274c38;
+    font-weight: 600;
+}
+
+.status-code {
+    margin-left: 8px;
+    color: #6b8375;
+    font-size: 12px;
+}
+
+.status-count {
+    color: #1c7049;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.statistics-footnote {
+    margin: 14px 2px 0;
+    color: #6b8375;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+@media (max-width: 640px) {
+    .statistics-heading {
+        align-items: flex-start;
+    }
+
+    .stat-value {
+        font-size: 28px;
+    }
+
+    .stat-value-amount {
+        font-size: 24px;
+    }
+
+    .status-table th,
+    .status-table td {
+        padding: 11px 12px;
+    }
+}

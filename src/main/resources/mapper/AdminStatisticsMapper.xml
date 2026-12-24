@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yxnp.mapper.AdminStatisticsMapper">
+
+    <resultMap id="userStatisticsMap" type="com.yxnp.dto.AdminUserStatistics">
+        <result property="userTotal" column="user_total"/>
+        <result property="farmerTotal" column="farmer_total"/>
+        <result property="buyerTotal" column="buyer_total"/>
+    </resultMap>
+
+    <resultMap id="orderStatisticsMap" type="com.yxnp.dto.AdminOrderStatistics">
+        <result property="orderTotal" column="order_total"/>
+        <result property="totalOrderAmount" column="total_order_amount"/>
+    </resultMap>
+
+    <resultMap id="orderStatusCountMap" type="com.yxnp.dto.AdminOrderStatusCount">
+        <result property="status" column="status"/>
+        <result property="orderCount" column="order_count"/>
+    </resultMap>
+
+    <select id="selectUserStatistics" resultMap="userStatisticsMap">
+        SELECT COUNT(*) AS user_total,
+               COUNT(CASE WHEN role = 1 THEN 1 END) AS farmer_total,
+               COUNT(CASE WHEN role = 2 THEN 1 END) AS buyer_total
+        FROM sys_user
+    </select>
+
+    <select id="countSupplyInfo" resultType="long">
+        SELECT COUNT(*)
+        FROM supply_info
+    </select>
+
+    <select id="countPurchaseDemand" resultType="long">
+        SELECT COUNT(*)
+        FROM purchase_demand
+    </select>
+
+    <select id="selectOrderStatistics" resultMap="orderStatisticsMap">
+        SELECT COUNT(*) AS order_total,
+               COALESCE(SUM(order_amount), 0) AS total_order_amount
+        FROM virtual_order
+    </select>
+
+    <select id="selectOrderStatusDistribution" resultMap="orderStatusCountMap">
+        SELECT order_status AS status,
+               COUNT(*) AS order_count
+        FROM virtual_order
+        GROUP BY order_status
+        ORDER BY order_status
+    </select>
+
+</mapper>

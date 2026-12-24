@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>业务统计 - 粤乡农品</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+    <link rel="stylesheet" th:href="@{/css/admin-users.css}" href="/css/admin-users.css">
+    <link rel="stylesheet" th:href="@{/css/admin-statistics.css}" href="/css/admin-statistics.css">
+</head>
+<body class="admin-page statistics-page">
+<main class="admin-shell statistics-shell">
+    <header class="admin-header">
+        <div>
+            <p class="eyebrow">粤乡农品 · 管理员工作台</p>
+            <h1>业务统计</h1>
+            <p class="admin-subtitle">查看平台用户、供应信息、采购需求和订单的汇总数据。</p>
+        </div>
+        <div class="admin-identity">
+            <span id="current-admin-name">管理员</span>
+            <a th:href="@{/admin/users}" href="/admin/users">用户管理</a>
+            <a th:href="@{/admin/orders}" href="/admin/orders">订单管理</a>
+            <a th:href="@{/}" href="/">返回首页</a>
+        </div>
+    </header>
+
+    <noscript>
+        <p class="notice error">本页面需要启用 JavaScript 才能加载统计数据。</p>
+    </noscript>
+
+    <section class="admin-card statistics-intro" aria-labelledby="statistics-title">
+        <div class="statistics-heading">
+            <div>
+                <h2 id="statistics-title">管理员业务统计总览</h2>
+                <p class="statistics-note">统计覆盖完整业务表，不按列表筛选条件或分页范围计算。</p>
+            </div>
+            <button id="refresh-button" class="btn btn-primary" type="button">刷新统计</button>
+        </div>
+        <div id="message" class="notice" role="status" aria-live="polite" hidden></div>
+    </section>
+
+    <div id="statistics-content">
+        <section class="admin-card stat-group" aria-labelledby="user-statistics-title">
+            <div class="stat-group-heading">
+                <h2 id="user-statistics-title">用户统计</h2>
+                <p class="stat-group-note">按全部账号和角色汇总。</p>
+            </div>
+            <div class="statistics-grid">
+                <article class="stat-card">
+                    <p class="stat-label">用户总数</p>
+                    <p id="user-total" class="stat-value">—</p>
+                    <p class="stat-hint">全部角色账号</p>
+                </article>
+                <article class="stat-card">
+                    <p class="stat-label">农户数量</p>
+                    <p id="farmer-total" class="stat-value">—</p>
+                    <p class="stat-hint">角色：农户</p>
+                </article>
+                <article class="stat-card">
+                    <p class="stat-label">采购商数量</p>
+                    <p id="buyer-total" class="stat-value">—</p>
+                    <p class="stat-hint">角色：采购商</p>
+                </article>
+            </div>
+        </section>
+
+        <section class="admin-card stat-group" aria-labelledby="supply-statistics-title">
+            <div class="stat-group-heading">
+                <h2 id="supply-statistics-title">供应与需求</h2>
+                <p class="stat-group-note">展示全部供应信息和采购需求记录。</p>
+            </div>
+            <div class="statistics-grid">
+                <article class="stat-card">
+                    <p class="stat-label">供应信息总数</p>
+                    <p id="supply-total" class="stat-value">—</p>
+                    <p class="stat-hint">全部供应记录</p>
+                </article>
+                <article class="stat-card">
+                    <p class="stat-label">采购需求总数</p>
+                    <p id="demand-total" class="stat-value">—</p>
+                    <p class="stat-hint">全部需求记录</p>
+                </article>
+            </div>
+        </section>
+
+        <section class="admin-card stat-group" aria-labelledby="order-statistics-title">
+            <div class="stat-group-heading">
+                <h2 id="order-statistics-title">订单统计</h2>
+                <p class="stat-group-note">订单金额按订单创建金额汇总。</p>
+            </div>
+            <div class="statistics-grid statistics-grid-order">
+                <article class="stat-card">
+                    <p class="stat-label">订单总数</p>
+                    <p id="order-total" class="stat-value">—</p>
+                    <p class="stat-hint">全部订单</p>
+                </article>
+                <article class="stat-card stat-card-amount">
+                    <p class="stat-label">全部订单金额</p>
+                    <p id="total-order-amount" class="stat-value stat-value-amount">—</p>
+                    <p class="stat-hint">包含未支付订单，不代表已收款金额</p>
+                </article>
+            </div>
+
+            <div class="status-block">
+                <h3>订单状态分布</h3>
+                <p class="status-note">固定展示全部五种订单状态；没有订单的状态显示为 0。</p>
+                <div class="status-table-wrap">
+                    <table class="status-table">
+                        <caption class="sr-only">订单状态及对应订单数量</caption>
+                        <thead>
+                        <tr>
+                            <th scope="col">订单状态</th>
+                            <th scope="col">订单数量</th>
+                        </tr>
+                        </thead>
+                        <tbody id="order-status-body">
+                        <tr>
+                            <td colspan="2" class="table-empty">正在加载统计数据…</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <p class="statistics-footnote">
+            “全部订单金额”统计所有订单的订单金额合计，包含未支付订单，不是平台已收款或营业收入。
+        </p>
+    </div>
+
+    <script th:src="@{/js/admin-statistics.js}" src="/js/admin-statistics.js" defer></script>
+</main>
+</body>
+</html>
