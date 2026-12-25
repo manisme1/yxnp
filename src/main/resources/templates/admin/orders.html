@@ -7,9 +7,14 @@
     <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
     <link rel="stylesheet" th:href="@{/css/admin-users.css}" href="/css/admin-users.css">
     <link rel="stylesheet" th:href="@{/css/admin-orders.css}" href="/css/admin-orders.css">
+    <link rel="stylesheet" th:href="@{/css/admin-layout.css}" href="/css/admin-layout.css">
     <script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
 </head>
 <body class="admin-page">
+<div class="admin-layout">
+<aside th:replace="~{/fragments/admin-layout :: sidebar('orders')}"></aside>
+<div class="admin-main">
+<header th:replace="~{/fragments/admin-layout :: topbar('订单管理')}"></header>
 <main class="admin-shell order-shell">
     <header class="admin-header">
         <div>
@@ -17,7 +22,6 @@
             <h1>订单管理</h1>
             <p class="admin-subtitle">按交易双方、支付状态和创建日期查询订单，以只读方式查看平台订单信息。</p>
         </div>
-        <div th:replace="~{/fragments/common :: adminNav}"></div>
     </header>
 
     <noscript>
@@ -124,6 +128,8 @@
         </div>
     </section>
 </main>
+</div>
+</div>
 
 <dialog id="order-detail-dialog" class="detail-dialog order-detail-dialog"
         aria-labelledby="detail-title">

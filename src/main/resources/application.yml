@@ -40,6 +40,14 @@ spring:
       static-locations: classpath:/static/
   mvc:
     dispatch-options-request: true
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 3MB
+
+yxnp:
+  upload:
+    dir: uploads
 
 mybatis:
   mapper-locations: classpath*:mapper/**/*.xml

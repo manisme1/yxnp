@@ -151,24 +151,7 @@
         container.appendChild(next);
     }
 
-    function supplyImage(url, alt) {
-        var wrapper = element('div', 'supply-image-wrap');
-        if (url) {
-            var image = document.createElement('img');
-            image.src = url;
-            image.alt = alt || '供应商品图片';
-            image.addEventListener('error', function () {
-                wrapper.textContent = '';
-                wrapper.appendChild(element('span', 'supply-image-placeholder', '暂无图片'));
-            });
-            wrapper.appendChild(image);
-        } else {
-            wrapper.appendChild(element('span', 'supply-image-placeholder', '暂无图片'));
-        }
-        return wrapper;
-    }
-
-    function fillDetailImage(container, url, alt) {
+    function renderImage(container, url, alt) {
         container.textContent = '';
         if (url) {
             var image = document.createElement('img');
@@ -182,6 +165,16 @@
         } else {
             container.appendChild(element('span', 'supply-image-placeholder', '暂无图片'));
         }
+    }
+
+    function supplyImage(url, alt) {
+        var wrapper = element('div', 'supply-image-wrap');
+        renderImage(wrapper, url, alt);
+        return wrapper;
+    }
+
+    function fillDetailImage(container, url, alt) {
+        renderImage(container, url, alt);
     }
 
     function populateCategorySelect(select, categories, placeholder) {

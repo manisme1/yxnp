@@ -6,9 +6,14 @@
     <title>用户管理 - 粤乡农品</title>
     <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
     <link rel="stylesheet" th:href="@{/css/admin-users.css}" href="/css/admin-users.css">
+    <link rel="stylesheet" th:href="@{/css/admin-layout.css}" href="/css/admin-layout.css">
     <script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
 </head>
 <body class="admin-page">
+<div class="admin-layout">
+<aside th:replace="~{/fragments/admin-layout :: sidebar('users')}"></aside>
+<div class="admin-main">
+<header th:replace="~{/fragments/admin-layout :: topbar('用户管理')}"></header>
 <main class="admin-shell">
     <header class="admin-header">
         <div>
@@ -16,7 +21,6 @@
             <h1>用户管理</h1>
             <p class="admin-subtitle">查看平台用户资料，并按需启用或禁用普通用户账号。</p>
         </div>
-        <div th:replace="~{/fragments/common :: adminNav}"></div>
     </header>
 
     <noscript>
@@ -93,6 +97,8 @@
         </div>
     </section>
 </main>
+</div>
+</div>
 
 <dialog id="user-detail-dialog" class="detail-dialog" aria-labelledby="detail-title">
     <div class="detail-heading">

@@ -6,10 +6,15 @@
     <title>采购需求 - 粤乡农品</title>
     <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
     <link rel="stylesheet" th:href="@{/css/buyer.css}" href="/css/buyer.css">
+    <link rel="stylesheet" th:href="@{/css/portal-layout.css}" href="/css/portal-layout.css">
+    <link rel="stylesheet" th:href="@{/css/buyer-layout.css}" href="/css/buyer-layout.css">
 </head>
 <body class="buyer-page">
-<header th:replace="~{/fragments/common :: siteHeader}"></header>
-<main class="buyer-shell">
+<div class="portal-layout buyer-portal">
+    <aside th:replace="~{/fragments/buyer-layout :: sidebar('demands')}"></aside>
+    <div class="portal-main">
+        <header th:replace="~{/fragments/buyer-layout :: topbar('采购需求')}"></header>
+        <main class="buyer-shell portal-content">
     <div class="buyer-page-heading">
         <div>
             <p class="eyebrow">采购商工作台</p>
@@ -19,7 +24,6 @@
         <a class="btn btn-secondary" th:href="@{/buyer/supplies}" href="/buyer/supplies">浏览供应</a>
     </div>
 
-    <div th:replace="~{/fragments/common :: buyerNav}"></div>
     <div id="page-message" class="form-message" role="status" aria-live="polite" hidden></div>
 
     <section class="buyer-panel" aria-labelledby="demand-form-title">
@@ -85,11 +89,12 @@
         </form>
         <p id="demands-loading" class="loading-state">正在加载采购需求…</p>
         <div id="demands-empty" class="empty-state" hidden>暂无采购需求。</div>
-        <div id="demand-list" class="demand-list"></div>
+        <div id="demand-list" class="demand-list buyer-demand-list"></div>
         <div id="demands-pagination" class="pagination"></div>
     </section>
-</main>
-<footer th:replace="~{/fragments/common :: siteFooter}"></footer>
+        </main>
+    </div>
+</div>
 <script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
 <script th:src="@{/js/buyer-common.js}" src="/js/buyer-common.js" defer></script>
 <script th:src="@{/js/buyer-demands.js}" src="/js/buyer-demands.js" defer></script>

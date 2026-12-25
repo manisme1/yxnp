@@ -134,24 +134,38 @@ class AdminStatisticsPageControllerSecurityTest {
     }
 
     @Test
-    void existingAdminPagesShareCommonAdminNavigation() throws Exception {
+    void existingAdminPagesShareUnifiedAdminLayout() throws Exception {
         String users = readResource("templates/admin/users.html");
         String orders = readResource("templates/admin/orders.html");
         String adminStatistics = readResource("templates/admin/statistics.html");
-        String fragment = readResource("templates/fragments/common.html");
+        String layout = readResource("templates/fragments/admin-layout.html");
 
-        assertThat(fragment).contains("th:fragment=\"adminNav\"", "id=\"current-admin-name\"",
+        assertThat(layout).contains("th:fragment=\"sidebar(activeNav)\"",
+                "th:fragment=\"topbar(pageTitle)\"", "id=\"current-admin-name\"",
+                "data-logout", "退出登录",
+                "th:href=\"@{/admin}\" href=\"/admin\"",
                 "th:href=\"@{/admin/users}\" href=\"/admin/users\"",
                 "th:href=\"@{/admin/orders}\" href=\"/admin/orders\"",
+                "th:href=\"@{/admin/categories}\" href=\"/admin/categories\"",
+                "th:href=\"@{/admin/supplies}\" href=\"/admin/supplies\"",
+                "th:href=\"@{/admin/demands}\" href=\"/admin/demands\"",
                 "th:href=\"@{/admin/statistics}\" href=\"/admin/statistics\"",
-                "data-logout", "退出登录");
-        for (String html : new String[]{users, orders, adminStatistics}) {
-            assertThat(html).contains("th:replace=\"~{/fragments/common :: adminNav}\"",
-                    "/js/common.js");
+                "th:href=\"@{/}\" href=\"/\"");
+        String[][] pages = {
+                {users, "users", "/js/admin-users.js", "/css/admin-users.css"},
+                {orders, "orders", "/js/admin-orders.js", "/css/admin-orders.css"},
+                {adminStatistics, "statistics", "/js/admin-statistics.js",
+                        "/css/admin-statistics.css"}
+        };
+        for (String[] page : pages) {
+            assertThat(page[0]).contains(
+                    "th:replace=\"~{/fragments/admin-layout :: sidebar('" + page[1] + "')}\"",
+                    "th:replace=\"~{/fragments/admin-layout :: topbar(",
+                    "/css/admin-layout.css", page[3], page[2], "/js/common.js");
+            assertThat(page[0]).doesNotContain("fragments/common :: adminNav");
         }
-        assertThat(users).contains("/js/admin-users.js");
-        assertThat(orders).contains("/js/admin-orders.js");
-        assertThat(adminStatistics).contains("/js/admin-statistics.js");
+        assertThat(readResource("static/css/admin-layout.css")).contains(".admin-sidebar",
+                "@media (max-width: 960px)", "overflow-x: auto", ".admin-nav-link.is-active");
     }
 
     private MockHttpSession sessionWithUser(Long userId) {

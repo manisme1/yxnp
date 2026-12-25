@@ -6,10 +6,15 @@
     <title>采购商工作台 - 粤乡农品</title>
     <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
     <link rel="stylesheet" th:href="@{/css/buyer.css}" href="/css/buyer.css">
+    <link rel="stylesheet" th:href="@{/css/portal-layout.css}" href="/css/portal-layout.css">
+    <link rel="stylesheet" th:href="@{/css/buyer-layout.css}" href="/css/buyer-layout.css">
 </head>
-<body class="buyer-page">
-<header th:replace="~{/fragments/common :: siteHeader}"></header>
-<main class="buyer-shell">
+<body class="buyer-page buyer-portal-dashboard">
+<div class="portal-layout buyer-portal">
+    <aside th:replace="~{/fragments/buyer-layout :: sidebar('dashboard')}"></aside>
+    <div class="portal-main">
+        <header th:replace="~{/fragments/buyer-layout :: topbar('工作台')}"></header>
+        <main class="buyer-shell portal-content">
     <section class="buyer-hero">
         <p class="eyebrow">采购商工作台</p>
         <h1>欢迎进入粤乡农品采购专区</h1>
@@ -23,7 +28,47 @@
         </div>
     </section>
 
-    <div th:replace="~{/fragments/common :: buyerNav}"></div>
+    <div id="page-message" class="form-message" role="status" aria-live="polite" hidden></div>
+
+    <section class="buyer-panel" aria-labelledby="overview-title">
+        <div class="section-heading">
+            <h2 id="overview-title">业务概览</h2>
+            <button id="buyer-overview-refresh" class="btn btn-secondary" type="button">刷新概览</button>
+        </div>
+        <p id="buyer-overview-loading" class="loading-state">正在加载业务概览…</p>
+        <div class="buyer-overview-grid">
+            <article class="buyer-overview-card">
+                <p class="buyer-overview-label">可购买商品总数</p>
+                <p id="buyer-overview-supply-total" class="buyer-overview-value" data-state="unavailable">—</p>
+                <p class="buyer-overview-note">当前可浏览的已上架供应</p>
+            </article>
+            <article class="buyer-overview-card">
+                <p class="buyer-overview-label">购物车有效商品行数</p>
+                <p id="buyer-overview-cart-items" class="buyer-overview-value" data-state="unavailable">—</p>
+                <p class="buyer-overview-note">购物车中当前可购买的商品行</p>
+            </article>
+            <article class="buyer-overview-card">
+                <p class="buyer-overview-label">我的订单总数</p>
+                <p id="buyer-overview-order-total" class="buyer-overview-value" data-state="unavailable">—</p>
+                <p class="buyer-overview-note">当前账号的全部订单</p>
+            </article>
+            <article class="buyer-overview-card">
+                <p class="buyer-overview-label">我的采购需求总数</p>
+                <p id="buyer-overview-demand-total" class="buyer-overview-value" data-state="unavailable">—</p>
+                <p class="buyer-overview-note">我发布的全部采购需求</p>
+            </article>
+            <article class="buyer-overview-card">
+                <p class="buyer-overview-label">待审核采购需求</p>
+                <p id="buyer-overview-demand-pending" class="buyer-overview-value" data-state="unavailable">—</p>
+                <p class="buyer-overview-note">审核状态为待审核的采购需求</p>
+            </article>
+            <article class="buyer-overview-card">
+                <p class="buyer-overview-label">我的咨询消息总数</p>
+                <p id="buyer-overview-message-total" class="buyer-overview-value" data-state="unavailable">—</p>
+                <p class="buyer-overview-note">我发出的全部咨询记录</p>
+            </article>
+        </div>
+    </section>
 
     <section class="buyer-panel">
         <h2>采购流程</h2>
@@ -62,8 +107,11 @@
             <span>修改联系信息或登录密码</span>
         </a>
     </section>
-</main>
-<footer th:replace="~{/fragments/common :: siteFooter}"></footer>
+        </main>
+    </div>
+</div>
 <script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
+<script th:src="@{/js/buyer-common.js}" src="/js/buyer-common.js" defer></script>
+<script th:src="@{/js/buyer-dashboard.js}" src="/js/buyer-dashboard.js" defer></script>
 </body>
 </html>

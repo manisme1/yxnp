@@ -1,0 +1,39 @@
+/* 农户工作台专属微调：沿用六张业务概览卡与原有工作台脚本，只适配新的后台外壳。 */
+.portal-dashboard-page .buyer-hero {
+    padding: 28px 30px;
+    border-radius: 16px;
+    box-shadow: 0 12px 34px rgba(43, 91, 62, 0.06);
+}
+
+.portal-dashboard-page .buyer-hero h1 {
+    margin-bottom: 10px;
+    font-size: clamp(26px, 3vw, 34px);
+}
+
+.portal-dashboard-page .buyer-hero-text {
+    max-width: 760px;
+}
+
+.portal-dashboard-page .buyer-hero-actions {
+    margin-top: 18px;
+}
+
+.portal-dashboard-page .farmer-overview-grid {
+    margin-top: 16px;
+}
+
+.portal-dashboard-page .farmer-overview-card {
+    min-width: 0;
+    box-shadow: 0 8px 20px rgba(43, 91, 62, 0.04);
+}
+
+.portal-dashboard-page .overview-value {
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+    .portal-dashboard-page .buyer-hero {
+        padding: 20px;
+    }
+}

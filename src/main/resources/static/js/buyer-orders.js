@@ -12,16 +12,6 @@
     var total = document.getElementById('orders-total');
     var pagination = document.getElementById('orders-pagination');
 
-    function addButton(container, label, handler) {
-        var button = ui.element('button', 'btn btn-primary', label);
-        button.type = 'button';
-        button.addEventListener('click', function () {
-            handler(button);
-        });
-        container.appendChild(button);
-        return button;
-    }
-
     function refreshAfterAction(button, url, successText) {
         return async function () {
             if (button.disabled) {
@@ -40,32 +30,8 @@
         };
     }
 
-    function renderOrder(order) {
-        var card = ui.element('article', 'order-card');
-        var head = ui.element('div', 'order-card-head');
-        head.appendChild(ui.element('h3', '', '订单 ' + ui.displayText(order.orderNo)));
-        head.appendChild(ui.element('span', 'status-badge status-' + order.orderStatus,
-            ui.orderStatusLabel(order.orderStatus)));
-        card.appendChild(head);
-
-        var grid = ui.element('div', 'order-card-grid');
-        var item = order.item || {};
-        var fields = [
-            ['商品', ui.displayText(item.productName)],
-            ['购买数量', ui.displayText(item.quantity)],
-            ['订单金额', ui.formatAmount(order.orderAmount)],
-            ['支付状态', ui.payStatusLabel(order.payStatus)],
-            ['下单时间', ui.formatDateTime(order.createTime)]
-        ];
-        fields.forEach(function (field) {
-            var line = document.createElement('p');
-            line.appendChild(ui.element('strong', '', field[0]));
-            line.appendChild(document.createTextNode(field[1]));
-            grid.appendChild(line);
-        });
-        card.appendChild(grid);
-
-        var actions = ui.element('div', 'order-card-actions');
+    function buildOrderActions(order) {
+        var actions = ui.element('div', 'buyer-order-actions');
         var detailLink = ui.element('a', 'btn btn-secondary', '查看详情');
         detailLink.href = '/buyer/orders/' + encodeURIComponent(order.orderId);
         actions.appendChild(detailLink);
@@ -100,6 +66,67 @@
             });
             actions.appendChild(receiveButton);
         }
+        return actions;
+    }
+
+    function renderOrderRow(order) {
+        var row = document.createElement('tr');
+        row.className = 'buyer-order-row';
+        var item = order.item || {};
+
+        var numberCell = document.createElement('td');
+        var detailLink = ui.element('a', 'buyer-order-no', ui.displayText(order.orderNo));
+        detailLink.href = '/buyer/orders/' + encodeURIComponent(order.orderId);
+        numberCell.appendChild(detailLink);
+        row.appendChild(numberCell);
+
+        row.appendChild(ui.element('td', 'buyer-order-product', ui.displayText(item.productName)));
+        row.appendChild(ui.element('td', 'buyer-order-quantity', ui.displayText(item.quantity)));
+        row.appendChild(ui.element('td', 'buyer-order-amount', ui.formatAmount(order.orderAmount)));
+        row.appendChild(ui.element('td', 'buyer-order-time', ui.formatDateTime(order.createTime)));
+
+        var statusCell = document.createElement('td');
+        statusCell.className = 'buyer-order-status-cell';
+        statusCell.appendChild(ui.element('span', 'status-badge status-' + order.orderStatus,
+            ui.orderStatusLabel(order.orderStatus)));
+        statusCell.appendChild(ui.element('span', 'buyer-order-pay-state',
+            ui.payStatusLabel(order.payStatus)));
+        row.appendChild(statusCell);
+
+        var actionCell = document.createElement('td');
+        actionCell.className = 'buyer-order-action-cell';
+        actionCell.appendChild(buildOrderActions(order));
+        row.appendChild(actionCell);
+        return row;
+    }
+
+    function renderOrderCard(order) {
+        var card = ui.element('article', 'order-card');
+        var head = ui.element('div', 'order-card-head');
+        head.appendChild(ui.element('h3', '', '订单 ' + ui.displayText(order.orderNo)));
+        head.appendChild(ui.element('span', 'status-badge status-' + order.orderStatus,
+            ui.orderStatusLabel(order.orderStatus)));
+        card.appendChild(head);
+
+        var grid = ui.element('div', 'order-card-grid');
+        var item = order.item || {};
+        var fields = [
+            ['商品', ui.displayText(item.productName)],
+            ['购买数量', ui.displayText(item.quantity)],
+            ['订单金额', ui.formatAmount(order.orderAmount)],
+            ['支付状态', ui.payStatusLabel(order.payStatus)],
+            ['下单时间', ui.formatDateTime(order.createTime)]
+        ];
+        fields.forEach(function (field) {
+            var line = document.createElement('p');
+            line.appendChild(ui.element('strong', '', field[0]));
+            line.appendChild(document.createTextNode(field[1]));
+            grid.appendChild(line);
+        });
+        card.appendChild(grid);
+
+        var actions = buildOrderActions(order);
+        actions.classList.add('order-card-actions');
         card.appendChild(actions);
         return card;
     }
@@ -109,9 +136,36 @@
         var records = Array.isArray(data.records) ? data.records : [];
         total.textContent = '共 ' + ui.displayText(data.total, '0') + ' 笔';
         empty.hidden = records.length !== 0;
-        records.forEach(function (order) {
-            list.appendChild(renderOrder(order));
-        });
+
+        if (records.length > 0) {
+            var tableWrap = ui.element('div', 'buyer-order-table-wrap');
+            var table = ui.element('table', 'buyer-order-table');
+            table.setAttribute('aria-label', '我的订单列表');
+            var thead = document.createElement('thead');
+            var headerRow = document.createElement('tr');
+            ['订单编号', '商品', '数量', '订单金额', '下单时间', '状态 / 支付', '操作'].forEach(function (label) {
+                var th = document.createElement('th');
+                th.scope = 'col';
+                th.textContent = label;
+                headerRow.appendChild(th);
+            });
+            thead.appendChild(headerRow);
+            table.appendChild(thead);
+            var tbody = document.createElement('tbody');
+            records.forEach(function (order) {
+                tbody.appendChild(renderOrderRow(order));
+            });
+            table.appendChild(tbody);
+            tableWrap.appendChild(table);
+            list.appendChild(tableWrap);
+
+            var cards = ui.element('div', 'buyer-order-cards');
+            records.forEach(function (order) {
+                cards.appendChild(renderOrderCard(order));
+            });
+            list.appendChild(cards);
+        }
+
         ui.renderPagination(pagination, Number(data.page) || state.page,
             Number(data.totalPages) || 0, loadOrders);
     }

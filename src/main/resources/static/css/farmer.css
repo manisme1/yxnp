@@ -138,6 +138,70 @@
     border-color: #2f7d4a;
 }
 
+.supply-image-editor {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+    margin-top: 8px;
+}
+
+.supply-image-preview {
+    display: flex;
+    width: 240px;
+    max-width: 100%;
+    aspect-ratio: 4 / 3;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border: 1px solid #e5eae4;
+    border-radius: 12px;
+    background: #f5f7f2;
+    color: #43584b;
+    font-size: 13px;
+    text-align: center;
+}
+
+.supply-image-preview img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    object-position: center;
+}
+
+.supply-image-preview-meta {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.supply-image-note {
+    margin: 0;
+    color: #4d6557;
+    font-size: 13px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.supply-image-clear {
+    padding: 5px 10px;
+    font-size: 13px;
+}
+
+#supply-image-file {
+    max-width: 100%;
+    padding: 8px;
+    border: 1px dashed #b8d3c1;
+    border-radius: 10px;
+    background: #f8fbf8;
+    color: #365540;
+}
+
 @media (max-width: 820px) {
     .farmer-overview-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -152,5 +216,478 @@
     .farmer-reply-form {
         flex-direction: column;
         align-items: stretch;
+    }
+
+    .supply-image-editor {
+        align-items: stretch;
+    }
+
+    .supply-image-preview {
+        width: 100%;
+    }
+}
+
+/* 供应列表：桌面端三列，窄屏逐级收敛，避免卡片被拉成单列长条。 */
+.farmer-supply-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.farmer-supply-grid > .farmer-supply-card {
+    min-width: 0;
+}
+
+/* 个人中心：账号信息横向排布，基本资料与修改密码在桌面端并排。 */
+.farmer-profile-account .detail-list-wide {
+    max-width: none;
+    grid-template-columns: 110px minmax(0, 1fr) 110px minmax(0, 1fr);
+}
+
+.farmer-profile-forms {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    align-items: start;
+    margin-top: 18px;
+}
+
+.farmer-profile-forms > .buyer-panel {
+    min-width: 0;
+    margin-top: 0;
+}
+
+/* 订单列表：桌面端使用可横向滚动的表格，窄屏切换为卡片。 */
+.farmer-order-list {
+    display: block;
+    min-width: 0;
+}
+
+.farmer-order-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid #d5e7da;
+    border-radius: 14px;
+    background: #ffffff;
+    overscroll-behavior-x: contain;
+}
+
+.farmer-order-table {
+    width: 100%;
+    min-width: 1060px;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.farmer-order-table th,
+.farmer-order-table td {
+    padding: 13px 12px;
+    border-bottom: 1px solid #e2eee6;
+    text-align: left;
+    vertical-align: top;
+}
+
+.farmer-order-table th {
+    background: #f4faf5;
+    color: #476553;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.farmer-order-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.farmer-order-table tbody tr:hover {
+    background: #fbfdfb;
+}
+
+.farmer-order-no {
+    color: #2b5740;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.farmer-order-product {
+    min-width: 150px;
+    overflow-wrap: anywhere;
+}
+
+.farmer-order-quantity,
+.farmer-order-amount,
+.farmer-order-time {
+    white-space: nowrap;
+}
+
+.farmer-order-amount {
+    color: #bd5b27;
+    font-weight: 700;
+}
+
+.farmer-order-buyer {
+    min-width: 125px;
+}
+
+.farmer-order-buyer-name,
+.farmer-order-buyer-phone {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.farmer-order-buyer-phone {
+    margin-top: 3px;
+    color: #6d8777;
+    font-size: 13px;
+}
+
+.farmer-order-status-cell {
+    min-width: 145px;
+}
+
+.farmer-order-status-cell .status-badge {
+    margin: 0 6px 6px 0;
+}
+
+.farmer-order-pay-state {
+    display: block;
+    color: #607c6b;
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+.farmer-order-action-cell {
+    min-width: 154px;
+}
+
+.farmer-order-action-cell .farmer-order-actions {
+    margin-top: 0;
+}
+
+.farmer-order-cards {
+    display: none;
+    gap: 14px;
+}
+
+/* 咨询消息：左侧咨询列表、右侧详情；移动端按需切换两个视图。 */
+.farmer-inbox {
+    display: grid;
+    grid-template-columns: minmax(270px, 340px) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+    min-width: 0;
+}
+
+.farmer-inbox[hidden] {
+    display: none;
+}
+
+.farmer-inbox-list-pane,
+.farmer-inbox-detail {
+    min-width: 0;
+}
+
+.farmer-inbox-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 620px;
+    padding-right: 4px;
+    overflow-y: auto;
+}
+
+.farmer-inbox-item {
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    gap: 7px;
+    padding: 14px;
+    border: 1px solid #d8e8dd;
+    border-radius: 12px;
+    background: #ffffff;
+    color: #345443;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.farmer-inbox-item:hover {
+    border-color: #9bc6aa;
+    background: #f7fcf8;
+}
+
+.farmer-inbox-item:focus-visible {
+    outline: 2px solid rgba(47, 125, 74, 0.35);
+    outline-offset: 2px;
+}
+
+.farmer-inbox-item.is-active {
+    border-color: #579b6d;
+    background: #f0faf3;
+    box-shadow: 0 0 0 2px rgba(53, 125, 82, 0.1);
+}
+
+.farmer-inbox-item-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.farmer-inbox-item-name {
+    min-width: 0;
+    color: #1f4d37;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+}
+
+.farmer-inbox-flags {
+    display: inline-flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.farmer-inbox-flags .status-badge {
+    padding: 2px 8px;
+    font-size: 11px;
+}
+
+.farmer-reply-badge.is-replied {
+    background: #e4f4e8;
+    color: #2e6b37;
+}
+
+.farmer-reply-badge.is-pending {
+    background: #fff0dc;
+    color: #8a5a1c;
+}
+
+.farmer-inbox-item-product {
+    color: #4f705d;
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.farmer-inbox-item-snippet {
+    display: -webkit-box;
+    color: #3e5c4b;
+    font-size: 14px;
+    line-height: 1.55;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.farmer-inbox-item-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 8px;
+    color: #7b9181;
+    font-size: 12px;
+}
+
+.farmer-inbox-item-hint {
+    color: #3f7755;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.farmer-inbox-detail {
+    min-height: 320px;
+    padding: 20px;
+    border: 1px solid #d7e8dc;
+    border-radius: 14px;
+    background: #f8fcf9;
+}
+
+.farmer-inbox-detail-card {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.farmer-inbox-placeholder {
+    display: flex;
+    min-height: 280px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: #637f6d;
+    text-align: center;
+}
+
+.farmer-inbox-placeholder strong {
+    color: #315c45;
+    font-size: 16px;
+}
+
+.farmer-inbox-placeholder p {
+    margin: 0;
+    line-height: 1.7;
+}
+
+.farmer-inbox-back {
+    display: none;
+    align-self: flex-start;
+    padding: 6px 10px;
+    border: 1px solid #b7d2bf;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #2d6444;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.farmer-inbox-back:hover {
+    background: #eef8f1;
+}
+
+.farmer-inbox-detail-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.farmer-inbox-detail-title {
+    margin: 0;
+    color: #204f36;
+    font-size: 20px;
+}
+
+.farmer-inbox-detail-meta {
+    display: grid;
+    grid-template-columns: 100px minmax(0, 1fr);
+    gap: 8px 12px;
+    margin: 0;
+    padding: 14px;
+    border: 1px solid #e0ede3;
+    border-radius: 10px;
+    background: #ffffff;
+}
+
+.farmer-inbox-detail-meta dt {
+    color: #6b8374;
+    font-size: 13px;
+}
+
+.farmer-inbox-detail-meta dd {
+    margin: 0;
+    color: #365643;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.farmer-inbox .farmer-inbox-content {
+    margin: 0;
+    padding: 14px;
+    border: 1px solid #e0ede3;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #284d39;
+    line-height: 1.8;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.farmer-inbox .farmer-inbox-reply {
+    margin: 0;
+}
+
+.farmer-inbox .hint {
+    margin: 0;
+    color: #6b8374;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.farmer-inbox .farmer-inbox-detail-actions {
+    margin-top: 0;
+}
+
+@media (max-width: 1000px) {
+    .farmer-profile-forms {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 960px) {
+    .farmer-supply-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .farmer-profile-account .detail-list-wide {
+        grid-template-columns: 110px minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 900px) {
+    .farmer-order-table-wrap {
+        display: none;
+    }
+
+    .farmer-order-cards {
+        display: grid;
+    }
+
+    .farmer-inbox {
+        grid-template-columns: 1fr;
+    }
+
+    .farmer-inbox-list {
+        max-height: none;
+        padding-right: 0;
+        overflow: visible;
+    }
+
+    .farmer-inbox-detail {
+        display: none;
+    }
+
+    .farmer-inbox.is-detail-open .farmer-inbox-list-pane {
+        display: none;
+    }
+
+    .farmer-inbox.is-detail-open .farmer-inbox-detail {
+        display: block;
+    }
+
+    .farmer-inbox-back {
+        display: inline-flex;
+        align-items: center;
+    }
+}
+
+@media (max-width: 640px) {
+    .farmer-supply-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .farmer-inbox-detail {
+        padding: 16px;
+    }
+
+    .farmer-inbox-detail-meta {
+        grid-template-columns: 1fr;
+        gap: 3px;
+    }
+
+    .farmer-inbox-detail-meta dd {
+        margin-bottom: 8px;
+    }
+
+    .farmer-inbox-detail-meta dd:last-child {
+        margin-bottom: 0;
     }
 }

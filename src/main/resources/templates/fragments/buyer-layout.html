@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>粤乡农品采购商后台布局片段</title>
+</head>
+<body>
+
+<aside th:fragment="sidebar(activeNav)" class="portal-sidebar buyer-sidebar" aria-label="采购商后台导航">
+    <a class="portal-brand" th:href="@{/buyer}" href="/buyer">
+        <span class="portal-brand-mark" aria-hidden="true">采</span>
+        <span class="portal-brand-copy">
+            <strong>粤乡农品</strong>
+            <small>采购商后台</small>
+        </span>
+    </a>
+
+    <nav class="portal-side-nav" aria-label="采购商功能导航">
+        <p class="portal-side-label">采购商菜单</p>
+        <a class="portal-nav-link" th:href="@{/buyer}" href="/buyer"
+           th:classappend="${activeNav == 'dashboard'} ? ' is-active' : ''"
+           th:attr="aria-current=${activeNav == 'dashboard'} ? 'page' : null">工作台</a>
+        <a class="portal-nav-link" th:href="@{/buyer/supplies}" href="/buyer/supplies"
+           th:classappend="${activeNav == 'supplies'} ? ' is-active' : ''"
+           th:attr="aria-current=${activeNav == 'supplies'} ? 'page' : null">商品浏览</a>
+        <a class="portal-nav-link" th:href="@{/buyer/cart}" href="/buyer/cart"
+           th:classappend="${activeNav == 'cart'} ? ' is-active' : ''"
+           th:attr="aria-current=${activeNav == 'cart'} ? 'page' : null">购物车</a>
+        <a class="portal-nav-link" th:href="@{/buyer/orders}" href="/buyer/orders"
+           th:classappend="${activeNav == 'orders'} ? ' is-active' : ''"
+           th:attr="aria-current=${activeNav == 'orders'} ? 'page' : null">订单管理</a>
+        <a class="portal-nav-link" th:href="@{/buyer/demands}" href="/buyer/demands"
+           th:classappend="${activeNav == 'demands'} ? ' is-active' : ''"
+           th:attr="aria-current=${activeNav == 'demands'} ? 'page' : null">采购需求</a>
+        <a class="portal-nav-link" th:href="@{/buyer/messages}" href="/buyer/messages"
+           th:classappend="${activeNav == 'messages'} ? ' is-active' : ''"
+           th:attr="aria-current=${activeNav == 'messages'} ? 'page' : null">咨询消息</a>
+        <a class="portal-nav-link" th:href="@{/buyer/profile}" href="/buyer/profile"
+           th:classappend="${activeNav == 'profile'} ? ' is-active' : ''"
+           th:attr="aria-current=${activeNav == 'profile'} ? 'page' : null">个人中心</a>
+    </nav>
+
+    <div class="portal-side-footer">
+        <a class="portal-home-link" th:href="@{/}" href="/">
+            <span aria-hidden="true">←</span>
+            <span>返回首页</span>
+        </a>
+        <p class="portal-side-note">服务采购商与农户<br>连接优质农产品</p>
+    </div>
+</aside>
+
+<header th:fragment="topbar(pageTitle)" class="portal-topbar buyer-topbar">
+    <div class="portal-topbar-title">
+        <span class="portal-topbar-product">粤乡农品 · 采购商后台</span>
+        <strong th:text="${pageTitle}">采购商后台</strong>
+    </div>
+    <div class="portal-topbar-account" data-auth-area>
+        <span class="portal-account-badge" aria-hidden="true">采</span>
+        <span class="portal-account-copy">
+            <small>当前用户</small>
+            <strong id="current-buyer-name" data-current-user>采购商</strong>
+        </span>
+        <button class="portal-logout-button" type="button" data-logout>退出登录</button>
+    </div>
+</header>
+
+</body>
+</html>

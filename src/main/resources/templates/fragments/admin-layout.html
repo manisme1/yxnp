@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>粤乡农品管理员布局片段</title>
+</head>
+<body>
+
+<aside th:fragment="sidebar(activeNav)" class="admin-sidebar" aria-label="管理员后台导航">
+    <a class="admin-brand" th:href="@{/admin}" href="/admin">
+        <span class="admin-brand-mark" aria-hidden="true">粤</span>
+        <span class="admin-brand-copy">
+            <strong>粤乡农品</strong>
+            <small>管理员后台</small>
+        </span>
+    </a>
+
+    <nav class="admin-side-nav" aria-label="管理员功能导航">
+        <p class="admin-side-label">管理菜单</p>
+        <a class="admin-nav-link" th:href="@{/admin}" href="/admin"
+           th:classappend="${activeNav == 'dashboard'} ? ' is-active' : ''"
+           th:attr="aria-current=${activeNav == 'dashboard'} ? 'page' : null">工作台</a>
+        <a class="admin-nav-link" th:href="@{/admin/users}" href="/admin/users"
+           th:classappend="${activeNav == 'users'} ? ' is-active' : ''"
+           th:attr="aria-current=${activeNav == 'users'} ? 'page' : null">用户管理</a>
+        <a class="admin-nav-link" th:href="@{/admin/orders}" href="/admin/orders"
+           th:classappend="${activeNav == 'orders'} ? ' is-active' : ''"
+           th:attr="aria-current=${activeNav == 'orders'} ? 'page' : null">订单管理</a>
+        <a class="admin-nav-link" th:href="@{/admin/categories}" href="/admin/categories"
+           th:classappend="${activeNav == 'categories'} ? ' is-active' : ''"
+           th:attr="aria-current=${activeNav == 'categories'} ? 'page' : null">分类管理</a>
+        <a class="admin-nav-link" th:href="@{/admin/supplies}" href="/admin/supplies"
+           th:classappend="${activeNav == 'supplies'} ? ' is-active' : ''"
+           th:attr="aria-current=${activeNav == 'supplies'} ? 'page' : null">供应审核</a>
+        <a class="admin-nav-link" th:href="@{/admin/demands}" href="/admin/demands"
+           th:classappend="${activeNav == 'demands'} ? ' is-active' : ''"
+           th:attr="aria-current=${activeNav == 'demands'} ? 'page' : null">需求管理</a>
+        <a class="admin-nav-link" th:href="@{/admin/statistics}" href="/admin/statistics"
+           th:classappend="${activeNav == 'statistics'} ? ' is-active' : ''"
+           th:attr="aria-current=${activeNav == 'statistics'} ? 'page' : null">业务统计</a>
+    </nav>
+
+    <div class="admin-side-footer">
+        <a class="admin-home-link" th:href="@{/}" href="/">
+            <span aria-hidden="true">←</span>
+            <span>返回首页</span>
+        </a>
+        <p class="admin-side-note">服务农户与采购商<br>连接优质农产品</p>
+    </div>
+</aside>
+
+<header th:fragment="topbar(pageTitle)" class="admin-topbar">
+    <div class="admin-topbar-title">
+        <span class="admin-topbar-product">粤乡农品 · 管理后台</span>
+        <strong th:text="${pageTitle}">管理员后台</strong>
+    </div>
+    <div class="admin-topbar-account">
+        <span class="admin-account-badge" aria-hidden="true">管</span>
+        <span class="admin-account-copy">
+            <small>当前管理员</small>
+            <strong id="current-admin-name">管理员</strong>
+        </span>
+        <button class="admin-logout-button" type="button" data-logout>退出登录</button>
+    </div>
+</header>
+
+</body>
+</html>

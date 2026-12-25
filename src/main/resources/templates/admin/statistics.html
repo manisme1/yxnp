@@ -7,9 +7,14 @@
     <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
     <link rel="stylesheet" th:href="@{/css/admin-users.css}" href="/css/admin-users.css">
     <link rel="stylesheet" th:href="@{/css/admin-statistics.css}" href="/css/admin-statistics.css">
+    <link rel="stylesheet" th:href="@{/css/admin-layout.css}" href="/css/admin-layout.css">
     <script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
 </head>
 <body class="admin-page statistics-page">
+<div class="admin-layout">
+<aside th:replace="~{/fragments/admin-layout :: sidebar('statistics')}"></aside>
+<div class="admin-main">
+<header th:replace="~{/fragments/admin-layout :: topbar('业务统计')}"></header>
 <main class="admin-shell statistics-shell">
     <header class="admin-header">
         <div>
@@ -17,7 +22,6 @@
             <h1>业务统计</h1>
             <p class="admin-subtitle">查看平台用户、供应信息、采购需求和订单的汇总数据。</p>
         </div>
-        <div th:replace="~{/fragments/common :: adminNav}"></div>
     </header>
 
     <noscript>
@@ -126,5 +130,7 @@
 
     <script th:src="@{/js/admin-statistics.js}" src="/js/admin-statistics.js" defer></script>
 </main>
+</div>
+</div>
 </body>
 </html>

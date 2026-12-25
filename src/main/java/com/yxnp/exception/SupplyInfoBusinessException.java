@@ -29,6 +29,8 @@ public class SupplyInfoBusinessException extends RuntimeException {
 
     public static final String CODE_CART_ITEM_NOT_FOUND = "CART_ITEM_NOT_FOUND";
 
+    public static final String CODE_IMAGE_STORAGE_FAILED = "IMAGE_STORAGE_FAILED";
+
     private final HttpStatus status;
 
     private final String code;
@@ -87,6 +89,11 @@ public class SupplyInfoBusinessException extends RuntimeException {
     public static SupplyInfoBusinessException cartItemNotFound() {
         return new SupplyInfoBusinessException(HttpStatus.NOT_FOUND,
                 CODE_CART_ITEM_NOT_FOUND, "购物车中不存在该商品");
+    }
+
+    public static SupplyInfoBusinessException imageStorageFailed() {
+        return new SupplyInfoBusinessException(HttpStatus.INTERNAL_SERVER_ERROR,
+                CODE_IMAGE_STORAGE_FAILED, "图片保存失败，请稍后重试");
     }
 
     public HttpStatus getStatus() {

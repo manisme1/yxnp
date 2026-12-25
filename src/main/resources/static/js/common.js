@@ -56,7 +56,10 @@
             cache: 'no-store'
         };
         if (options.body !== undefined && options.body !== null) {
-            if (typeof options.body === 'string') {
+            if (typeof FormData !== 'undefined' && options.body instanceof FormData) {
+                // 由浏览器自动生成 multipart boundary，不能手动设置 Content-Type。
+                fetchOptions.body = options.body;
+            } else if (typeof options.body === 'string') {
                 fetchOptions.body = options.body;
             } else {
                 headers['Content-Type'] = 'application/json;charset=UTF-8';
@@ -123,7 +126,7 @@
             return '/buyer';
         }
         if (Number(role) === 3) {
-            return '/admin/users';
+            return '/admin';
         }
         return '/';
     }

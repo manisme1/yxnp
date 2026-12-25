@@ -6,10 +6,15 @@
     <title>咨询消息 - 粤乡农品</title>
     <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
     <link rel="stylesheet" th:href="@{/css/buyer.css}" href="/css/buyer.css">
+    <link rel="stylesheet" th:href="@{/css/portal-layout.css}" href="/css/portal-layout.css">
+    <link rel="stylesheet" th:href="@{/css/buyer-layout.css}" href="/css/buyer-layout.css">
 </head>
 <body class="buyer-page">
-<header th:replace="~{/fragments/common :: siteHeader}"></header>
-<main class="buyer-shell">
+<div class="portal-layout buyer-portal">
+    <aside th:replace="~{/fragments/buyer-layout :: sidebar('messages')}"></aside>
+    <div class="portal-main">
+        <header th:replace="~{/fragments/buyer-layout :: topbar('咨询消息')}"></header>
+        <main class="buyer-shell portal-content">
     <div class="buyer-page-heading">
         <div>
             <p class="eyebrow">采购商工作台</p>
@@ -19,7 +24,6 @@
         <a class="btn btn-secondary" th:href="@{/buyer/supplies}" href="/buyer/supplies">查看供应</a>
     </div>
 
-    <div th:replace="~{/fragments/common :: buyerNav}"></div>
     <div id="page-message" class="form-message" role="status" aria-live="polite" hidden></div>
 
     <section class="buyer-panel" aria-labelledby="message-create-title">
@@ -49,11 +53,23 @@
         </div>
         <p id="messages-loading" class="loading-state">正在加载咨询消息…</p>
         <div id="messages-empty" class="empty-state" hidden>还没有咨询消息。</div>
-        <div id="messages-list" class="message-list"></div>
+        <div id="message-workspace" class="buyer-inbox" hidden>
+            <section class="buyer-inbox-list-pane" aria-label="咨询列表">
+                <div id="messages-list" class="message-list buyer-inbox-list" role="list"></div>
+            </section>
+            <section id="message-detail" class="buyer-inbox-detail" aria-live="polite">
+                <div id="message-detail-empty" class="buyer-inbox-placeholder">
+                    <strong>选择一条咨询查看详情</strong>
+                    <p>左侧会列出你的咨询记录；点击后可查看关联商品、咨询内容和农户回复。</p>
+                </div>
+                <div id="message-detail-content" class="buyer-inbox-detail-card" hidden></div>
+            </section>
+        </div>
         <div id="messages-pagination" class="pagination"></div>
     </section>
-</main>
-<footer th:replace="~{/fragments/common :: siteFooter}"></footer>
+        </main>
+    </div>
+</div>
 <script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
 <script th:src="@{/js/buyer-common.js}" src="/js/buyer-common.js" defer></script>
 <script th:src="@{/js/buyer-messages.js}" src="/js/buyer-messages.js" defer></script>

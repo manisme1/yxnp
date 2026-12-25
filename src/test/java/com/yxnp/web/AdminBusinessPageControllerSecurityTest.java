@@ -112,26 +112,30 @@ class AdminBusinessPageControllerSecurityTest {
     }
 
     @Test
-    void templatesUseCommonAdminNavigationStylesAndPageScripts() throws Exception {
+    void templatesUseUnifiedAdminLayoutStylesAndPageScripts() throws Exception {
         String[][] templates = {
-                {"admin/categories", "/js/admin-categories.js"},
-                {"admin/supplies", "/js/admin-supplies.js"},
-                {"admin/demands", "/js/admin-demands.js"}
+                {"admin/categories", "/js/admin-categories.js", "categories"},
+                {"admin/supplies", "/js/admin-supplies.js", "supplies"},
+                {"admin/demands", "/js/admin-demands.js", "demands"}
         };
         for (String[] template : templates) {
             String html = readResource("templates/" + template[0] + ".html");
             assertThat(html).as(template[0]).contains(
-                    "th:replace=\"~{/fragments/common :: adminNav}\"",
+                    "th:replace=\"~{/fragments/admin-layout :: sidebar('"
+                            + template[2] + "')}\"",
+                    "th:replace=\"~{/fragments/admin-layout :: topbar(",
                     "/css/app.css", "/css/admin-users.css",
-                    "/css/admin-business.css", "/js/common.js",
+                    "/css/admin-business.css", "/css/admin-layout.css", "/js/common.js",
                     "/js/admin-business-common.js", template[1]);
             assertThat(html).as(template[0]).doesNotContain(
-                    "innerHTML", "th:utext", "onclick=", "eval(", "document.write");
+                    "innerHTML", "th:utext", "onclick=", "eval(", "document.write",
+                    "fragments/common :: adminNav");
         }
 
-        String nav = readResource("templates/fragments/common.html");
+        String nav = readResource("templates/fragments/admin-layout.html");
         assertThat(nav).contains("/admin/categories", "/admin/supplies", "/admin/demands",
-                "分类管理", "供应审核", "需求审核");
+                "分类管理", "供应审核", "需求管理", "id=\"current-admin-name\"",
+                "data-logout", "退出登录");
 
         String category = readResource("templates/admin/categories.html");
         assertThat(category).contains("category-filter-form", "category-table-body",

@@ -7,10 +7,15 @@
     <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
     <link rel="stylesheet" th:href="@{/css/buyer.css}" href="/css/buyer.css">
     <link rel="stylesheet" th:href="@{/css/farmer.css}" href="/css/farmer.css">
+    <link rel="stylesheet" th:href="@{/css/portal-layout.css}" href="/css/portal-layout.css">
+    <link rel="stylesheet" th:href="@{/css/portal-dashboard.css}" href="/css/portal-dashboard.css">
 </head>
-<body class="buyer-page farmer-page">
-<header th:replace="~{/fragments/common :: siteHeader}"></header>
-<main class="buyer-shell">
+<body class="buyer-page farmer-page portal-dashboard-page">
+<div class="portal-layout">
+    <aside th:replace="~{/fragments/farmer-layout :: sidebar('dashboard')}"></aside>
+    <div class="portal-main">
+        <header th:replace="~{/fragments/farmer-layout :: topbar('工作台')}"></header>
+        <main class="buyer-shell portal-content">
     <section class="buyer-hero">
         <p class="eyebrow">农户工作台</p>
         <h1>欢迎进入粤乡农品农户专区</h1>
@@ -24,7 +29,6 @@
         </div>
     </section>
 
-    <div th:replace="~{/fragments/common :: farmerNav}"></div>
     <div id="page-message" class="form-message" role="status" aria-live="polite" hidden></div>
 
     <section class="buyer-panel" aria-labelledby="overview-title">
@@ -35,7 +39,7 @@
         <p id="overview-loading" class="loading-state">正在加载业务概览…</p>
         <div class="farmer-overview-grid">
             <article class="farmer-overview-card">
-                <p class="overview-label">我的供应</p>
+                <p class="overview-label">我的供应总数</p>
                 <p id="overview-supply-total" class="overview-value">—</p>
                 <p class="overview-note">全部供应信息</p>
             </article>
@@ -96,8 +100,9 @@
             <span>维护联系信息或修改登录密码</span>
         </a>
     </section>
-</main>
-<footer th:replace="~{/fragments/common :: siteFooter}"></footer>
+        </main>
+    </div>
+</div>
 <script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
 <script th:src="@{/js/buyer-common.js}" src="/js/buyer-common.js" defer></script>
 <script th:src="@{/js/farmer-home.js}" src="/js/farmer-home.js" defer></script>

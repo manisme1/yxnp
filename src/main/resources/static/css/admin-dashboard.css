@@ -1,0 +1,206 @@
+/* 管理员工作台专属样式：复用 admin-users.css 的卡片、按钮和提示，只补充指标与快捷入口。 */
+.dashboard-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.dashboard-stat-card {
+    min-width: 0;
+    padding: 18px 18px 16px;
+    border: 1px solid #d4e7da;
+    border-radius: 13px;
+    background: linear-gradient(145deg, #fbfdfb 0%, #f2faf4 100%);
+}
+
+.dashboard-stat-label {
+    margin: 0;
+    color: #4d6d5a;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.dashboard-stat-value {
+    margin: 8px 0 5px;
+    color: #1c7049;
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.dashboard-stat-amount .dashboard-stat-value {
+    font-size: 26px;
+}
+
+.dashboard-stat-hint {
+    margin: 0;
+    color: #6b8375;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.dashboard-section-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 14px;
+}
+
+.dashboard-section-heading h2 {
+    margin-bottom: 5px;
+}
+
+.dashboard-section-note {
+    margin: 0;
+    color: #5d7a68;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.dashboard-todo-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.dashboard-todo-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 18px 20px;
+    border: 1px solid #cfe3d5;
+    border-radius: 13px;
+    background: #f6fbf6;
+    color: #1e5e40;
+    text-decoration: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dashboard-todo-item:hover {
+    border-color: #8bb99c;
+    background: #edf7ef;
+    box-shadow: 0 10px 24px rgba(43, 91, 62, 0.08);
+}
+
+.dashboard-todo-item small {
+    display: block;
+    margin-bottom: 5px;
+    color: #567363;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.dashboard-todo-item strong {
+    color: #1c7049;
+    font-size: 30px;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+}
+
+.dashboard-todo-action {
+    flex: 0 0 auto;
+    color: #2b6c4a;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.dashboard-quick-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.dashboard-quick-link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 80px;
+    padding: 15px 16px;
+    border: 1px solid #dbe9dd;
+    border-radius: 12px;
+    background: #fff;
+    color: #1f4935;
+    text-decoration: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.dashboard-quick-link:hover {
+    border-color: #a9cbb4;
+    box-shadow: 0 10px 24px rgba(43, 91, 62, 0.08);
+    transform: translateY(-1px);
+}
+
+.dashboard-quick-index {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 30px;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: #eaf5ec;
+    color: #2b704c;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+}
+
+.dashboard-quick-copy {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.dashboard-quick-copy strong {
+    font-size: 14px;
+}
+
+.dashboard-quick-copy small {
+    color: #6c8375;
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+.dashboard-quick-arrow {
+    flex: 0 0 auto;
+    color: #3d7f59;
+    font-size: 16px;
+}
+
+@media (max-width: 1100px) {
+    .dashboard-stat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dashboard-quick-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 700px) {
+    .dashboard-todo-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 560px) {
+    .dashboard-stat-grid,
+    .dashboard-quick-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .dashboard-stat-value {
+        font-size: 28px;
+    }
+
+    .dashboard-stat-amount .dashboard-stat-value {
+        font-size: 24px;
+    }
+}

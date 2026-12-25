@@ -2,7 +2,7 @@
     'use strict';
 
     var ui = window.BuyerUi;
-    var state = {page: 1, pageSize: 8};
+    var state = {page: 1, pageSize: 9};
     var filterForm = document.getElementById('supply-filter-form');
     var auditFilter = document.getElementById('supply-audit-filter');
     var shelfFilter = document.getElementById('supply-shelf-filter');

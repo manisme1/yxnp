@@ -47,9 +47,14 @@ class FarmerTemplateRenderingTest {
         for (String template : templates) {
             String html = render(template);
             assertThat(html).as(template).isNotBlank()
-                    .contains("粤乡农品", "农户首页", "供应管理", "订单管理",
-                            "咨询消息", "个人资料", "/farmer/supplies", "/farmer/orders",
-                            "/farmer/messages", "/farmer/profile");
+                    .contains("粤乡农品", "农户后台", "工作台", "供应管理", "订单管理",
+                            "咨询消息", "个人中心", "返回首页", "/farmer/supplies",
+                            "/farmer/orders", "/farmer/messages", "/farmer/profile",
+                            "class=\"portal-layout\"", "class=\"portal-sidebar\"",
+                            "class=\"portal-topbar\"", "data-auth-area",
+                            "data-current-user", "data-logout",
+                            "/css/app.css", "/css/buyer.css", "/css/farmer.css",
+                            "/css/portal-layout.css", "class=\"buyer-shell portal-content\"");
             assertThat(html).as(template).doesNotContain("${", "th:", "~{/fragments/");
         }
     }
@@ -65,16 +70,39 @@ class FarmerTemplateRenderingTest {
     @Test
     void homeTemplateRendersFarmerWelcomeAndBusinessOverview() {
         String html = render("farmer/home");
-        assertThat(html).contains("农户", "业务概览", "overview-supply-total",
-                "overview-order-pending", "overview-unread-message", "/farmer/supplies");
+        assertThat(html).contains("农户", "业务概览", "portal-dashboard-page",
+                "/css/portal-dashboard.css", "overview-supply-total",
+                "overview-supply-pending", "overview-supply-approved",
+                "overview-order-pending", "overview-order-shipping",
+                "overview-unread-message", "/farmer/supplies");
     }
 
     @Test
-    void supplyFormRendersCategoryStockAndNoUploadInput() {
+    void suppliesOrdersMessagesAndProfileRenderFarmerSpecificLayoutContainers() {
+        assertThat(render("farmer/supplies"))
+                .contains("supply-grid farmer-supply-grid");
+        assertThat(render("farmer/orders"))
+                .contains("order-list farmer-order-list");
+        assertThat(render("farmer/messages"))
+                .contains("message-workspace", "farmer-inbox",
+                        "farmer-inbox-list", "farmer-inbox-detail",
+                        "message-detail-empty");
+        assertThat(render("farmer/profile"))
+                .contains("farmer-profile-forms", "farmer-profile-edit",
+                        "farmer-profile-password");
+    }
+
+    @Test
+    void supplyFormRendersCategoryStockAndImageUploadControls() {
         String html = render("farmer/supply-form");
         assertThat(html).contains("id=\"supply-category\"", "id=\"supply-stock\"",
-                "id=\"supply-stock-field\"", "id=\"supply-image-url\"");
-        assertThat(html).doesNotContain("type=\"file\"", "multipart/form-data");
+                "id=\"supply-stock-field\"", "id=\"supply-image-url\"",
+                "id=\"supply-image-file\"", "type=\"file\"",
+                "accept=\".jpg,.jpeg,.png,image/jpeg,image/png\"",
+                "id=\"supply-image-preview\"", "id=\"supply-image-placeholder\"",
+                "id=\"supply-image-clear\"", "class=\"supply-image-preview\"",
+                "单张不超过 2MB");
+        assertThat(html).doesNotContain("multipart/form-data", "type=\"text\" name=\"imageUrl\"");
     }
 
     private String render(String template) {

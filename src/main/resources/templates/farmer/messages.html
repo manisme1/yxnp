@@ -7,10 +7,14 @@
     <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
     <link rel="stylesheet" th:href="@{/css/buyer.css}" href="/css/buyer.css">
     <link rel="stylesheet" th:href="@{/css/farmer.css}" href="/css/farmer.css">
+    <link rel="stylesheet" th:href="@{/css/portal-layout.css}" href="/css/portal-layout.css">
 </head>
 <body class="buyer-page farmer-page">
-<header th:replace="~{/fragments/common :: siteHeader}"></header>
-<main class="buyer-shell">
+<div class="portal-layout">
+    <aside th:replace="~{/fragments/farmer-layout :: sidebar('messages')}"></aside>
+    <div class="portal-main">
+        <header th:replace="~{/fragments/farmer-layout :: topbar('咨询消息')}"></header>
+        <main class="buyer-shell portal-content">
     <div class="buyer-page-heading">
         <div>
             <p class="eyebrow">农户工作台</p>
@@ -19,7 +23,6 @@
         </div>
     </div>
 
-    <div th:replace="~{/fragments/common :: farmerNav}"></div>
     <div id="page-message" class="form-message" role="status" aria-live="polite" hidden></div>
 
     <section class="buyer-panel" aria-labelledby="message-filter-title">
@@ -47,11 +50,23 @@
         </div>
         <p id="messages-loading" class="loading-state">正在加载咨询消息…</p>
         <div id="messages-empty" class="empty-state" hidden>暂无符合条件的咨询消息。</div>
-        <div id="messages-list" class="message-list"></div>
+        <div id="message-workspace" class="farmer-inbox" hidden>
+            <div class="farmer-inbox-list-pane">
+                <div id="messages-list" class="message-list farmer-inbox-list"
+                     role="list" aria-label="采购商咨询列表"></div>
+            </div>
+            <div id="message-detail" class="farmer-inbox-detail" aria-live="polite">
+                <div id="message-detail-empty" class="farmer-inbox-placeholder">
+                    <strong>选择一条咨询查看详情</strong>
+                    <p>发布咨询的采购商、关联商品和咨询内容会显示在这里。</p>
+                </div>
+            </div>
+        </div>
         <div id="messages-pagination" class="pagination"></div>
     </section>
-</main>
-<footer th:replace="~{/fragments/common :: siteFooter}"></footer>
+        </main>
+    </div>
+</div>
 <script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
 <script th:src="@{/js/buyer-common.js}" src="/js/buyer-common.js" defer></script>
 <script th:src="@{/js/farmer-messages.js}" src="/js/farmer-messages.js" defer></script>

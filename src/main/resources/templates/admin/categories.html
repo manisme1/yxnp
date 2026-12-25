@@ -7,9 +7,14 @@
     <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
     <link rel="stylesheet" th:href="@{/css/admin-users.css}" href="/css/admin-users.css">
     <link rel="stylesheet" th:href="@{/css/admin-business.css}" href="/css/admin-business.css">
+    <link rel="stylesheet" th:href="@{/css/admin-layout.css}" href="/css/admin-layout.css">
     <script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
 </head>
 <body class="admin-page admin-business-page">
+<div class="admin-layout">
+<aside th:replace="~{/fragments/admin-layout :: sidebar('categories')}"></aside>
+<div class="admin-main">
+<header th:replace="~{/fragments/admin-layout :: topbar('分类管理')}"></header>
 <main class="admin-shell admin-business-shell">
     <header class="admin-header">
         <div>
@@ -17,7 +22,6 @@
             <h1>分类管理</h1>
             <p class="admin-subtitle">维护农产品分类名称、说明和排序。停用分类不会删除已有业务数据。</p>
         </div>
-        <div th:replace="~{/fragments/common :: adminNav}"></div>
     </header>
 
     <noscript>
@@ -116,5 +120,7 @@
     <script th:src="@{/js/admin-business-common.js}" src="/js/admin-business-common.js" defer></script>
     <script th:src="@{/js/admin-categories.js}" src="/js/admin-categories.js" defer></script>
 </main>
+</div>
+</div>
 </body>
 </html>

@@ -7,10 +7,14 @@
     <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
     <link rel="stylesheet" th:href="@{/css/buyer.css}" href="/css/buyer.css">
     <link rel="stylesheet" th:href="@{/css/farmer.css}" href="/css/farmer.css">
+    <link rel="stylesheet" th:href="@{/css/portal-layout.css}" href="/css/portal-layout.css">
 </head>
 <body class="buyer-page farmer-page" th:attr="data-order-id=${orderId}">
-<header th:replace="~{/fragments/common :: siteHeader}"></header>
-<main class="buyer-shell">
+<div class="portal-layout">
+    <aside th:replace="~{/fragments/farmer-layout :: sidebar('orders')}"></aside>
+    <div class="portal-main">
+        <header th:replace="~{/fragments/farmer-layout :: topbar('订单管理')}"></header>
+        <main class="buyer-shell portal-content">
     <div class="buyer-page-heading">
         <div>
             <p class="eyebrow">农户工作台</p>
@@ -20,7 +24,6 @@
         <a class="btn btn-secondary" th:href="@{/farmer/orders}" href="/farmer/orders">返回订单管理</a>
     </div>
 
-    <div th:replace="~{/fragments/common :: farmerNav}"></div>
     <div id="page-message" class="form-message" role="status" aria-live="polite" hidden></div>
 
     <p id="order-detail-loading" class="loading-state">正在加载订单详情…</p>
@@ -93,8 +96,9 @@
             <p class="hint">只有“新建未支付”的订单可以确认；只有“已支付”且支付状态为已支付的订单可以发货。</p>
         </section>
     </div>
-</main>
-<footer th:replace="~{/fragments/common :: siteFooter}"></footer>
+        </main>
+    </div>
+</div>
 <script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
 <script th:src="@{/js/buyer-common.js}" src="/js/buyer-common.js" defer></script>
 <script th:src="@{/js/farmer-order-detail.js}" src="/js/farmer-order-detail.js" defer></script>

@@ -22,6 +22,7 @@
         totalSummary: document.getElementById('total-summary'),
         detailDialog: document.getElementById('supply-detail-dialog'),
         detailCloseButton: document.getElementById('detail-close-button'),
+        detailImage: document.getElementById('admin-supply-detail-image'),
         detailProductName: document.getElementById('detail-product-name'),
         detailSupplyId: document.getElementById('detail-supply-id'),
         detailFarmer: document.getElementById('detail-farmer'),
@@ -84,10 +85,33 @@
         return supply.categoryName ? supply.categoryName : '分类 #' + supply.categoryId;
     }
 
+    function imagePlaceholder() {
+        var placeholder = document.createElement('span');
+        placeholder.className = 'admin-supply-image-placeholder';
+        placeholder.textContent = '暂无图片';
+        return placeholder;
+    }
+
+    function renderSupplyImage(container, url, alt) {
+        container.textContent = '';
+        if (url) {
+            var image = document.createElement('img');
+            image.src = url;
+            image.alt = alt || '供应商品图片';
+            image.addEventListener('error', function () {
+                container.textContent = '';
+                container.appendChild(imagePlaceholder());
+            });
+            container.appendChild(image);
+        } else {
+            container.appendChild(imagePlaceholder());
+        }
+    }
+
     function emptyRow(message) {
         var row = document.createElement('tr');
         var cell = document.createElement('td');
-        cell.colSpan = 8;
+        cell.colSpan = 9;
         cell.className = 'table-empty';
         cell.textContent = message;
         row.appendChild(cell);
@@ -102,11 +126,20 @@
         } else {
             state.records.forEach(function (supply) {
                 var row = document.createElement('tr');
+                var displayName = ui.text(supply.productName, '未命名商品');
+
+                var imageCell = document.createElement('td');
+                imageCell.className = 'supply-thumb-cell';
+                var thumbnail = document.createElement('div');
+                thumbnail.className = 'admin-supply-thumb';
+                renderSupplyImage(thumbnail, supply.imageUrl, displayName + ' 商品图片');
+                imageCell.appendChild(thumbnail);
+                row.appendChild(imageCell);
 
                 var productCell = document.createElement('td');
                 var productName = document.createElement('span');
                 productName.className = 'cell-title';
-                productName.textContent = ui.text(supply.productName, '未命名商品');
+                productName.textContent = displayName;
                 productCell.appendChild(productName);
                 var productCode = document.createElement('span');
                 productCode.className = 'cell-note';
@@ -214,6 +247,8 @@
     }
 
     function openDetailDialog(supply) {
+        renderSupplyImage(elements.detailImage, supply.imageUrl,
+                ui.text(supply.productName, '供应商品') + ' 商品图片');
         elements.detailProductName.textContent = ui.text(supply.productName, '—');
         elements.detailSupplyId.textContent = '#' + supply.id;
         elements.detailFarmer.textContent = farmerText(supply)

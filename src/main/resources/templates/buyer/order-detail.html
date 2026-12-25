@@ -6,10 +6,15 @@
     <title>订单详情 - 粤乡农品</title>
     <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
     <link rel="stylesheet" th:href="@{/css/buyer.css}" href="/css/buyer.css">
+    <link rel="stylesheet" th:href="@{/css/portal-layout.css}" href="/css/portal-layout.css">
+    <link rel="stylesheet" th:href="@{/css/buyer-layout.css}" href="/css/buyer-layout.css">
 </head>
 <body class="buyer-page" th:attr="data-order-id=${orderId}">
-<header th:replace="~{/fragments/common :: siteHeader}"></header>
-<main class="buyer-shell">
+<div class="portal-layout buyer-portal">
+    <aside th:replace="~{/fragments/buyer-layout :: sidebar('orders')}"></aside>
+    <div class="portal-main">
+        <header th:replace="~{/fragments/buyer-layout :: topbar('订单详情')}"></header>
+        <main class="buyer-shell portal-content">
     <div class="buyer-page-heading">
         <div>
             <p class="eyebrow">采购商工作台</p>
@@ -19,7 +24,6 @@
         <a class="btn btn-secondary" th:href="@{/buyer/orders}" href="/buyer/orders">返回我的订单</a>
     </div>
 
-    <div th:replace="~{/fragments/common :: buyerNav}"></div>
     <div id="page-message" class="form-message" role="status" aria-live="polite" hidden></div>
 
     <p id="order-detail-loading" class="loading-state">正在加载订单详情…</p>
@@ -86,14 +90,15 @@
                 </table>
             </div>
             <div id="order-detail-actions" class="form-actions">
-                <button id="order-detail-pay-button" class="btn btn-primary" type="button" hidden>模拟支付</button>
+                <button id="order-detail-pay-button" class="btn btn-primary" type="button" hidden>支付</button>
                 <button id="order-detail-receive-button" class="btn btn-primary" type="button" hidden>确认收货</button>
             </div>
-            <p class="hint">只有“农户确认未支付”的订单可以模拟支付，只有“已发货”的订单可以确认收货。</p>
+            <p class="hint">只有“农户确认未支付”的订单可以支付，只有“已发货”的订单可以确认收货。</p>
         </section>
     </div>
-</main>
-<footer th:replace="~{/fragments/common :: siteFooter}"></footer>
+        </main>
+    </div>
+</div>
 <script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
 <script th:src="@{/js/buyer-common.js}" src="/js/buyer-common.js" defer></script>
 <script th:src="@{/js/buyer-order-detail.js}" src="/js/buyer-order-detail.js" defer></script>

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>管理员工作台 - 粤乡农品</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+    <link rel="stylesheet" th:href="@{/css/admin-users.css}" href="/css/admin-users.css">
+    <link rel="stylesheet" th:href="@{/css/admin-layout.css}" href="/css/admin-layout.css">
+    <link rel="stylesheet" th:href="@{/css/admin-dashboard.css}" href="/css/admin-dashboard.css">
+    <script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
+</head>
+<body class="admin-page admin-dashboard-page">
+<div class="admin-layout">
+    <aside th:replace="~{/fragments/admin-layout :: sidebar('dashboard')}"></aside>
+    <div class="admin-main">
+        <header th:replace="~{/fragments/admin-layout :: topbar('工作台')}"></header>
+
+        <main class="admin-shell admin-dashboard-shell">
+            <header class="admin-header">
+                <div>
+                    <p class="eyebrow">粤乡农品 · 管理员工作台</p>
+                    <h1>工作台</h1>
+                    <p class="admin-subtitle">查看平台实时汇总，快速进入日常管理工作。</p>
+                </div>
+                <button id="dashboard-refresh-button" class="btn btn-secondary" type="button">刷新数据</button>
+            </header>
+
+            <noscript>
+                <p class="notice error">本页面需要启用 JavaScript 才能加载工作台数据。</p>
+            </noscript>
+
+            <div id="dashboard-message" class="notice" role="status" aria-live="polite" hidden></div>
+
+            <section class="admin-card dashboard-overview-card" aria-labelledby="dashboard-overview-title">
+                <div class="dashboard-section-heading">
+                    <div>
+                        <h2 id="dashboard-overview-title">平台概览</h2>
+                        <p class="dashboard-section-note">汇总数据来自现有业务统计接口，覆盖完整业务表。</p>
+                    </div>
+                </div>
+                <div id="dashboard-overview" class="dashboard-stat-grid" aria-busy="true">
+                    <article class="dashboard-stat-card">
+                        <p class="dashboard-stat-label">用户总数</p>
+                        <p id="dashboard-user-total" class="dashboard-stat-value">—</p>
+                        <p class="dashboard-stat-hint">全部角色账号</p>
+                    </article>
+                    <article class="dashboard-stat-card">
+                        <p class="dashboard-stat-label">供应信息总数</p>
+                        <p id="dashboard-supply-total" class="dashboard-stat-value">—</p>
+                        <p class="dashboard-stat-hint">全部供应记录</p>
+                    </article>
+                    <article class="dashboard-stat-card">
+                        <p class="dashboard-stat-label">订单总数</p>
+                        <p id="dashboard-order-total" class="dashboard-stat-value">—</p>
+                        <p class="dashboard-stat-hint">全部订单</p>
+                    </article>
+                    <article class="dashboard-stat-card dashboard-stat-amount">
+                        <p class="dashboard-stat-label">全部订单金额</p>
+                        <p id="dashboard-total-order-amount" class="dashboard-stat-value">—</p>
+                        <p class="dashboard-stat-hint">包含未支付订单，不代表已收款金额</p>
+                    </article>
+                </div>
+            </section>
+
+            <section class="admin-card dashboard-todo-card" aria-labelledby="dashboard-todo-title">
+                <div class="dashboard-section-heading">
+                    <div>
+                        <h2 id="dashboard-todo-title">审核待办</h2>
+                        <p class="dashboard-section-note">待审核数量分别取自供应审核和需求审核的现有分页接口总数。</p>
+                    </div>
+                </div>
+                <div class="dashboard-todo-grid">
+                    <a class="dashboard-todo-item" th:href="@{/admin/supplies}" href="/admin/supplies">
+                        <span>
+                            <small>待审核供应</small>
+                            <strong id="dashboard-pending-supply-total">—</strong>
+                        </span>
+                        <span class="dashboard-todo-action">进入供应审核 <span aria-hidden="true">→</span></span>
+                    </a>
+                    <a class="dashboard-todo-item" th:href="@{/admin/demands}" href="/admin/demands">
+                        <span>
+                            <small>待审核需求</small>
+                            <strong id="dashboard-pending-demand-total">—</strong>
+                        </span>
+                        <span class="dashboard-todo-action">进入需求管理 <span aria-hidden="true">→</span></span>
+                    </a>
+                </div>
+            </section>
+
+            <section class="admin-card dashboard-quick-card" aria-labelledby="dashboard-quick-title">
+                <div class="dashboard-section-heading">
+                    <div>
+                        <h2 id="dashboard-quick-title">快捷入口</h2>
+                        <p class="dashboard-section-note">六个原有管理页面保持原路由、原权限和原业务流程。</p>
+                    </div>
+                </div>
+                <nav class="dashboard-quick-grid" aria-label="管理员快捷入口">
+                    <a class="dashboard-quick-link" th:href="@{/admin/users}" href="/admin/users">
+                        <span class="dashboard-quick-index" aria-hidden="true">01</span>
+                        <span class="dashboard-quick-copy">
+                            <strong>用户管理</strong>
+                            <small>查看用户资料，启用或禁用普通用户账号。</small>
+                        </span>
+                        <span class="dashboard-quick-arrow" aria-hidden="true">→</span>
+                    </a>
+                    <a class="dashboard-quick-link" th:href="@{/admin/orders}" href="/admin/orders">
+                        <span class="dashboard-quick-index" aria-hidden="true">02</span>
+                        <span class="dashboard-quick-copy">
+                            <strong>订单管理</strong>
+                            <small>按条件查询平台订单并查看订单详情。</small>
+                        </span>
+                        <span class="dashboard-quick-arrow" aria-hidden="true">→</span>
+                    </a>
+                    <a class="dashboard-quick-link" th:href="@{/admin/categories}" href="/admin/categories">
+                        <span class="dashboard-quick-index" aria-hidden="true">03</span>
+                        <span class="dashboard-quick-copy">
+                            <strong>分类管理</strong>
+                            <small>维护分类名称、说明、排序与启用状态。</small>
+                        </span>
+                        <span class="dashboard-quick-arrow" aria-hidden="true">→</span>
+                    </a>
+                    <a class="dashboard-quick-link" th:href="@{/admin/supplies}" href="/admin/supplies">
+                        <span class="dashboard-quick-index" aria-hidden="true">04</span>
+                        <span class="dashboard-quick-copy">
+                            <strong>供应审核</strong>
+                            <small>查看商品图片与详情，审核待审核供应。</small>
+                        </span>
+                        <span class="dashboard-quick-arrow" aria-hidden="true">→</span>
+                    </a>
+                    <a class="dashboard-quick-link" th:href="@{/admin/demands}" href="/admin/demands">
+                        <span class="dashboard-quick-index" aria-hidden="true">05</span>
+                        <span class="dashboard-quick-copy">
+                            <strong>需求管理</strong>
+                            <small>筛选采购需求，查看详情并通过或拒绝。</small>
+                        </span>
+                        <span class="dashboard-quick-arrow" aria-hidden="true">→</span>
+                    </a>
+                    <a class="dashboard-quick-link" th:href="@{/admin/statistics}" href="/admin/statistics">
+                        <span class="dashboard-quick-index" aria-hidden="true">06</span>
+                        <span class="dashboard-quick-copy">
+                            <strong>业务统计</strong>
+                            <small>查看完整业务汇总与订单状态分布。</small>
+                        </span>
+                        <span class="dashboard-quick-arrow" aria-hidden="true">→</span>
+                    </a>
+                </nav>
+            </section>
+        </main>
+    </div>
+</div>
+
+<script th:src="@{/js/admin-business-common.js}" src="/js/admin-business-common.js" defer></script>
+<script th:src="@{/js/admin-dashboard.js}" src="/js/admin-dashboard.js" defer></script>
+</body>
+</html>

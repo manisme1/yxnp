@@ -7,9 +7,14 @@
     <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
     <link rel="stylesheet" th:href="@{/css/admin-users.css}" href="/css/admin-users.css">
     <link rel="stylesheet" th:href="@{/css/admin-business.css}" href="/css/admin-business.css">
+    <link rel="stylesheet" th:href="@{/css/admin-layout.css}" href="/css/admin-layout.css">
     <script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
 </head>
 <body class="admin-page admin-business-page">
+<div class="admin-layout">
+<aside th:replace="~{/fragments/admin-layout :: sidebar('demands')}"></aside>
+<div class="admin-main">
+<header th:replace="~{/fragments/admin-layout :: topbar('需求管理')}"></header>
 <main class="admin-shell admin-business-shell">
     <header class="admin-header">
         <div>
@@ -17,7 +22,6 @@
             <h1>采购需求审核</h1>
             <p class="admin-subtitle">查看采购商发布的需求，并对符合条件的待审核需求进行通过或拒绝处理。</p>
         </div>
-        <div th:replace="~{/fragments/common :: adminNav}"></div>
     </header>
 
     <noscript>
@@ -153,5 +157,7 @@
     <script th:src="@{/js/admin-business-common.js}" src="/js/admin-business-common.js" defer></script>
     <script th:src="@{/js/admin-demands.js}" src="/js/admin-demands.js" defer></script>
 </main>
+</div>
+</div>
 </body>
 </html>

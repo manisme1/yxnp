@@ -6,10 +6,15 @@
     <title>我的订单 - 粤乡农品</title>
     <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
     <link rel="stylesheet" th:href="@{/css/buyer.css}" href="/css/buyer.css">
+    <link rel="stylesheet" th:href="@{/css/portal-layout.css}" href="/css/portal-layout.css">
+    <link rel="stylesheet" th:href="@{/css/buyer-layout.css}" href="/css/buyer-layout.css">
 </head>
 <body class="buyer-page">
-<header th:replace="~{/fragments/common :: siteHeader}"></header>
-<main class="buyer-shell">
+<div class="portal-layout buyer-portal">
+    <aside th:replace="~{/fragments/buyer-layout :: sidebar('orders')}"></aside>
+    <div class="portal-main">
+        <header th:replace="~{/fragments/buyer-layout :: topbar('订单管理')}"></header>
+        <main class="buyer-shell portal-content">
     <div class="buyer-page-heading">
         <div>
             <p class="eyebrow">采购商工作台</p>
@@ -19,7 +24,6 @@
         <a class="btn btn-secondary" th:href="@{/buyer/cart}" href="/buyer/cart">查看购物车</a>
     </div>
 
-    <div th:replace="~{/fragments/common :: buyerNav}"></div>
     <div id="page-message" class="form-message" role="status" aria-live="polite" hidden></div>
 
     <section class="buyer-panel" aria-labelledby="order-filter-title">
@@ -57,11 +61,12 @@
         </div>
         <p id="orders-loading" class="loading-state">正在加载订单…</p>
         <div id="orders-empty" class="empty-state" hidden>暂无符合条件的订单。</div>
-        <div id="order-list" class="order-list"></div>
+        <div id="order-list" class="order-list buyer-order-list"></div>
         <div id="orders-pagination" class="pagination"></div>
     </section>
-</main>
-<footer th:replace="~{/fragments/common :: siteFooter}"></footer>
+        </main>
+    </div>
+</div>
 <script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
 <script th:src="@{/js/buyer-common.js}" src="/js/buyer-common.js" defer></script>
 <script th:src="@{/js/buyer-orders.js}" src="/js/buyer-orders.js" defer></script>

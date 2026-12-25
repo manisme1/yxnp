@@ -39,17 +39,31 @@ class AdminBusinessTemplateRenderingTest {
     }
 
     @Test
-    void allNewAdminTemplatesRenderWithCommonAdminNavigation() {
-        String[] templates = {"admin/categories", "admin/supplies", "admin/demands"};
+    void allNewAdminTemplatesRenderWithUnifiedAdminLayout() {
+        String[] templates = {"admin/dashboard", "admin/categories", "admin/supplies",
+                "admin/demands"};
         for (String template : templates) {
             String html = render(template);
             assertThat(html).as(template).isNotBlank()
                     .contains("粤乡农品", "管理员工作台", "用户管理", "订单管理",
-                            "业务统计", "分类管理", "供应审核", "需求审核",
+                            "业务统计", "分类管理", "供应审核", "需求管理",
                             "/admin/categories", "/admin/supplies", "/admin/demands",
                             "退出登录");
-            assertThat(html).as(template).doesNotContain("${", "th:", "~{/fragments/");
+                    assertThat(html).as(template).doesNotContain("${", "th:", "~{/fragments/");
         }
+    }
+
+    @Test
+    void dashboardPageRendersRealMetricSlotsTodoLinksAndQuickEntries() {
+        String html = render("admin/dashboard");
+        assertThat(html).contains("dashboard-user-total", "dashboard-supply-total",
+                "dashboard-order-total", "dashboard-total-order-amount",
+                "dashboard-pending-supply-total", "dashboard-pending-demand-total",
+                "dashboard-refresh-button", "/css/admin-layout.css",
+                "/css/admin-dashboard.css", "/js/admin-business-common.js",
+                "/js/admin-dashboard.js", "快捷入口", "用户管理", "订单管理",
+                "分类管理", "供应审核", "需求管理", "业务统计", "返回首页");
+        assertThat(html).doesNotContain("<canvas", "<script>", "onclick=");
     }
 
     @Test
@@ -65,7 +79,8 @@ class AdminBusinessTemplateRenderingTest {
         String html = render("admin/supplies");
         assertThat(html).contains("待审核供应", "supply-table-body", "supply-detail-dialog",
                 "audit-dialog", "audit-remark", "audit-submit-button",
-                "当前接口提供待审核供应分页列表", "移出此列表", "显示本次审核结果");
+                "当前接口提供待审核供应分页列表", "移出此列表", "显示本次审核结果",
+                "商品图片", "admin-supply-detail-image");
     }
 
     @Test

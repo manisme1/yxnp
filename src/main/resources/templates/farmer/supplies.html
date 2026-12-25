@@ -7,10 +7,14 @@
     <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
     <link rel="stylesheet" th:href="@{/css/buyer.css}" href="/css/buyer.css">
     <link rel="stylesheet" th:href="@{/css/farmer.css}" href="/css/farmer.css">
+    <link rel="stylesheet" th:href="@{/css/portal-layout.css}" href="/css/portal-layout.css">
 </head>
 <body class="buyer-page farmer-page">
-<header th:replace="~{/fragments/common :: siteHeader}"></header>
-<main class="buyer-shell">
+<div class="portal-layout">
+    <aside th:replace="~{/fragments/farmer-layout :: sidebar('supplies')}"></aside>
+    <div class="portal-main">
+        <header th:replace="~{/fragments/farmer-layout :: topbar('供应管理')}"></header>
+        <main class="buyer-shell portal-content">
     <div class="buyer-page-heading">
         <div>
             <p class="eyebrow">农户工作台</p>
@@ -20,7 +24,6 @@
         <a class="btn btn-primary" th:href="@{/farmer/supplies/new}" href="/farmer/supplies/new">发布新供应</a>
     </div>
 
-    <div th:replace="~{/fragments/common :: farmerNav}"></div>
     <div id="page-message" class="form-message" role="status" aria-live="polite" hidden></div>
 
     <section class="buyer-panel" aria-labelledby="supply-filter-title">
@@ -57,11 +60,12 @@
         </div>
         <p id="supplies-loading" class="loading-state">正在加载供应信息…</p>
         <div id="supplies-empty" class="empty-state" hidden>暂无符合条件的供应信息。</div>
-        <div id="supply-list" class="supply-grid"></div>
+        <div id="supply-list" class="supply-grid farmer-supply-grid"></div>
         <div id="supplies-pagination" class="pagination"></div>
     </section>
-</main>
-<footer th:replace="~{/fragments/common :: siteFooter}"></footer>
+        </main>
+    </div>
+</div>
 <script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
 <script th:src="@{/js/buyer-common.js}" src="/js/buyer-common.js" defer></script>
 <script th:src="@{/js/farmer-supplies.js}" src="/js/farmer-supplies.js" defer></script>

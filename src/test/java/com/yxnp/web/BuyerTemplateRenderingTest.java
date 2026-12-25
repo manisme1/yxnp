@@ -48,26 +48,40 @@ class BuyerTemplateRenderingTest {
         for (String template : templates) {
             String html = render(template);
             assertThat(html).as(template).isNotBlank()
-                    .contains("粤乡农品", "采购商首页", "供应浏览", "购物车",
-                            "我的订单", "咨询消息", "采购需求", "个人资料",
-                            "/buyer/supplies", "/buyer/profile");
+                    .contains("粤乡农品", "采购商后台", "工作台", "商品浏览", "购物车",
+                            "订单管理", "采购需求", "咨询消息", "个人中心", "返回首页",
+                            "/buyer/supplies", "/buyer/orders", "/buyer/messages",
+                            "/buyer/profile", "class=\"portal-layout buyer-portal\"",
+                            "class=\"portal-sidebar buyer-sidebar\"",
+                            "class=\"portal-topbar buyer-topbar\"", "data-auth-area",
+                            "data-current-user", "data-logout", "/css/app.css",
+                            "/css/buyer.css", "/css/portal-layout.css",
+                            "/css/buyer-layout.css", "class=\"buyer-shell portal-content\"");
             assertThat(html).as(template).doesNotContain("${", "th:", "~{/fragments/");
         }
     }
 
     @Test
     void detailTemplatesRenderTheirModelIdsIntoDataAttributes() {
+        assertThat(render("buyer/supplies"))
+                .contains("id=\"supply-list\"", "class=\"supply-grid buyer-supply-grid\"");
         assertThat(render("buyer/supply-detail"))
-                .contains("data-supply-id=\"15\"", "加入购物车", "向农户咨询");
+                .contains("data-supply-id=\"15\"", "加入购物车", "向农户咨询",
+                        "id=\"supply-detail-image\"", "class=\"supply-detail-image\"");
         assertThat(render("buyer/order-detail"))
-                .contains("data-order-id=\"27\"", "订单详情", "模拟支付");
+                .contains("data-order-id=\"27\"", "订单详情",
+                        "id=\"order-detail-pay-button\"", ">支付</button>");
     }
 
     @Test
     void homeTemplateRendersBuyerWelcomeAndAllBusinessLinks() {
         String html = render("buyer/home");
-        assertThat(html).contains("采购商工作台", "/buyer/supplies", "/buyer/cart",
-                "/buyer/orders", "/buyer/demands", "/buyer/messages", "/buyer/profile");
+        assertThat(html).contains("采购商工作台", "buyer-portal-dashboard",
+                "/buyer/supplies", "/buyer/cart", "/buyer/orders", "/buyer/demands",
+                "/buyer/messages", "/buyer/profile", "/js/buyer-dashboard.js",
+                "buyer-overview-supply-total", "buyer-overview-cart-items",
+                "buyer-overview-order-total", "buyer-overview-demand-total",
+                "buyer-overview-demand-pending", "buyer-overview-message-total");
     }
 
     @Test

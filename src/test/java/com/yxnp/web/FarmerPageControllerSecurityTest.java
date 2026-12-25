@@ -117,7 +117,7 @@ class FarmerPageControllerSecurityTest {
     }
 
     @Test
-    void templatesUseCommonLayoutFarmerNavigationAndTheirOwnScripts() throws Exception {
+    void templatesUsePortalLayoutFarmerNavigationAndTheirOwnScripts() throws Exception {
         String[][] templates = {
                 {"farmer/home", "/js/farmer-home.js"},
                 {"farmer/supplies", "/js/farmer-supplies.js"},
@@ -130,20 +130,51 @@ class FarmerPageControllerSecurityTest {
         for (String[] template : templates) {
             String html = readResource("templates/" + template[0] + ".html");
             assertThat(html).as(template[0]).contains(
-                    "th:replace=\"~{/fragments/common :: siteHeader}\"",
-                    "th:replace=\"~{/fragments/common :: farmerNav}\"",
-                    "th:replace=\"~{/fragments/common :: siteFooter}\"",
+                    "~{/fragments/farmer-layout :: sidebar(",
+                    "~{/fragments/farmer-layout :: topbar(",
+                    "class=\"portal-layout\"", "class=\"portal-main\"",
                     "/css/app.css", "/css/buyer.css", "/css/farmer.css",
-                    "/js/common.js", "/js/buyer-common.js", template[1]);
-            assertThat(html).as(template[0]).doesNotContain("innerHTML", "th:utext", "onclick=");
+                    "/css/portal-layout.css", "/js/common.js", "/js/buyer-common.js",
+                    template[1]);
+            assertThat(html).as(template[0]).doesNotContain("innerHTML", "th:utext", "onclick=",
+                    "fragments/common :: siteHeader", "fragments/common :: farmerNav",
+                    "fragments/common :: siteFooter");
         }
 
         String home = readResource("templates/farmer/home.html");
         assertThat(home).contains(
+                "portal-dashboard-page", "/css/portal-dashboard.css",
                 "th:href=\"@{/farmer/supplies}\"", "th:href=\"@{/farmer/orders}\"",
                 "th:href=\"@{/farmer/messages}\"", "th:href=\"@{/farmer/profile}\"",
                 "overview-supply-total", "overview-supply-pending", "overview-supply-approved",
                 "overview-order-pending", "overview-order-shipping", "overview-unread-message");
+
+        String[][] activeNavigation = {
+                {"farmer/home", "dashboard", "工作台"},
+                {"farmer/supplies", "supplies", "供应管理"},
+                {"farmer/supply-form", "supplies", "供应管理"},
+                {"farmer/orders", "orders", "订单管理"},
+                {"farmer/order-detail", "orders", "订单管理"},
+                {"farmer/messages", "messages", "咨询消息"},
+                {"farmer/profile", "profile", "个人中心"}
+        };
+        for (String[] page : activeNavigation) {
+            assertThat(readResource("templates/" + page[0] + ".html")).as(page[0])
+                    .contains("sidebar('" + page[1] + "')", "topbar('" + page[2] + "')");
+        }
+
+        String layout = readResource("templates/fragments/farmer-layout.html");
+        assertThat(layout).contains(
+                "th:fragment=\"sidebar(activeNav)\"", "th:fragment=\"topbar(pageTitle)\"",
+                "class=\"portal-sidebar\"", "class=\"portal-side-nav\"",
+                "class=\"portal-nav-link\"", "th:classappend", "aria-current",
+                "th:href=\"@{/farmer}\"", "th:href=\"@{/farmer/supplies}\"",
+                "th:href=\"@{/farmer/orders}\"", "th:href=\"@{/farmer/messages}\"",
+                "th:href=\"@{/farmer/profile}\"", "th:href=\"@{/}\"",
+                "工作台", "供应管理", "订单管理", "咨询消息", "个人中心", "返回首页",
+                "class=\"portal-topbar\"", "data-auth-area", "data-current-user",
+                "data-logout", "id=\"current-farmer-name\"");
+        assertThat(layout).doesNotContain("/farmer/demands", "innerHTML", "th:utext", "onclick=");
 
         String supplies = readResource("templates/farmer/supplies.html");
         assertThat(supplies).contains("supply-filter-form", "supply-list", "supplies-pagination");
@@ -169,6 +200,153 @@ class FarmerPageControllerSecurityTest {
     }
 
     @Test
+    void portalStylesProvideSidebarTopbarAndNarrowScreenNavigation() throws Exception {
+        String layoutCss = readResource("static/css/portal-layout.css");
+        assertThat(layoutCss).contains(
+                ".portal-layout", ".portal-sidebar", "flex: 0 0 220px", "width: 220px",
+                "height: 100vh", "position: sticky", ".portal-topbar", ".portal-main",
+                ".portal-content", ".portal-nav-link.is-active",
+                "@media (max-width: 960px)", "@media (max-width: 640px)",
+                "overflow-x: auto", "display: block");
+
+        String dashboardCss = readResource("static/css/portal-dashboard.css");
+        assertThat(dashboardCss).contains(
+                ".portal-dashboard-page .buyer-hero", ".farmer-overview-grid", ".overview-value");
+    }
+
+    @Test
+    void farmerPagesUseFullPortalContentAndTheirOwnResponsiveLayouts() throws Exception {
+        String[] templates = {
+                "farmer/home", "farmer/supplies", "farmer/supply-form", "farmer/orders",
+                "farmer/order-detail", "farmer/messages", "farmer/profile"
+        };
+        for (String template : templates) {
+            assertThat(readResource("templates/" + template + ".html")).as(template)
+                    .contains("class=\"portal-layout\"", "class=\"portal-main\"",
+                            "class=\"buyer-shell portal-content\"");
+        }
+
+        String supplies = readResource("templates/farmer/supplies.html");
+        String orders = readResource("templates/farmer/orders.html");
+        String messages = readResource("templates/farmer/messages.html");
+        String profile = readResource("templates/farmer/profile.html");
+        assertThat(supplies).contains("<div id=\"supply-list\" class=\"supply-grid farmer-supply-grid\">");
+        assertThat(orders).contains("<div id=\"order-list\" class=\"order-list farmer-order-list\">");
+        assertThat(messages).contains("farmer-inbox", "farmer-inbox-list", "farmer-inbox-detail");
+        assertThat(profile).contains("farmer-profile-forms", "farmer-profile-edit",
+                "farmer-profile-password");
+
+        String css = readResource("static/css/farmer.css").replace("\r\n", "\n");
+        assertThat(css).contains(
+                ".farmer-supply-grid {\n    display: grid;\n"
+                        + "    grid-template-columns: repeat(3, minmax(0, 1fr));",
+                ".farmer-profile-forms {\n    display: grid;\n"
+                        + "    grid-template-columns: repeat(2, minmax(0, 1fr));",
+                ".farmer-order-table-wrap {\n    width: 100%;",
+                "overflow-x: auto;",
+                ".farmer-order-table {\n    width: 100%;\n    min-width: 1060px;",
+                ".farmer-order-cards {\n    display: none;",
+                ".farmer-inbox {\n    display: grid;\n"
+                        + "    grid-template-columns: minmax(270px, 340px) minmax(0, 1fr);",
+                ".farmer-inbox-item.is-active {",
+                ".farmer-inbox.is-detail-open .farmer-inbox-list-pane {\n        display: none;",
+                ".farmer-inbox.is-detail-open .farmer-inbox-detail {\n        display: block;",
+                "@media (max-width: 960px) {\n    .farmer-supply-grid {\n"
+                        + "        grid-template-columns: repeat(2, minmax(0, 1fr));",
+                "@media (max-width: 640px) {\n    .farmer-supply-grid {\n"
+                        + "        grid-template-columns: 1fr;",
+                "@media (max-width: 900px) {\n"
+                        + "    .farmer-order-table-wrap {\n        display: none;\n    }\n\n"
+                        + "    .farmer-order-cards {\n        display: grid;\n    }");
+        assertThat(css).contains(".farmer-inbox[hidden] {\n    display: none;",
+                ".farmer-inbox-back {\n    display: none;");
+        assertThat(readResource("static/js/farmer-supplies.js"))
+                .contains("pageSize: 9")
+                .doesNotContain("pageSize: 8");
+    }
+
+    @Test
+    void farmerScriptsRenderOrderTableAndInboxStatesWithoutLosingBusinessActions() throws Exception {
+        String orders = readResource("static/js/farmer-orders.js");
+        assertThat(orders).contains(
+                "farmer-order-table-wrap", "farmer-order-table", "farmer-order-cards",
+                "farmer-order-card", "window.confirm(", "/confirm", "/ship",
+                "order.orderId", "farmer-order-actions",
+                "Number(order.orderStatus) === 2 && Number(order.payStatus) === 1");
+        assertThat(orders).doesNotContain("innerHTML", "eval(", "document.write");
+
+        String messages = readResource("static/js/farmer-messages.js");
+        assertThat(messages).contains(
+                "state = {page: 1, pageSize: 10, records: [], selectedId: null}",
+                "farmer-inbox-item", "farmer-inbox-back", "is-detail-open",
+                "openMessage(message)", "showMessageList()", "findMessage(state.selectedId)",
+                "Number(message.isRead) === 1", "needsReply(message)",
+                "is-replied", "is-pending", "每条咨询只能回复一次",
+                "markRead(readButton, message)", "sendReply(replyButton, message, textarea)",
+                "每条咨询只能回复一次，回复后不能再次修改。");
+        assertThat(messages).doesNotContain("innerHTML", "eval(", "document.write");
+    }
+
+    @Test
+    void farmerPagesStillHaveNoPurchaseDemandRoute() throws Exception {
+        mockMvc.perform(get("/farmer/demands").session(sessionWithUser(2L)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void farmerTemplatesKeepAllBusinessDomIdsAfterLayoutRefactor() throws Exception {
+        assertIds("farmer/home",
+                "page-message", "overview-title", "overview-refresh", "overview-loading",
+                "overview-supply-total", "overview-supply-pending", "overview-supply-approved",
+                "overview-order-pending", "overview-order-shipping", "overview-unread-message");
+        assertIds("farmer/supplies",
+                "page-message", "supply-filter-title", "supply-filter-form",
+                "supply-audit-filter", "supply-shelf-filter", "supply-filter-submit",
+                "supply-filter-reset", "supply-list-title", "supplies-total",
+                "supplies-loading", "supplies-empty", "supply-list", "supplies-pagination");
+        assertIds("farmer/supply-form",
+                "page-message", "supply-form-title", "supply-form-subtitle",
+                "supply-form-section-title", "supply-form-loading", "supply-form",
+                "supply-category", "supply-product-name", "supply-price",
+                "supply-stock-field", "supply-stock", "supply-unit", "supply-origin",
+                "supply-image-file", "supply-image-hint", "supply-image-url",
+                "supply-image-preview-box", "supply-image-preview",
+                "supply-image-placeholder", "supply-image-preview-note",
+                "supply-image-clear", "supply-description", "supply-edit-stock-hint",
+                "supply-submit", "supply-cancel");
+        assertIds("farmer/orders",
+                "page-message", "order-filter-title", "order-filter-form",
+                "order-status-filter", "order-sort", "order-filter-submit",
+                "order-filter-reset", "order-list-title", "orders-total",
+                "orders-loading", "orders-empty", "order-list", "orders-pagination");
+        assertIds("farmer/order-detail",
+                "page-message", "order-detail-loading", "order-detail-unavailable",
+                "order-detail-content", "order-detail-status", "order-detail-no",
+                "order-detail-amount", "order-detail-status-text", "order-detail-pay-status",
+                "order-detail-pay-method", "order-detail-create-time",
+                "order-detail-pay-time", "order-detail-ship-time",
+                "order-detail-receive-time", "order-detail-contact-name",
+                "order-detail-contact-phone", "order-detail-address",
+                "order-detail-farmer-id", "order-detail-buyer-id", "order-item-title",
+                "order-item-name", "order-item-price", "order-item-quantity",
+                "order-item-subtotal", "order-detail-actions",
+                "order-detail-confirm-button", "order-detail-ship-button");
+        assertIds("farmer/messages",
+                "page-message", "message-filter-title", "message-filter-form",
+                "message-read-filter", "message-filter-submit", "message-filter-reset",
+                "message-list-title", "messages-total", "messages-loading",
+                "messages-empty", "messages-list", "messages-pagination",
+                "message-workspace", "message-detail", "message-detail-empty");
+        assertIds("farmer/profile",
+                "page-message", "account-info-title", "profile-user-id",
+                "profile-username", "profile-role", "profile-status",
+                "profile-edit-title", "profile-form", "profile-real-name",
+                "profile-phone", "profile-email", "profile-submit",
+                "password-edit-title", "password-message", "password-form",
+                "password-old", "password-new", "password-confirm", "password-submit");
+    }
+
+    @Test
     void scriptsReuseSharedRequestHelperAndExpectedFarmerEndpoints() throws Exception {
         String common = readResource("static/js/buyer-common.js");
         assertThat(common).contains("window.BuyerUi", "var api = window.Yxnp;",
@@ -176,7 +354,11 @@ class FarmerPageControllerSecurityTest {
                 "renderPagination", "401", "/login", "textContent");
 
         assertScript("farmer-home.js", "/api/farmer/supplies", "/api/orders/farmer",
-                "/api/farmer/consult-messages", "overview-supply-total");
+                "/api/farmer/consult-messages", "overview-supply-total",
+                "Promise.allSettled", "result.status !== 'fulfilled'",
+                "typeof total !== 'number'", "Number.isFinite(total)", "total < 0",
+                "return '—'", "showUnavailable", "部分业务概览加载失败");
+        assertThat(readResource("static/js/farmer-home.js")).doesNotContain("Promise.all(");
         assertScript("farmer-supplies.js", "/api/farmer/supplies", "/stock",
                 "/shelf-status", "auditStatus", "shelfStatus");
         assertScript("farmer-supply-form.js", "/api/farmer/supplies", "loadEnabledCategories",
@@ -194,6 +376,14 @@ class FarmerPageControllerSecurityTest {
         String script = readResource("static/js/" + name);
         assertThat(script).as(name).contains(snippets);
         assertThat(script).as(name).doesNotContain("innerHTML", "eval(", "document.write");
+    }
+
+    private void assertIds(String template, String... ids) throws Exception {
+        String html = readResource("templates/" + template + ".html");
+        for (String id : ids) {
+            assertThat(html).as(template + " 缺少业务节点 #" + id)
+                    .contains("id=\"" + id + "\"");
+        }
     }
 
     private MockHttpSession sessionWithUser(Long userId) {

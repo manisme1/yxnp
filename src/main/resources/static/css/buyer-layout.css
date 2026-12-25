@@ -1,0 +1,557 @@
+/* 采购商后台专属布局与响应式样式，仅作用于 .buyer-portal 根节点。 */
+.buyer-portal .buyer-hero {
+    padding: 28px 30px;
+    border-radius: 16px;
+    box-shadow: 0 12px 34px rgba(43, 91, 62, 0.06);
+}
+
+.buyer-portal .buyer-hero h1 {
+    margin-bottom: 10px;
+    font-size: clamp(26px, 3vw, 34px);
+}
+
+.buyer-portal .buyer-hero-text {
+    max-width: 760px;
+}
+
+.buyer-portal .buyer-hero-actions {
+    margin-top: 18px;
+}
+
+.buyer-portal-dashboard .buyer-hero {
+    border: 1px solid #d9eade;
+    background: linear-gradient(135deg, #ffffff 0%, #f1faf4 100%);
+}
+
+.buyer-portal-dashboard .buyer-shortcut {
+    box-shadow: 0 4px 14px rgba(43, 91, 62, 0.03);
+}
+
+.buyer-portal-dashboard .buyer-shortcut-grid {
+    margin-top: 18px;
+}
+
+.buyer-portal .buyer-overview-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 16px;
+}
+
+.buyer-portal .buyer-overview-card {
+    min-width: 0;
+    padding: 18px 20px;
+    border: 1px solid #d7e7da;
+    border-radius: 14px;
+    background: linear-gradient(145deg, #ffffff, #f3faf4);
+    box-shadow: 0 8px 20px rgba(43, 91, 62, 0.04);
+}
+
+.buyer-portal .buyer-overview-label {
+    margin: 0;
+    color: #4f6e5c;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.buyer-portal .buyer-overview-value {
+    margin: 6px 0;
+    color: #225c3c;
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.buyer-portal .buyer-overview-value[data-state="unavailable"] {
+    color: #708279;
+}
+
+.buyer-portal .buyer-overview-note {
+    margin: 0;
+    color: #7a8e80;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+/* 商品浏览：桌面 3 列、平板 2 列、手机 1 列。 */
+.buyer-portal .buyer-supply-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.buyer-portal .buyer-supply-grid > .supply-card {
+    min-width: 0;
+}
+
+/* 购物车：桌面端商品列表与结算表单并排。 */
+.buyer-portal .buyer-cart-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(300px, 0.85fr);
+    gap: 18px;
+    align-items: start;
+}
+
+.buyer-portal .buyer-cart-layout > .buyer-panel {
+    min-width: 0;
+    margin-top: 0;
+}
+
+/* 订单管理：桌面端使用横向表格，窄屏切换为卡片。 */
+.buyer-portal .buyer-order-list {
+    display: block;
+    min-width: 0;
+}
+
+.buyer-portal .buyer-order-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid #d5e7da;
+    border-radius: 14px;
+    background: #ffffff;
+    overscroll-behavior-x: contain;
+}
+
+.buyer-portal .buyer-order-table {
+    width: 100%;
+    min-width: 1060px;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.buyer-portal .buyer-order-table th,
+.buyer-portal .buyer-order-table td {
+    padding: 13px 12px;
+    border-bottom: 1px solid #e2eee6;
+    text-align: left;
+    vertical-align: top;
+}
+
+.buyer-portal .buyer-order-table th {
+    background: #f4faf5;
+    color: #476553;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.buyer-portal .buyer-order-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.buyer-portal .buyer-order-table tbody tr:hover {
+    background: #fbfdfb;
+}
+
+.buyer-portal .buyer-order-no {
+    color: #2b5740;
+    font-weight: 600;
+    white-space: nowrap;
+    text-decoration: none;
+}
+
+.buyer-portal .buyer-order-no:hover {
+    text-decoration: underline;
+}
+
+.buyer-portal .buyer-order-product {
+    min-width: 150px;
+    overflow-wrap: anywhere;
+}
+
+.buyer-portal .buyer-order-quantity,
+.buyer-portal .buyer-order-amount,
+.buyer-portal .buyer-order-time {
+    white-space: nowrap;
+}
+
+.buyer-portal .buyer-order-amount {
+    color: #bd5b27;
+    font-weight: 700;
+}
+
+.buyer-portal .buyer-order-status-cell {
+    min-width: 130px;
+}
+
+.buyer-portal .buyer-order-pay-state {
+    display: block;
+    color: #607c6b;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.buyer-portal .buyer-order-action-cell {
+    min-width: 160px;
+}
+
+.buyer-portal .buyer-order-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.buyer-portal .buyer-order-actions .btn {
+    padding: 7px 10px;
+    font-size: 12px;
+}
+
+.buyer-portal .buyer-order-cards {
+    display: none;
+    gap: 14px;
+}
+
+/* 采购需求：宽屏两列，窄屏一列。 */
+.buyer-portal .buyer-demand-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+}
+
+/* 咨询消息：左列表、右详情；手机端点击记录后切换视图。 */
+.buyer-portal .buyer-inbox {
+    display: grid;
+    grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+    min-width: 0;
+}
+
+.buyer-portal .buyer-inbox[hidden] {
+    display: none;
+}
+
+.buyer-portal .buyer-inbox-list-pane,
+.buyer-portal .buyer-inbox-detail {
+    min-width: 0;
+}
+
+.buyer-portal .buyer-inbox-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 620px;
+    padding-right: 4px;
+    overflow-y: auto;
+}
+
+.buyer-portal .buyer-inbox-item {
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    gap: 7px;
+    padding: 14px;
+    border: 1px solid #d8e8dd;
+    border-radius: 12px;
+    background: #ffffff;
+    color: #345443;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.buyer-portal .buyer-inbox-item:hover {
+    border-color: #9bc6aa;
+    background: #f7fcf8;
+}
+
+.buyer-portal .buyer-inbox-item:focus-visible {
+    outline: 2px solid rgba(47, 125, 74, 0.35);
+    outline-offset: 2px;
+}
+
+.buyer-portal .buyer-inbox-item.is-active {
+    border-color: #579b6d;
+    background: #f0faf3;
+    box-shadow: 0 0 0 2px rgba(53, 125, 82, 0.1);
+}
+
+.buyer-portal .buyer-inbox-item-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.buyer-portal .buyer-inbox-item-name {
+    min-width: 0;
+    color: #1f4d37;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+}
+
+.buyer-portal .buyer-inbox-flags {
+    display: inline-flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.buyer-portal .buyer-inbox-flags .status-badge {
+    padding: 2px 8px;
+    font-size: 11px;
+}
+
+.buyer-portal .buyer-reply-badge.is-replied {
+    background: #e4f4e8;
+    color: #2e6b37;
+}
+
+.buyer-portal .buyer-reply-badge.is-pending {
+    background: #fff0dc;
+    color: #8a5a1c;
+}
+
+.buyer-portal .buyer-inbox-item-product {
+    color: #4f705d;
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.buyer-portal .buyer-inbox-item-snippet {
+    display: -webkit-box;
+    color: #3e5c4b;
+    font-size: 14px;
+    line-height: 1.55;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.buyer-portal .buyer-inbox-item-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 8px;
+    color: #7b9181;
+    font-size: 12px;
+}
+
+.buyer-portal .buyer-inbox-item-hint {
+    color: #3f7755;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.buyer-portal .buyer-inbox-detail {
+    min-height: 320px;
+    padding: 20px;
+    border: 1px solid #d7e8dc;
+    border-radius: 14px;
+    background: #f8fcf9;
+}
+
+.buyer-portal .buyer-inbox-detail-card {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.buyer-portal .buyer-inbox-placeholder {
+    display: flex;
+    min-height: 280px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: #637f6d;
+    text-align: center;
+}
+
+.buyer-portal .buyer-inbox-placeholder strong {
+    color: #315c45;
+    font-size: 16px;
+}
+
+.buyer-portal .buyer-inbox-placeholder p {
+    margin: 0;
+    line-height: 1.7;
+}
+
+.buyer-portal .buyer-inbox-back {
+    display: none;
+    align-self: flex-start;
+    padding: 6px 10px;
+    border: 1px solid #b7d2bf;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #2d6444;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.buyer-portal .buyer-inbox-back:hover {
+    background: #eef8f1;
+}
+
+.buyer-portal .buyer-inbox-detail-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.buyer-portal .buyer-inbox-detail-title {
+    margin: 0;
+    color: #204f36;
+    font-size: 20px;
+}
+
+.buyer-portal .buyer-inbox-detail-meta {
+    display: grid;
+    grid-template-columns: 100px minmax(0, 1fr);
+    gap: 8px 12px;
+    margin: 0;
+    padding: 14px;
+    border: 1px solid #e0ede3;
+    border-radius: 10px;
+    background: #ffffff;
+}
+
+.buyer-portal .buyer-inbox-detail-meta dt {
+    color: #6b8374;
+    font-size: 13px;
+}
+
+.buyer-portal .buyer-inbox-detail-meta dd {
+    margin: 0;
+    color: #365643;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.buyer-portal .buyer-inbox .buyer-inbox-content {
+    margin: 0;
+    padding: 14px;
+    border: 1px solid #e0ede3;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #284d39;
+    line-height: 1.8;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.buyer-portal .buyer-inbox .buyer-inbox-reply {
+    margin: 0;
+}
+
+.buyer-portal .buyer-inbox .hint {
+    margin: 0;
+    color: #6b8374;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+/* 个人中心：左侧账号信息与基本资料，右侧修改密码。 */
+.buyer-portal .buyer-profile-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(290px, 0.9fr);
+    gap: 18px;
+    align-items: start;
+}
+
+.buyer-portal .buyer-profile-main {
+    display: grid;
+    min-width: 0;
+    gap: 18px;
+}
+
+.buyer-portal .buyer-profile-side {
+    min-width: 0;
+}
+
+.buyer-portal .buyer-profile-layout .buyer-panel {
+    min-width: 0;
+    margin-top: 0;
+}
+
+@media (max-width: 960px) {
+    .buyer-portal .buyer-overview-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .buyer-portal .buyer-supply-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .buyer-portal .buyer-cart-layout,
+    .buyer-portal .buyer-profile-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 900px) {
+    .buyer-portal .buyer-order-table-wrap {
+        display: none;
+    }
+
+    .buyer-portal .buyer-order-cards {
+        display: grid;
+    }
+
+    .buyer-portal .buyer-demand-list {
+        grid-template-columns: 1fr;
+    }
+
+    .buyer-portal .buyer-inbox {
+        grid-template-columns: 1fr;
+    }
+
+    .buyer-portal .buyer-inbox-list {
+        max-height: none;
+        padding-right: 0;
+        overflow: visible;
+    }
+
+    .buyer-portal .buyer-inbox-detail {
+        display: none;
+    }
+
+    .buyer-portal .buyer-inbox.is-detail-open .buyer-inbox-list-pane {
+        display: none;
+    }
+
+    .buyer-portal .buyer-inbox.is-detail-open .buyer-inbox-detail {
+        display: block;
+    }
+
+    .buyer-portal .buyer-inbox-back {
+        display: inline-flex;
+        align-items: center;
+    }
+}
+
+@media (max-width: 640px) {
+    .buyer-portal .buyer-hero {
+        padding: 20px;
+    }
+
+    .buyer-portal .buyer-overview-grid,
+    .buyer-portal .buyer-supply-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .buyer-portal .buyer-inbox-detail {
+        padding: 16px;
+    }
+
+    .buyer-portal .buyer-inbox-detail-meta {
+        grid-template-columns: 1fr;
+        gap: 3px;
+    }
+
+    .buyer-portal .buyer-inbox-detail-meta dd {
+        margin-bottom: 8px;
+    }
+
+    .buyer-portal .buyer-inbox-detail-meta dd:last-child {
+        margin-bottom: 0;
+    }
+}

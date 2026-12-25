@@ -118,9 +118,9 @@ class BuyerPageControllerSecurityTest {
     }
 
     @Test
-    void templatesUseCommonLayoutBuyerNavigationAndTheirOwnScripts() throws Exception {
+    void templatesUseBuyerPortalLayoutAndTheirOwnScripts() throws Exception {
         String[][] templates = {
-                {"buyer/home", "/js/common.js"},
+                {"buyer/home", "/js/buyer-dashboard.js"},
                 {"buyer/supplies", "/js/buyer-supplies.js"},
                 {"buyer/supply-detail", "/js/buyer-supply-detail.js"},
                 {"buyer/cart", "/js/buyer-cart.js"},
@@ -133,18 +133,29 @@ class BuyerPageControllerSecurityTest {
         for (String[] template : templates) {
             String html = readResource("templates/" + template[0] + ".html");
             assertThat(html).as(template[0]).contains(
-                    "th:replace=\"~{/fragments/common :: siteHeader}\"",
-                    "th:replace=\"~{/fragments/common :: buyerNav}\"",
-                    "th:replace=\"~{/fragments/common :: siteFooter}\"",
-                    "/css/app.css", "/css/buyer.css", "/js/common.js", template[1]);
-            assertThat(html).as(template[0]).doesNotContain("innerHTML", "th:utext", "onclick=");
-            if (!"buyer/home".equals(template[0])) {
-                assertThat(html).as(template[0]).contains("/js/buyer-common.js");
-            }
+                    "~{/fragments/buyer-layout :: sidebar(",
+                    "~{/fragments/buyer-layout :: topbar(",
+                    "class=\"portal-layout buyer-portal\"", "class=\"portal-main\"",
+                    "class=\"buyer-shell portal-content\"",
+                    "/css/app.css", "/css/buyer.css", "/css/portal-layout.css",
+                    "/css/buyer-layout.css", "/js/common.js", "/js/buyer-common.js",
+                    template[1]);
+            assertThat(html).as(template[0]).doesNotContain("innerHTML", "th:utext", "onclick=",
+                    "fragments/common :: siteHeader", "fragments/common :: buyerNav",
+                    "fragments/common :: siteFooter");
+            assertThat(html.indexOf("/css/app.css")).as(template[0])
+                    .isGreaterThanOrEqualTo(0);
+            assertThat(html.indexOf("/css/buyer.css")).as(template[0])
+                    .isGreaterThan(html.indexOf("/css/app.css"));
+            assertThat(html.indexOf("/css/portal-layout.css")).as(template[0])
+                    .isGreaterThan(html.indexOf("/css/buyer.css"));
+            assertThat(html.indexOf("/css/buyer-layout.css")).as(template[0])
+                    .isGreaterThan(html.indexOf("/css/portal-layout.css"));
         }
 
         String home = readResource("templates/buyer/home.html");
         assertThat(home).contains(
+                "buyer-portal-dashboard",
                 "th:href=\"@{/buyer/supplies}\"", "th:href=\"@{/buyer/cart}\"",
                 "th:href=\"@{/buyer/orders}\"", "th:href=\"@{/buyer/messages}\"",
                 "th:href=\"@{/buyer/demands}\"", "th:href=\"@{/buyer/profile}\"");
@@ -161,6 +172,189 @@ class BuyerPageControllerSecurityTest {
         String profile = readResource("templates/buyer/profile.html");
         assertThat(profile).contains("profile-form", "profile-real-name", "password-form",
                 "password-old", "password-new", "password-confirm");
+
+        String[][] activeNavigation = {
+                {"buyer/home", "dashboard", "工作台"},
+                {"buyer/supplies", "supplies", "商品浏览"},
+                {"buyer/supply-detail", "supplies", "供应详情"},
+                {"buyer/cart", "cart", "购物车"},
+                {"buyer/orders", "orders", "订单管理"},
+                {"buyer/order-detail", "orders", "订单详情"},
+                {"buyer/demands", "demands", "采购需求"},
+                {"buyer/messages", "messages", "咨询消息"},
+                {"buyer/profile", "profile", "个人中心"}
+        };
+        for (String[] page : activeNavigation) {
+            assertThat(readResource("templates/" + page[0] + ".html")).as(page[0])
+                    .contains("sidebar('" + page[1] + "')", "topbar('" + page[2] + "')");
+        }
+
+        String layout = readResource("templates/fragments/buyer-layout.html");
+        assertThat(layout).contains(
+                "th:fragment=\"sidebar(activeNav)\"", "th:fragment=\"topbar(pageTitle)\"",
+                "class=\"portal-sidebar buyer-sidebar\"", "class=\"portal-side-nav\"",
+                "class=\"portal-nav-link\"", "th:classappend", "aria-current",
+                "th:href=\"@{/buyer}\"", "th:href=\"@{/buyer/supplies}\"",
+                "th:href=\"@{/buyer/cart}\"", "th:href=\"@{/buyer/orders}\"",
+                "th:href=\"@{/buyer/demands}\"", "th:href=\"@{/buyer/messages}\"",
+                "th:href=\"@{/buyer/profile}\"", "th:href=\"@{/}\"",
+                "工作台", "商品浏览", "购物车", "订单管理", "采购需求", "咨询消息",
+                "个人中心", "返回首页", "class=\"portal-topbar buyer-topbar\"",
+                "data-auth-area", "data-current-user", "data-logout",
+                "id=\"current-buyer-name\"");
+        assertThat(layout).doesNotContain("/farmer", "/admin", "innerHTML", "th:utext", "onclick=");
+    }
+
+    @Test
+    void buyerPortalStylesProvideResponsiveLayoutsWithoutTouchingSharedCss() throws Exception {
+        String css = readResource("static/css/buyer-layout.css");
+        assertThat(css).contains(
+                ".buyer-portal .buyer-overview-grid", ".buyer-portal .buyer-supply-grid",
+                ".buyer-portal .buyer-cart-layout", ".buyer-portal .buyer-order-table-wrap",
+                ".buyer-portal .buyer-order-table", ".buyer-portal .buyer-order-cards",
+                ".buyer-portal .buyer-demand-list", ".buyer-portal .buyer-inbox",
+                ".buyer-portal .buyer-inbox-item.is-active", ".buyer-portal .buyer-inbox-back",
+                ".buyer-portal .buyer-profile-layout",
+                "grid-template-columns: repeat(3, minmax(0, 1fr))",
+                "grid-template-columns: repeat(2, minmax(0, 1fr))",
+                "@media (max-width: 960px)", "@media (max-width: 900px)",
+                "@media (max-width: 640px)",
+                ".buyer-portal .buyer-inbox.is-detail-open .buyer-inbox-list-pane",
+                ".buyer-portal .buyer-inbox.is-detail-open .buyer-inbox-detail");
+        assertThat(css).doesNotContain("object-fit: cover");
+
+        String shared = readResource("static/css/portal-layout.css");
+        assertThat(shared).contains(".portal-layout", ".portal-sidebar",
+                "flex: 0 0 220px", ".portal-topbar", ".portal-main", ".portal-content",
+                "@media (max-width: 960px)", "@media (max-width: 640px)");
+    }
+
+    @Test
+    void buyerWorkbenchUsesOnlyVerifiedRealDataSources() throws Exception {
+        String home = readResource("templates/buyer/home.html");
+        assertThat(home).contains(
+                "id=\"buyer-overview-supply-total\"", "id=\"buyer-overview-cart-items\"",
+                "id=\"buyer-overview-order-total\"", "id=\"buyer-overview-demand-total\"",
+                "id=\"buyer-overview-demand-pending\"", "id=\"buyer-overview-message-total\"",
+                "id=\"buyer-overview-refresh\"", "id=\"buyer-overview-loading\"",
+                "/js/buyer-dashboard.js");
+        String script = readResource("static/js/buyer-dashboard.js");
+        assertThat(script).contains(
+                "/api/buyer/supplies?page=1&pageSize=1",
+                "/api/buyer/cart",
+                "/api/orders/my?page=1&pageSize=1",
+                "/api/buyer/demands?page=1&pageSize=1",
+                "/api/buyer/demands?page=1&pageSize=1&auditStatus=0",
+                "/api/buyer/consult-messages?page=1&pageSize=1",
+                "Promise.allSettled", "result.status !== 'fulfilled'",
+                "item.available === true", "typeof total !== 'number'",
+                "Number.isFinite(total)", "total < 0", "return '—'",
+                "setAttribute('data-state', 'unavailable')", "showUnavailable",
+                "部分业务概览加载失败");
+        assertThat(script).doesNotContain("Promise.all(", "/api/admin/statistics",
+                "innerHTML", "eval(", "document.write");
+    }
+
+    @Test
+    void buyerScriptsProvideResponsiveOrdersAndInboxWithoutLosingActions() throws Exception {
+        assertThat(readResource("static/js/buyer-supplies.js"))
+                .contains("pageSize: 9")
+                .doesNotContain("pageSize: 10");
+
+        String orders = readResource("static/js/buyer-orders.js");
+        assertThat(orders).contains(
+                "buyer-order-table-wrap", "buyer-order-table", "buyer-order-cards",
+                "buyer-order-row", "order-card", "buyer-order-no", "buyer-order-actions",
+                "window.confirm(", "/pay", "/receive", "order.orderId",
+                "Number(order.orderStatus) === 1 && Number(order.payStatus) === 0",
+                "Number(order.orderStatus) === 3");
+        assertThat(orders).doesNotContain("innerHTML", "eval(", "document.write");
+
+        String messages = readResource("static/js/buyer-messages.js");
+        assertThat(messages).contains(
+                "state = {page: 1, pageSize: 10, records: [], selectedId: null}",
+                "buyer-inbox-item", "buyer-inbox-back", "is-detail-open",
+                "openMessage(message)", "showMessageList()", "findMessage(state.selectedId)",
+                "Number(message.isRead) === 1", "hasReply(message)", "replyContent",
+                "replyTime", "is-replied", "is-pending", "农户回复：",
+                "workspace.hidden = records.length === 0", "params.set('page'",
+                "state.selectedId = null", "/api/buyer/consult-messages");
+        assertThat(messages).doesNotContain("innerHTML", "eval(", "document.write");
+
+        String inboxCss = readResource("static/css/buyer-layout.css");
+        assertThat(inboxCss).contains(
+                ".buyer-portal .buyer-inbox.is-detail-open .buyer-inbox-list-pane",
+                ".buyer-portal .buyer-inbox.is-detail-open .buyer-inbox-detail",
+                ".buyer-portal .buyer-inbox-back");
+    }
+
+    @Test
+    void buyerTemplatesKeepAllBusinessDomIdsAfterLayoutRefactor() throws Exception {
+        assertIds("buyer/home",
+                "page-message", "overview-title", "buyer-overview-refresh",
+                "buyer-overview-loading", "buyer-overview-supply-total",
+                "buyer-overview-cart-items", "buyer-overview-order-total",
+                "buyer-overview-demand-total", "buyer-overview-demand-pending",
+                "buyer-overview-message-total");
+        assertIds("buyer/supplies",
+                "page-message", "supply-filter-title", "supply-filter-form",
+                "supply-keyword", "supply-category", "supply-sort", "supply-filter-submit",
+                "supply-filter-reset", "supply-list-title", "supply-total",
+                "supply-loading", "supply-empty", "supply-list", "supply-pagination");
+        assertIds("buyer/supply-detail",
+                "page-message", "supply-detail-loading", "supply-detail-unavailable",
+                "supply-detail-content", "supply-detail-image", "supply-detail-name",
+                "supply-detail-category", "supply-detail-price", "supply-detail-stock",
+                "supply-detail-origin", "supply-detail-farmer", "supply-detail-description",
+                "add-cart-form", "add-cart-quantity", "add-cart-submit",
+                "supply-message-link");
+        assertIds("buyer/cart",
+                "page-message", "cart-empty", "cart-loading", "cart-content",
+                "cart-list-title", "cart-clear-button", "cart-body", "cart-total",
+                "checkout-title", "checkout-form", "checkout-contact-name",
+                "checkout-contact-phone", "checkout-shipping-address", "checkout-submit",
+                "checkout-result", "checkout-result-title", "checkout-summary",
+                "checkout-result-list");
+        assertIds("buyer/orders",
+                "page-message", "order-filter-title", "order-filter-form",
+                "order-status-filter", "order-sort", "order-filter-submit",
+                "order-filter-reset", "order-list-title", "orders-total",
+                "orders-loading", "orders-empty", "order-list", "orders-pagination");
+        assertIds("buyer/order-detail",
+                "page-message", "order-detail-loading", "order-detail-unavailable",
+                "order-detail-content", "order-detail-status", "order-detail-no",
+                "order-detail-amount", "order-detail-status-text",
+                "order-detail-pay-status", "order-detail-pay-method",
+                "order-detail-create-time", "order-detail-pay-time",
+                "order-detail-ship-time", "order-detail-receive-time",
+                "order-detail-contact-name", "order-detail-contact-phone",
+                "order-detail-address", "order-detail-farmer-id",
+                "order-detail-buyer-id", "order-item-title", "order-item-name",
+                "order-item-price", "order-item-quantity", "order-item-subtotal",
+                "order-detail-actions", "order-detail-pay-button",
+                "order-detail-receive-button");
+        assertIds("buyer/demands",
+                "page-message", "demand-form-title", "demand-form", "demand-category",
+                "demand-title", "demand-description", "demand-quantity",
+                "demand-expected-price", "demand-delivery-address", "demand-deadline",
+                "demand-submit", "demand-cancel-edit", "demand-list-title",
+                "demands-total", "demand-filter-form", "demand-status-filter",
+                "demand-filter-submit", "demands-loading", "demands-empty",
+                "demand-list", "demands-pagination");
+        assertIds("buyer/messages",
+                "page-message", "message-create-title", "message-create-form",
+                "message-supply-id", "message-content", "message-send-submit",
+                "message-list-title", "messages-total", "messages-loading",
+                "messages-empty", "message-workspace", "messages-list",
+                "message-detail", "message-detail-empty", "message-detail-content",
+                "messages-pagination");
+        assertIds("buyer/profile",
+                "page-message", "account-info-title", "profile-user-id",
+                "profile-username", "profile-role", "profile-status",
+                "profile-edit-title", "profile-form", "profile-real-name",
+                "profile-phone", "profile-email", "profile-submit",
+                "password-edit-title", "password-message", "password-form",
+                "password-old", "password-new", "password-confirm", "password-submit");
     }
 
     @Test
@@ -188,6 +382,14 @@ class BuyerPageControllerSecurityTest {
         String script = readResource("static/js/" + name);
         assertThat(script).as(name).contains(snippets);
         assertThat(script).as(name).doesNotContain("innerHTML", "eval(", "document.write");
+    }
+
+    private void assertIds(String template, String... ids) throws Exception {
+        String html = readResource("templates/" + template + ".html");
+        for (String id : ids) {
+            assertThat(html).as(template + " 缺少业务节点 #" + id)
+                    .contains("id=\"" + id + "\"");
+        }
     }
 
     private MockHttpSession sessionWithUser(Long userId) {
