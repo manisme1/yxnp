@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>客服消息 - 粤乡农品</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+    <link rel="stylesheet" th:href="@{/css/admin-users.css}" href="/css/admin-users.css">
+    <link rel="stylesheet" th:href="@{/css/admin-business.css}" href="/css/admin-business.css">
+    <link rel="stylesheet" th:href="@{/css/admin-layout.css}" href="/css/admin-layout.css">
+    <link rel="stylesheet" th:href="@{/css/chat.css}" href="/css/chat.css">
+    <script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
+</head>
+<body class="admin-page admin-business-page">
+<div class="admin-layout">
+    <aside th:replace="~{/fragments/admin-layout :: sidebar('messages')}"></aside>
+    <div class="admin-main">
+        <header th:replace="~{/fragments/admin-layout :: topbar('客服消息')}"></header>
+        <main class="admin-shell admin-business-shell">
+            <div th:replace="~{/fragments/chat-panel :: chatPanel('admin')}"></div>
+        </main>
+    </div>
+</div>
+<script th:src="@{/js/admin-business-common.js}" src="/js/admin-business-common.js" defer></script>
+<script th:src="@{/js/chat.js}" src="/js/chat.js" defer></script>
+</body>
+</html>

@@ -247,6 +247,17 @@ public class SupplyInfoServiceImpl implements SupplyInfoService {
     }
 
     @Override
+    public SupplyInfoResponse getAdminSupplyDetail(Long currentAdminId, Long supplyId) {
+        requireActiveRole(currentAdminId, ROLE_ADMIN);
+        validateSupplyId(supplyId);
+        SupplyInfoResponse response = supplyInfoMapper.selectResponseById(supplyId);
+        if (response == null) {
+            throw SupplyInfoBusinessException.supplyNotFound();
+        }
+        return response;
+    }
+
+    @Override
     @Transactional
     public SupplyInfoResponse auditSupply(Long currentAdminId, Long supplyId,
                                           AuditSupplyRequest request) {

@@ -35,6 +35,9 @@
         <a class="admin-nav-link" th:href="@{/admin/demands}" href="/admin/demands"
            th:classappend="${activeNav == 'demands'} ? ' is-active' : ''"
            th:attr="aria-current=${activeNav == 'demands'} ? 'page' : null">需求管理</a>
+        <a class="admin-nav-link" th:href="@{/admin/messages}" href="/admin/messages"
+           th:classappend="${activeNav == 'messages'} ? ' is-active' : ''"
+           th:attr="aria-current=${activeNav == 'messages'} ? 'page' : null">客服消息</a>
         <a class="admin-nav-link" th:href="@{/admin/statistics}" href="/admin/statistics"
            th:classappend="${activeNav == 'statistics'} ? ' is-active' : ''"
            th:attr="aria-current=${activeNav == 'statistics'} ? 'page' : null">业务统计</a>

@@ -42,6 +42,19 @@ public class AdminSupplyController {
         return ResponseEntity.ok(ApiResponse.ok("待审核供应信息列表查询成功", result));
     }
 
+    /**
+     * 管理员聊天中按供应 ID 定位所属农户前，读取商品与农户信息。
+     */
+    @GetMapping("/{supplyId}")
+    @RequireRole(3)
+    public ResponseEntity<ApiResponse<SupplyInfoResponse>> getSupplyDetail(
+            @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,
+            @PathVariable Long supplyId) {
+        SupplyInfoResponse result = supplyInfoService.getAdminSupplyDetail(
+                loginUser.getUserId(), supplyId);
+        return ResponseEntity.ok(ApiResponse.ok("供应信息查询成功", result));
+    }
+
     @PatchMapping("/{supplyId}/audit")
     @RequireRole(3)
     public ResponseEntity<ApiResponse<SupplyInfoResponse>> auditSupply(

@@ -84,9 +84,9 @@ class FarmerTemplateRenderingTest {
         assertThat(render("farmer/orders"))
                 .contains("order-list farmer-order-list");
         assertThat(render("farmer/messages"))
-                .contains("message-workspace", "farmer-inbox",
-                        "farmer-inbox-list", "farmer-inbox-detail",
-                        "message-detail-empty");
+                .contains("chat-app", "chat-conversation-list", "chat-message-list",
+                        "chat-composer-form", "chat-product-picker-button",
+                        "data-chat-role=\"farmer\"", "联系平台客服");
         assertThat(render("farmer/profile"))
                 .contains("farmer-profile-forms", "farmer-profile-edit",
                         "farmer-profile-password");

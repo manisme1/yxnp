@@ -3,11 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>咨询消息 - 粤乡农品</title>
+    <title>聊天消息 - 粤乡农品</title>
     <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
     <link rel="stylesheet" th:href="@{/css/buyer.css}" href="/css/buyer.css">
     <link rel="stylesheet" th:href="@{/css/farmer.css}" href="/css/farmer.css">
     <link rel="stylesheet" th:href="@{/css/portal-layout.css}" href="/css/portal-layout.css">
+    <link rel="stylesheet" th:href="@{/css/chat.css}" href="/css/chat.css">
 </head>
 <body class="buyer-page farmer-page">
 <div class="portal-layout">
@@ -15,60 +16,12 @@
     <div class="portal-main">
         <header th:replace="~{/fragments/farmer-layout :: topbar('咨询消息')}"></header>
         <main class="buyer-shell portal-content">
-    <div class="buyer-page-heading">
-        <div>
-            <p class="eyebrow">农户工作台</p>
-            <h1>咨询消息</h1>
-            <p class="buyer-subtitle">查看采购商发来的咨询，及时回复并标记已读。</p>
-        </div>
-    </div>
-
-    <div id="page-message" class="form-message" role="status" aria-live="polite" hidden></div>
-
-    <section class="buyer-panel" aria-labelledby="message-filter-title">
-        <h2 id="message-filter-title">筛选消息</h2>
-        <form id="message-filter-form" class="filter-form">
-            <div class="form-field">
-                <label for="message-read-filter">阅读状态</label>
-                <select id="message-read-filter" name="isRead">
-                    <option value="">全部消息</option>
-                    <option value="0">未读消息</option>
-                    <option value="1">已读消息</option>
-                </select>
-            </div>
-            <div class="filter-actions">
-                <button id="message-filter-submit" class="btn btn-primary" type="submit">查询</button>
-                <button id="message-filter-reset" class="btn btn-secondary" type="button">重置</button>
-            </div>
-        </form>
-    </section>
-
-    <section class="buyer-panel" aria-labelledby="message-list-title">
-        <div class="section-heading">
-            <h2 id="message-list-title">消息列表</h2>
-            <span id="messages-total" class="section-note">共 0 条</span>
-        </div>
-        <p id="messages-loading" class="loading-state">正在加载咨询消息…</p>
-        <div id="messages-empty" class="empty-state" hidden>暂无符合条件的咨询消息。</div>
-        <div id="message-workspace" class="farmer-inbox" hidden>
-            <div class="farmer-inbox-list-pane">
-                <div id="messages-list" class="message-list farmer-inbox-list"
-                     role="list" aria-label="采购商咨询列表"></div>
-            </div>
-            <div id="message-detail" class="farmer-inbox-detail" aria-live="polite">
-                <div id="message-detail-empty" class="farmer-inbox-placeholder">
-                    <strong>选择一条咨询查看详情</strong>
-                    <p>发布咨询的采购商、关联商品和咨询内容会显示在这里。</p>
-                </div>
-            </div>
-        </div>
-        <div id="messages-pagination" class="pagination"></div>
-    </section>
+            <div th:replace="~{/fragments/chat-panel :: chatPanel('farmer')}"></div>
         </main>
     </div>
 </div>
 <script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
 <script th:src="@{/js/buyer-common.js}" src="/js/buyer-common.js" defer></script>
-<script th:src="@{/js/farmer-messages.js}" src="/js/farmer-messages.js" defer></script>
+<script th:src="@{/js/chat.js}" src="/js/chat.js" defer></script>
 </body>
 </html>

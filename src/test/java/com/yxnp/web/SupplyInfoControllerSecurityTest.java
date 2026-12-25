@@ -57,6 +57,7 @@ class SupplyInfoControllerSecurityTest {
 
     private static final String FARMER_URL = "/api/farmer/supplies";
     private static final String ADMIN_PENDING_URL = "/api/admin/supplies/pending";
+    private static final String ADMIN_DETAIL_URL = "/api/admin/supplies/7";
     private static final String ADMIN_AUDIT_URL = "/api/admin/supplies/7/audit";
 
     private SupplyInfoService supplyInfoService;
@@ -345,6 +346,41 @@ class SupplyInfoControllerSecurityTest {
     }
 
     @Test
+    void adminDetailBySupplyIdUsesSessionAdminAndReturnsFarmerIdentity() throws Exception {
+        when(supplyInfoService.getAdminSupplyDetail(1L, 7L))
+                .thenReturn(sampleResponse(7L, 1, 1));
+
+        mockMvc.perform(get(ADMIN_DETAIL_URL).session(sessionWithUser(1L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("供应信息查询成功"))
+                .andExpect(jsonPath("$.data.id").value(7))
+                .andExpect(jsonPath("$.data.farmerId").value(2L))
+                .andExpect(jsonPath("$.data.productName").value("雷州青椒"))
+                .andExpect(jsonPath("$.data.auditStatus").value(1));
+        verify(supplyInfoService).getAdminSupplyDetail(1L, 7L);
+    }
+
+    @Test
+    void adminDetailRejectsAnonymousAndNonAdminAndKeepsNotFound() throws Exception {
+        mockMvc.perform(get(ADMIN_DETAIL_URL))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mockMvc.perform(get(ADMIN_DETAIL_URL).session(sessionWithUser(4L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mockMvc.perform(get(ADMIN_DETAIL_URL).session(sessionWithUser(2L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        verifyNoInteractions(supplyInfoService);
+
+        when(supplyInfoService.getAdminSupplyDetail(1L, 7L))
+                .thenThrow(SupplyInfoBusinessException.supplyNotFound());
+        mockMvc.perform(get(ADMIN_DETAIL_URL).session(sessionWithUser(1L)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("SUPPLY_NOT_FOUND"));
+    }
+
+    @Test
     void adminEndpointsRequireAdminRoleAndCsrf() throws Exception {
         mockMvc.perform(get(ADMIN_PENDING_URL))
                 .andExpect(status().isUnauthorized())
@@ -433,12 +469,15 @@ class SupplyInfoControllerSecurityTest {
                 com.yxnp.security.LoginUser.class, Long.class, UpdateStockRequest.class);
         Method pending = AdminSupplyController.class.getMethod("getPendingSupplies",
                 com.yxnp.security.LoginUser.class, int.class, int.class);
+        Method adminDetail = AdminSupplyController.class.getMethod("getSupplyDetail",
+                com.yxnp.security.LoginUser.class, Long.class);
         Method audit = AdminSupplyController.class.getMethod("auditSupply",
                 com.yxnp.security.LoginUser.class, Long.class, AuditSupplyRequest.class);
         for (Method method : new Method[]{create, list, detail, update, shelf, stock}) {
             assertThat(method.getAnnotation(RequireRole.class).value()).containsExactly(1);
         }
         assertThat(pending.getAnnotation(RequireRole.class).value()).containsExactly(3);
+        assertThat(adminDetail.getAnnotation(RequireRole.class).value()).containsExactly(3);
         assertThat(audit.getAnnotation(RequireRole.class).value()).containsExactly(3);
     }
 

@@ -1,0 +1,291 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yxnp.mapper.ChatMessageMapper">
+
+    <resultMap id="ChatMessageResultMap" type="com.yxnp.entity.ChatMessage">
+        <id column="id" property="id"/>
+        <result column="conversation_id" property="conversationId"/>
+        <result column="sender_id" property="senderId"/>
+        <result column="sender_role" property="senderRole"/>
+        <result column="message_type" property="messageType"/>
+        <result column="content" property="content"/>
+        <result column="supply_info_id" property="supplyInfoId"/>
+        <result column="supply_name" property="supplyName"/>
+        <result column="supply_image_url" property="supplyImageUrl"/>
+        <result column="supply_price" property="supplyPrice"/>
+        <result column="supply_unit" property="supplyUnit"/>
+        <result column="supply_origin" property="supplyOrigin"/>
+        <result column="supply_category_name" property="supplyCategoryName"/>
+        <result column="supply_description" property="supplyDescription"/>
+        <result column="legacy_consult_message_id" property="legacyConsultMessageId"/>
+        <result column="legacy_message_kind" property="legacyMessageKind"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <sql id="ChatMessageColumns">
+        id, conversation_id, sender_id, sender_role, message_type, content,
+        supply_info_id, supply_name, supply_image_url, supply_price, supply_unit,
+        supply_origin, supply_category_name, supply_description,
+        legacy_consult_message_id, legacy_message_kind, create_time, update_time
+    </sql>
+
+    <sql id="UserUnreadCountSql">
+        SELECT COUNT(*)
+        FROM chat_message unread_message
+        WHERE unread_message.conversation_id = c.id
+          AND unread_message.sender_id != #{userId}
+          AND unread_message.id &gt; COALESCE(cm.last_read_message_id, 0)
+    </sql>
+
+    <sql id="AdminUnreadCountSql">
+        SELECT COUNT(*)
+        FROM chat_message unread_message
+        WHERE unread_message.conversation_id = c.id
+          AND unread_message.sender_role IN (1, 2)
+          AND unread_message.id &gt; COALESCE(cm.last_read_message_id, 0)
+    </sql>
+
+    <sql id="UserUnreadFilter">
+        <if test="unread != null">
+            <choose>
+                <when test="unread">
+                    AND (<include refid="UserUnreadCountSql"/>) &gt; 0
+                </when>
+                <otherwise>
+                    AND (<include refid="UserUnreadCountSql"/>) = 0
+                </otherwise>
+            </choose>
+        </if>
+    </sql>
+
+    <sql id="AdminUnreadFilter">
+        <if test="unread != null">
+            <choose>
+                <when test="unread">
+                    AND (<include refid="AdminUnreadCountSql"/>) &gt; 0
+                </when>
+                <otherwise>
+                    AND (<include refid="AdminUnreadCountSql"/>) = 0
+                </otherwise>
+            </choose>
+        </if>
+    </sql>
+
+    <insert id="insertTextMessage" parameterType="com.yxnp.entity.ChatMessage"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO chat_message (
+            conversation_id, sender_id, sender_role, message_type, content,
+            supply_info_id, supply_name, supply_image_url, supply_price, supply_unit,
+            supply_origin, supply_category_name, supply_description,
+            legacy_consult_message_id, legacy_message_kind, create_time, update_time
+        ) VALUES (
+            #{conversationId}, #{senderId}, #{senderRole}, #{messageType}, #{content},
+            #{supplyInfoId}, #{supplyName}, #{supplyImageUrl}, #{supplyPrice}, #{supplyUnit},
+            #{supplyOrigin}, #{supplyCategoryName}, #{supplyDescription},
+            #{legacyConsultMessageId}, #{legacyMessageKind}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+        )
+    </insert>
+
+    <insert id="insertProductCardMessage" parameterType="com.yxnp.entity.ChatMessage"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO chat_message (
+            conversation_id, sender_id, sender_role, message_type, content,
+            supply_info_id, supply_name, supply_image_url, supply_price, supply_unit,
+            supply_origin, supply_category_name, supply_description,
+            legacy_consult_message_id, legacy_message_kind, create_time, update_time
+        ) VALUES (
+            #{conversationId}, #{senderId}, #{senderRole}, #{messageType}, #{content},
+            #{supplyInfoId}, #{supplyName}, #{supplyImageUrl}, #{supplyPrice}, #{supplyUnit},
+            #{supplyOrigin}, #{supplyCategoryName}, #{supplyDescription},
+            NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+        )
+    </insert>
+
+    <select id="selectMessageById" resultMap="ChatMessageResultMap">
+        SELECT <include refid="ChatMessageColumns"/>
+        FROM chat_message
+        WHERE id = #{messageId}
+    </select>
+
+    <select id="countMessagesByConversation" resultType="long">
+        SELECT COUNT(*)
+        FROM chat_message
+        WHERE conversation_id = #{conversationId}
+    </select>
+
+    <!-- 历史消息先按消息时间倒序，同一秒内再按 ID 倒序，保证顺序稳定。 -->
+    <select id="selectMessagesByConversation" resultMap="ChatMessageResultMap">
+        SELECT <include refid="ChatMessageColumns"/>
+        FROM chat_message
+        WHERE conversation_id = #{conversationId}
+        ORDER BY create_time DESC, id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countUserConversations" resultType="long">
+        SELECT COUNT(*)
+        FROM chat_conversation c
+        INNER JOIN chat_conversation_member cm
+                ON cm.conversation_id = c.id
+               AND cm.user_id = #{userId}
+               AND cm.member_type = 1
+        <where>
+            <include refid="UserUnreadFilter"/>
+        </where>
+    </select>
+
+    <!--
+        普通用户只返回自己可见的会话。普通会话中对方为另一个成员；
+        平台客服会话不暴露具体管理员 ID，只显示统一的“平台客服”。
+    -->
+    <select id="selectUserConversationSummaries"
+            resultType="com.yxnp.dto.ChatConversationSummaryResponse">
+        SELECT c.id AS conversationId,
+               c.conversation_type AS conversationType,
+               CASE WHEN c.conversation_type = 1
+                    THEN (CASE WHEN c.user_low_id = #{userId} THEN c.user_high_id ELSE c.user_low_id END)
+                    ELSE NULL END AS peerUserId,
+               peer.username AS peerUsername,
+               CASE WHEN c.conversation_type = 2 THEN '平台客服'
+                    ELSE peer.real_name END AS peerDisplayName,
+               CASE WHEN c.conversation_type = 1 THEN peer.role ELSE NULL END AS peerRole,
+               latest.id AS latestMessageId,
+               latest.message_type AS latestMessageType,
+               CASE WHEN latest.message_type IN ('SUPPLY_CARD', 'PRODUCT_CARD') THEN '[商品卡片]'
+                    ELSE LEFT(COALESCE(latest.content, ''), 80) END AS latestMessageSummary,
+               latest.create_time AS latestMessageTime,
+               latest.sender_id AS latestMessageSenderId,
+               cm.last_read_message_id AS lastReadMessageId,
+               (<include refid="UserUnreadCountSql"/>) AS unreadCount
+        FROM chat_conversation c
+        INNER JOIN chat_conversation_member cm
+                ON cm.conversation_id = c.id
+               AND cm.user_id = #{userId}
+               AND cm.member_type = 1
+        LEFT JOIN sys_user peer
+               ON peer.id = (CASE WHEN c.conversation_type = 1
+                                  THEN (CASE WHEN c.user_low_id = #{userId} THEN c.user_high_id ELSE c.user_low_id END)
+                                  ELSE NULL END)
+        LEFT JOIN chat_message latest
+               ON latest.id = (SELECT MAX(latest_message.id)
+                               FROM chat_message latest_message
+                               WHERE latest_message.conversation_id = c.id)
+        <where>
+            <include refid="UserUnreadFilter"/>
+        </where>
+        ORDER BY latest.create_time IS NULL ASC, latest.create_time DESC, c.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countAdminSupportConversations" resultType="long">
+        SELECT COUNT(*)
+        FROM chat_conversation c
+        INNER JOIN chat_conversation_member cm
+                ON cm.conversation_id = c.id
+               AND cm.member_key = 'ADMIN_SUPPORT'
+               AND cm.member_type = 2
+               AND cm.user_id IS NULL
+        WHERE c.conversation_type = 2
+        <include refid="AdminUnreadFilter"/>
+    </select>
+
+    <!-- 所有管理员共享一条客服成员记录；对方为客服会话所属的客户账号。 -->
+    <select id="selectAdminSupportConversationSummaries"
+            resultType="com.yxnp.dto.ChatConversationSummaryResponse">
+        SELECT c.id AS conversationId,
+               c.conversation_type AS conversationType,
+               c.support_user_id AS peerUserId,
+               peer.username AS peerUsername,
+               peer.real_name AS peerDisplayName,
+               peer.role AS peerRole,
+               latest.id AS latestMessageId,
+               latest.message_type AS latestMessageType,
+               CASE WHEN latest.message_type IN ('SUPPLY_CARD', 'PRODUCT_CARD') THEN '[商品卡片]'
+                    ELSE LEFT(COALESCE(latest.content, ''), 80) END AS latestMessageSummary,
+               latest.create_time AS latestMessageTime,
+               latest.sender_id AS latestMessageSenderId,
+               cm.last_read_message_id AS lastReadMessageId,
+               (<include refid="AdminUnreadCountSql"/>) AS unreadCount
+        FROM chat_conversation c
+        INNER JOIN chat_conversation_member cm
+                ON cm.conversation_id = c.id
+               AND cm.member_key = 'ADMIN_SUPPORT'
+               AND cm.member_type = 2
+               AND cm.user_id IS NULL
+        LEFT JOIN sys_user peer ON peer.id = c.support_user_id
+        LEFT JOIN chat_message latest
+               ON latest.id = (SELECT MAX(latest_message.id)
+                               FROM chat_message latest_message
+                               WHERE latest_message.conversation_id = c.id)
+        WHERE c.conversation_type = 2
+        <include refid="AdminUnreadFilter"/>
+        ORDER BY latest.create_time IS NULL ASC, latest.create_time DESC, c.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <update id="updateConversationLastMessage">
+        UPDATE chat_conversation
+        SET last_message_time = #{lastMessageTime},
+            update_time = CURRENT_TIMESTAMP
+        WHERE id = #{conversationId}
+    </update>
+
+    <select id="selectUserConversationMember"
+            resultType="com.yxnp.entity.ChatConversationMember">
+        SELECT id, conversation_id, member_key, member_type, user_id,
+               last_read_message_id, last_read_time, create_time, update_time
+        FROM chat_conversation_member
+        WHERE conversation_id = #{conversationId}
+          AND user_id = #{userId}
+          AND member_type = 1
+        LIMIT 1
+    </select>
+
+    <select id="selectAdminSupportMember"
+            resultType="com.yxnp.entity.ChatConversationMember">
+        SELECT id, conversation_id, member_key, member_type, user_id,
+               last_read_message_id, last_read_time, create_time, update_time
+        FROM chat_conversation_member
+        WHERE conversation_id = #{conversationId}
+          AND member_key = 'ADMIN_SUPPORT'
+          AND member_type = 2
+          AND user_id IS NULL
+        LIMIT 1
+    </select>
+
+    <select id="selectConversationMemberById"
+            resultType="com.yxnp.entity.ChatConversationMember">
+        SELECT id, conversation_id, member_key, member_type, user_id,
+               last_read_message_id, last_read_time, create_time, update_time
+        FROM chat_conversation_member
+        WHERE id = #{memberId}
+    </select>
+
+    <update id="advanceLastReadMessage">
+        UPDATE chat_conversation_member
+        SET last_read_message_id = #{lastReadMessageId},
+            last_read_time = CURRENT_TIMESTAMP
+        WHERE id = #{memberId}
+          AND (last_read_message_id IS NULL OR last_read_message_id &lt; #{lastReadMessageId})
+    </update>
+
+    <select id="countUnreadForUser" resultType="long">
+        SELECT COUNT(*)
+        FROM chat_message
+        WHERE conversation_id = #{conversationId}
+          AND sender_id != #{userId}
+          AND id &gt; COALESCE(#{lastReadMessageId}, 0)
+    </select>
+
+    <select id="countUnreadForAdmin" resultType="long">
+        SELECT COUNT(*)
+        FROM chat_message
+        WHERE conversation_id = #{conversationId}
+          AND sender_role IN (1, 2)
+          AND id &gt; COALESCE(#{lastReadMessageId}, 0)
+    </select>
+
+</mapper>

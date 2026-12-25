@@ -281,6 +281,38 @@ class SupplyInfoServiceImplTest {
     }
 
     @Test
+    void adminDetailUsesAdminRoleAndReturnsSupplyWithOwnerIdentity() {
+        SupplyInfoResponse expected = response(7L, 1);
+        when(supplyInfoMapper.selectResponseById(7L)).thenReturn(expected);
+
+        assertThat(service.getAdminSupplyDetail(1L, 7L)).isSameAs(expected);
+        verify(sysUserMapper).selectCurrentUserById(1L);
+        verify(supplyInfoMapper).selectResponseById(7L);
+    }
+
+    @Test
+    void adminDetailRejectsNonAdminBeforeQueryingSupply() {
+        assertThat(assertThrows(SupplyInfoBusinessException.class,
+                () -> service.getAdminSupplyDetail(4L, 7L)).getCode())
+                .isEqualTo("FORBIDDEN_ROLE");
+        assertThat(assertThrows(SupplyInfoBusinessException.class,
+                () -> service.getAdminSupplyDetail(3L, 7L)).getCode())
+                .isEqualTo("ACCOUNT_DISABLED");
+        verify(supplyInfoMapper, never()).selectResponseById(anyLong());
+    }
+
+    @Test
+    void adminDetailRejectsInvalidIdAndMissingSupply() {
+        assertThat(assertThrows(SupplyInfoBusinessException.class,
+                () -> service.getAdminSupplyDetail(1L, 0L)).getCode())
+                .isEqualTo("INVALID_REQUEST");
+        when(supplyInfoMapper.selectResponseById(99L)).thenReturn(null);
+        assertThat(assertThrows(SupplyInfoBusinessException.class,
+                () -> service.getAdminSupplyDetail(1L, 99L)).getCode())
+                .isEqualTo(SupplyInfoBusinessException.CODE_SUPPLY_NOT_FOUND);
+    }
+
+    @Test
     void updateSupplyWritesWhitelistedContentAndReadsBack() {
         when(supplyInfoMapper.countEnabledCategory(2L)).thenReturn(1);
         SupplyInfo existing = entity(7L, 2L, 1, 1);

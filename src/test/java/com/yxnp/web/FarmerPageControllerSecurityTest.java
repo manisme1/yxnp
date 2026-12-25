@@ -124,7 +124,7 @@ class FarmerPageControllerSecurityTest {
                 {"farmer/supply-form", "/js/farmer-supply-form.js"},
                 {"farmer/orders", "/js/farmer-orders.js"},
                 {"farmer/order-detail", "/js/farmer-order-detail.js"},
-                {"farmer/messages", "/js/farmer-messages.js"},
+                {"farmer/messages", "/js/chat.js"},
                 {"farmer/profile", "/js/farmer-profile.js"}
         };
         for (String[] template : templates) {
@@ -191,7 +191,9 @@ class FarmerPageControllerSecurityTest {
                 "order-detail-confirm-button", "order-detail-ship-button");
 
         String messages = readResource("templates/farmer/messages.html");
-        assertThat(messages).contains("message-filter-form", "messages-list");
+        assertThat(messages).contains(
+                "th:replace=\"~{/fragments/chat-panel :: chatPanel('farmer')}\"",
+                "/css/chat.css", "/js/chat.js");
 
         String profile = readResource("templates/farmer/profile.html");
         assertThat(profile).contains("profile-form", "profile-real-name", "profile-phone",
@@ -232,7 +234,8 @@ class FarmerPageControllerSecurityTest {
         String profile = readResource("templates/farmer/profile.html");
         assertThat(supplies).contains("<div id=\"supply-list\" class=\"supply-grid farmer-supply-grid\">");
         assertThat(orders).contains("<div id=\"order-list\" class=\"order-list farmer-order-list\">");
-        assertThat(messages).contains("farmer-inbox", "farmer-inbox-list", "farmer-inbox-detail");
+        assertThat(messages).contains("fragments/chat-panel", "chatPanel('farmer')",
+                "/css/chat.css", "/js/chat.js");
         assertThat(profile).contains("farmer-profile-forms", "farmer-profile-edit",
                 "farmer-profile-password");
 
@@ -331,12 +334,6 @@ class FarmerPageControllerSecurityTest {
                 "order-item-name", "order-item-price", "order-item-quantity",
                 "order-item-subtotal", "order-detail-actions",
                 "order-detail-confirm-button", "order-detail-ship-button");
-        assertIds("farmer/messages",
-                "page-message", "message-filter-title", "message-filter-form",
-                "message-read-filter", "message-filter-submit", "message-filter-reset",
-                "message-list-title", "messages-total", "messages-loading",
-                "messages-empty", "messages-list", "messages-pagination",
-                "message-workspace", "message-detail", "message-detail-empty");
         assertIds("farmer/profile",
                 "page-message", "account-info-title", "profile-user-id",
                 "profile-username", "profile-role", "profile-status",

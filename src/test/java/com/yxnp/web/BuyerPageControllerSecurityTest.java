@@ -126,7 +126,7 @@ class BuyerPageControllerSecurityTest {
                 {"buyer/cart", "/js/buyer-cart.js"},
                 {"buyer/orders", "/js/buyer-orders.js"},
                 {"buyer/order-detail", "/js/buyer-order-detail.js"},
-                {"buyer/messages", "/js/buyer-messages.js"},
+                {"buyer/messages", "/js/chat.js"},
                 {"buyer/demands", "/js/buyer-demands.js"},
                 {"buyer/profile", "/js/buyer-profile.js"}
         };
@@ -166,7 +166,9 @@ class BuyerPageControllerSecurityTest {
         String orderDetail = readResource("templates/buyer/order-detail.html");
         assertThat(orderDetail).contains("th:attr=\"data-order-id=${orderId}\"", "order-detail-pay-button");
         String messages = readResource("templates/buyer/messages.html");
-        assertThat(messages).contains("message-create-form", "message-supply-id", "message-content");
+        assertThat(messages).contains(
+                "th:replace=\"~{/fragments/chat-panel :: chatPanel('buyer')}\"",
+                "/css/chat.css", "/js/chat.js");
         String demands = readResource("templates/buyer/demands.html");
         assertThat(demands).contains("demand-form", "demand-category", "demand-list");
         String profile = readResource("templates/buyer/profile.html");
@@ -341,13 +343,6 @@ class BuyerPageControllerSecurityTest {
                 "demands-total", "demand-filter-form", "demand-status-filter",
                 "demand-filter-submit", "demands-loading", "demands-empty",
                 "demand-list", "demands-pagination");
-        assertIds("buyer/messages",
-                "page-message", "message-create-title", "message-create-form",
-                "message-supply-id", "message-content", "message-send-submit",
-                "message-list-title", "messages-total", "messages-loading",
-                "messages-empty", "message-workspace", "messages-list",
-                "message-detail", "message-detail-empty", "message-detail-content",
-                "messages-pagination");
         assertIds("buyer/profile",
                 "page-message", "account-info-title", "profile-user-id",
                 "profile-username", "profile-role", "profile-status",
@@ -368,7 +363,8 @@ class BuyerPageControllerSecurityTest {
 
         assertScript("buyer-supplies.js", "/api/buyer/supplies", "/api/buyer/cart/items",
                 "/buyer/supplies/", "/buyer/messages?supplyId=");
-        assertScript("buyer-supply-detail.js", "/api/buyer/supplies/", "/api/buyer/cart/items");
+        assertScript("buyer-supply-detail.js", "/api/buyer/supplies/", "/api/buyer/cart/items",
+                "/buyer/messages?supplyId=");
         assertScript("buyer-cart.js", "/api/buyer/cart", "/api/buyer/cart/checkout",
                 "Idempotency-Key", "/api/buyer/cart/items/");
         assertScript("buyer-orders.js", "/api/orders/my", "/pay", "/receive", "order.orderId");

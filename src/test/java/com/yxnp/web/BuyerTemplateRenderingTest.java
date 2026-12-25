@@ -65,6 +65,10 @@ class BuyerTemplateRenderingTest {
     void detailTemplatesRenderTheirModelIdsIntoDataAttributes() {
         assertThat(render("buyer/supplies"))
                 .contains("id=\"supply-list\"", "class=\"supply-grid buyer-supply-grid\"");
+        assertThat(render("buyer/messages"))
+                .contains("chat-app", "chat-conversation-list", "chat-message-list",
+                        "chat-composer-form", "chat-product-picker-button",
+                        "data-chat-role=\"buyer\"", "联系平台客服");
         assertThat(render("buyer/supply-detail"))
                 .contains("data-supply-id=\"15\"", "加入购物车", "向农户咨询",
                         "id=\"supply-detail-image\"", "class=\"supply-detail-image\"");

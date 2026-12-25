@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yxnp.controller.AdminChatPageController;
 import com.yxnp.controller.AdminCategoryPageController;
 import com.yxnp.controller.AdminDemandPageController;
 import com.yxnp.controller.AdminSupplyPageController;
@@ -42,7 +43,8 @@ class AdminBusinessPageControllerSecurityTest {
     private static final String[][] PAGES = {
             {"/admin/categories", "admin/categories"},
             {"/admin/supplies", "admin/supplies"},
-            {"/admin/demands", "admin/demands"}
+            {"/admin/demands", "admin/demands"},
+            {"/admin/messages", "admin/messages"}
     };
 
     private MockMvc mockMvc;
@@ -73,7 +75,8 @@ class AdminBusinessPageControllerSecurityTest {
         mockMvc = MockMvcBuilders.standaloneSetup(
                         new AdminCategoryPageController(),
                         new AdminSupplyPageController(),
-                        new AdminDemandPageController())
+                        new AdminDemandPageController(),
+                        new AdminChatPageController())
                 .setViewResolvers(stubResolver)
                 .addMappedInterceptors(new String[]{"/api/**", "/admin/**"},
                         new CsrfInterceptor(new CsrfTokenManager(), objectMapper),
@@ -116,7 +119,8 @@ class AdminBusinessPageControllerSecurityTest {
         String[][] templates = {
                 {"admin/categories", "/js/admin-categories.js", "categories"},
                 {"admin/supplies", "/js/admin-supplies.js", "supplies"},
-                {"admin/demands", "/js/admin-demands.js", "demands"}
+                {"admin/demands", "/js/admin-demands.js", "demands"},
+                {"admin/messages", "/js/chat.js", "messages"}
         };
         for (String[] template : templates) {
             String html = readResource("templates/" + template[0] + ".html");
@@ -134,7 +138,8 @@ class AdminBusinessPageControllerSecurityTest {
 
         String nav = readResource("templates/fragments/admin-layout.html");
         assertThat(nav).contains("/admin/categories", "/admin/supplies", "/admin/demands",
-                "分类管理", "供应审核", "需求管理", "id=\"current-admin-name\"",
+                "/admin/messages", "分类管理", "供应审核", "需求管理", "客服消息",
+                "id=\"current-admin-name\"",
                 "data-logout", "退出登录");
 
         String category = readResource("templates/admin/categories.html");

@@ -41,13 +41,14 @@ class AdminBusinessTemplateRenderingTest {
     @Test
     void allNewAdminTemplatesRenderWithUnifiedAdminLayout() {
         String[] templates = {"admin/dashboard", "admin/categories", "admin/supplies",
-                "admin/demands"};
+                "admin/demands", "admin/messages"};
         for (String template : templates) {
             String html = render(template);
             assertThat(html).as(template).isNotBlank()
                     .contains("粤乡农品", "管理员工作台", "用户管理", "订单管理",
                             "业务统计", "分类管理", "供应审核", "需求管理",
                             "/admin/categories", "/admin/supplies", "/admin/demands",
+                            "/admin/messages",
                             "退出登录");
                     assertThat(html).as(template).doesNotContain("${", "th:", "~{/fragments/");
         }

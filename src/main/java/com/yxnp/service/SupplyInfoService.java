@@ -30,5 +30,7 @@ public interface SupplyInfoService {
 
     SupplyInfoPageResponse getPendingSupplies(Long currentAdminId, int page, int pageSize);
 
+    SupplyInfoResponse getAdminSupplyDetail(Long currentAdminId, Long supplyId);
+
     SupplyInfoResponse auditSupply(Long currentAdminId, Long supplyId, AuditSupplyRequest request);
 }

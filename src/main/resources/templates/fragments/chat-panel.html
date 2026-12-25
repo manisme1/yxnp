@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>粤乡农品聊天界面片段</title>
+</head>
+<body>
+
+<div th:fragment="chatPanel(role)" class="chat-page" th:attr="data-chat-role=${role}">
+    <header class="buyer-page-heading chat-page-heading">
+        <div>
+            <p class="eyebrow" th:if="${role == 'farmer'}">农户工作台</p>
+            <p class="eyebrow" th:if="${role == 'buyer'}">采购商工作台</p>
+            <p class="eyebrow" th:if="${role == 'admin'}">粤乡农品 · 管理员工作台</p>
+            <h1 th:if="${role == 'admin'}">客服消息</h1>
+            <h1 th:unless="${role == 'admin'}">聊天消息</h1>
+            <p class="buyer-subtitle chat-page-subtitle" th:if="${role == 'farmer'}">
+                查看采购商的咨询，也可联系平台客服；商品卡片由服务端保存快照。
+            </p>
+            <p class="buyer-subtitle chat-page-subtitle" th:if="${role == 'buyer'}">
+                与农户沟通商品信息，也可联系平台客服。
+            </p>
+            <p class="buyer-subtitle chat-page-subtitle" th:if="${role == 'admin'}">
+                集中回复农户和采购商的平台客服消息；所有管理员共享同一份客服会话。
+            </p>
+        </div>
+        <div class="chat-heading-actions">
+            <button id="chat-refresh-conversations" class="btn btn-secondary" type="button">刷新会话</button>
+            <button th:if="${role != 'admin'}" id="chat-contact-support-button"
+                    class="btn btn-secondary" type="button">联系平台客服</button>
+            <button th:if="${role == 'admin'}" id="chat-open-support-dialog"
+                    class="btn btn-secondary" type="button">发起客服会话</button>
+            <button th:if="${role == 'admin'}" id="chat-open-supply-lookup"
+                    class="btn btn-secondary" type="button">按供应信息 ID 定位</button>
+        </div>
+    </header>
+
+    <noscript>
+        <p class="notice error">本页面需要启用 JavaScript 才能使用聊天功能。</p>
+    </noscript>
+
+    <div id="page-message" class="form-message" role="status" aria-live="polite" hidden></div>
+
+    <div id="chat-app" class="chat-app" th:attr="data-chat-role=${role}" aria-label="聊天工作区">
+        <aside class="chat-list-pane" aria-label="会话列表">
+            <div class="chat-list-heading">
+                <div>
+                    <p class="chat-section-kicker">会话</p>
+                    <h2>我的聊天</h2>
+                </div>
+                <span id="chat-conversation-count" class="chat-list-count"></span>
+            </div>
+
+            <div class="chat-filter" role="group" aria-label="按未读状态筛选会话">
+                <button class="chat-filter-button is-active" type="button"
+                        data-chat-filter="all" aria-pressed="true">全部</button>
+                <button class="chat-filter-button" type="button"
+                        data-chat-filter="unread" aria-pressed="false">未读</button>
+                <button class="chat-filter-button" type="button"
+                        data-chat-filter="read" aria-pressed="false">已读</button>
+            </div>
+
+            <div id="chat-conversation-list" class="chat-conversation-list" role="list"></div>
+            <p id="chat-conversation-loading" class="chat-list-state">正在加载会话…</p>
+            <p id="chat-conversation-empty" class="chat-list-state" hidden>暂无会话。</p>
+            <div class="chat-list-more-wrap">
+                <button id="chat-conversation-more" class="btn btn-secondary chat-more-button"
+                        type="button" hidden>加载更多会话</button>
+            </div>
+        </aside>
+
+        <section class="chat-detail-pane" aria-label="当前聊天">
+            <header class="chat-detail-header">
+                <button id="chat-back-button" class="chat-back-button" type="button">← 返回会话</button>
+                <div class="chat-peer-block">
+                    <h2 id="chat-active-title">请选择会话</h2>
+                    <p id="chat-active-subtitle">从左侧会话列表打开一段聊天</p>
+                </div>
+                <button id="chat-refresh-messages" class="btn btn-secondary chat-refresh-messages"
+                        type="button" disabled>刷新消息</button>
+            </header>
+
+            <div id="chat-message-scroll" class="chat-message-scroll" tabindex="0">
+                <div class="chat-history-bar">
+                    <button id="chat-load-more" class="btn btn-secondary chat-load-more"
+                            type="button" hidden>加载更早消息</button>
+                    <span id="chat-history-info" class="chat-history-info"></span>
+                </div>
+                <div id="chat-message-list" class="chat-message-list" role="log"
+                     aria-live="polite" aria-relevant="additions"></div>
+                <div id="chat-no-conversation" class="chat-detail-empty">
+                    <div class="chat-empty-mark" aria-hidden="true">聊</div>
+                    <strong>选择一段会话开始沟通</strong>
+                    <p>左侧显示与你有关的普通会话和平台客服会话。</p>
+                </div>
+                <p id="chat-message-loading" class="chat-detail-loading" hidden>正在加载聊天记录…</p>
+            </div>
+
+            <div id="chat-composer-area" class="chat-composer-area" hidden>
+                <div id="chat-preselected" class="chat-preselected" hidden>
+                    <div class="chat-preselected-copy">
+                        <span class="chat-preselected-label">待发送商品</span>
+                        <strong id="chat-preselected-name"></strong>
+                        <span id="chat-preselected-meta"></span>
+                    </div>
+                    <div class="chat-preselected-actions">
+                        <button id="chat-preselected-send" class="btn btn-primary" type="button">发送商品卡片</button>
+                        <button id="chat-preselected-clear" class="btn btn-secondary" type="button">取消预选</button>
+                    </div>
+                </div>
+
+                <div th:if="${role != 'admin'}" class="chat-composer-toolbar">
+                    <button id="chat-product-picker-button" class="btn btn-secondary" type="button">选择商品卡片</button>
+                    <span id="chat-product-picker-hint" class="chat-toolbar-hint">只发送商品信息 ID，商品快照由服务端生成。</span>
+                </div>
+
+                <form id="chat-composer-form" class="chat-composer-form" novalidate>
+                    <label class="chat-visually-hidden" for="chat-text-input">输入消息</label>
+                    <textarea id="chat-text-input" rows="2" maxlength="1000"
+                              placeholder="输入消息内容…" disabled></textarea>
+                    <button id="chat-send-message" class="btn btn-primary chat-send-button"
+                            type="submit" disabled>发送</button>
+                </form>
+                <div class="chat-composer-footer">
+                    <span id="chat-character-count">0 / 1000</span>
+                    <span>Enter 发送，Shift + Enter 换行</span>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <dialog th:if="${role != 'admin'}" id="chat-supply-picker-dialog" class="chat-dialog"
+            aria-labelledby="chat-supply-picker-title">
+        <div class="chat-dialog-head">
+            <div>
+                <p class="chat-dialog-kicker">商品卡片</p>
+                <h2 id="chat-supply-picker-title">选择要发送的商品</h2>
+            </div>
+            <button id="chat-supply-picker-close" class="chat-close-button" type="button">关闭</button>
+        </div>
+        <p class="chat-dialog-hint">点击商品即可预选；预选不会自动发送，仍需点击“发送商品卡片”。</p>
+        <p id="chat-supply-picker-message" class="form-message" role="status" aria-live="polite" hidden></p>
+        <div id="chat-supply-picker-list" class="chat-supply-picker-list" role="list"
+             aria-label="可发送的商品"></div>
+        <p id="chat-supply-picker-empty" class="chat-dialog-empty" hidden>暂无可发送的商品。</p>
+        <div class="chat-dialog-actions chat-picker-navigation">
+            <button id="chat-supply-picker-prev" class="btn btn-secondary" type="button" hidden>上一页</button>
+            <span id="chat-supply-picker-page" class="chat-picker-page"></span>
+            <button id="chat-supply-picker-next" class="btn btn-secondary" type="button" hidden>下一页</button>
+        </div>
+    </dialog>
+
+    <dialog th:if="${role == 'admin'}" id="chat-new-support-dialog" class="chat-dialog"
+            aria-labelledby="chat-new-support-title">
+        <form id="chat-new-support-form" novalidate>
+            <div class="chat-dialog-head">
+                <div>
+                    <p class="chat-dialog-kicker">主动联系</p>
+                    <h2 id="chat-new-support-title">发起客服会话</h2>
+                </div>
+                <button id="chat-new-support-cancel" class="chat-close-button" type="button">取消</button>
+            </div>
+            <p class="chat-dialog-hint">输入农户或采购商的用户 ID。系统会读取该用户的实际角色并打开已有客服会话，或在需要时创建。</p>
+            <label class="form-field" for="chat-new-support-user-id">
+                <span>用户 ID</span>
+                <input id="chat-new-support-user-id" name="userId" type="number"
+                       min="1" step="1" inputmode="numeric" required>
+            </label>
+            <p id="chat-new-support-message" class="form-message" role="alert" hidden></p>
+            <div class="chat-dialog-actions">
+                <button class="btn btn-secondary" type="button"
+                        data-chat-dialog-close="chat-new-support-dialog">取消</button>
+                <button id="chat-new-support-submit" class="btn btn-primary" type="submit">打开客服会话</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog th:if="${role == 'admin'}" id="chat-supply-lookup-dialog" class="chat-dialog"
+            aria-labelledby="chat-supply-lookup-title">
+        <form id="chat-supply-lookup-form" novalidate>
+            <div class="chat-dialog-head">
+                <div>
+                    <p class="chat-dialog-kicker">供应信息定位</p>
+                    <h2 id="chat-supply-lookup-title">联系供应所属农户</h2>
+                </div>
+                <button class="chat-close-button" type="button"
+                        data-chat-dialog-close="chat-supply-lookup-dialog">关闭</button>
+            </div>
+            <p class="chat-dialog-hint">输入供应信息 ID，先核对商品所属农户，再打开该农户的平台客服会话。</p>
+            <label class="form-field" for="chat-supply-lookup-id">
+                <span>供应信息 ID</span>
+                <input id="chat-supply-lookup-id" name="supplyId" type="number"
+                       min="1" step="1" inputmode="numeric" required>
+            </label>
+            <p id="chat-supply-lookup-message" class="form-message" role="alert" hidden></p>
+            <div id="chat-supply-lookup-preview" class="chat-lookup-preview" hidden></div>
+            <div class="chat-dialog-actions">
+                <button class="btn btn-secondary" type="button"
+                        data-chat-dialog-close="chat-supply-lookup-dialog">取消</button>
+                <button id="chat-supply-lookup-submit" class="btn btn-primary" type="submit">定位农户并打开会话</button>
+            </div>
+        </form>
+    </dialog>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.yxnp.mapper.ChatConversationMapper">
+
+    <resultMap id="chatConversationResultMap" type="com.yxnp.entity.ChatConversation">
+        <id column="id" property="id"/>
+        <result column="conversation_type" property="conversationType"/>
+        <result column="user_low_id" property="userLowId"/>
+        <result column="user_high_id" property="userHighId"/>
+        <result column="support_user_id" property="supportUserId"/>
+        <result column="last_message_time" property="lastMessageTime"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <sql id="chatConversationColumns">
+        id, conversation_type, user_low_id, user_high_id, support_user_id,
+        last_message_time, create_time, update_time
+    </sql>
+
+    <select id="selectNormalConversation" resultMap="chatConversationResultMap">
+        SELECT <include refid="chatConversationColumns"/>
+        FROM chat_conversation
+        WHERE conversation_type = 1
+          AND user_low_id = #{userLowId,jdbcType=BIGINT}
+          AND user_high_id = #{userHighId,jdbcType=BIGINT}
+        LIMIT 1
+    </select>
+
+    <select id="selectSupportConversationByUserId" resultMap="chatConversationResultMap">
+        SELECT <include refid="chatConversationColumns"/>
+        FROM chat_conversation
+        WHERE conversation_type = 2
+          AND support_user_id = #{supportUserId,jdbcType=BIGINT}
+        LIMIT 1
+    </select>
+
+    <select id="selectConversationById" resultMap="chatConversationResultMap">
+        SELECT <include refid="chatConversationColumns"/>
+        FROM chat_conversation
+        WHERE id = #{conversationId,jdbcType=BIGINT}
+    </select>
+
+    <insert id="insertNormalConversationIfAbsent" parameterType="com.yxnp.entity.ChatConversation"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT IGNORE INTO chat_conversation
+            (conversation_type, user_low_id, user_high_id)
+        VALUES
+            (#{conversationType,jdbcType=TINYINT},
+             #{userLowId,jdbcType=BIGINT},
+             #{userHighId,jdbcType=BIGINT})
+    </insert>
+
+    <insert id="insertSupportConversationIfAbsent" parameterType="com.yxnp.entity.ChatConversation"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT IGNORE INTO chat_conversation
+            (conversation_type, support_user_id)
+        VALUES
+            (#{conversationType,jdbcType=TINYINT},
+             #{supportUserId,jdbcType=BIGINT})
+    </insert>
+
+    <insert id="insertMemberIfAbsent" parameterType="com.yxnp.entity.ChatConversationMember"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT IGNORE INTO chat_conversation_member
+            (conversation_id, member_key, member_type, user_id)
+        VALUES
+            (#{conversationId,jdbcType=BIGINT},
+             #{memberKey,jdbcType=VARCHAR},
+             #{memberType,jdbcType=TINYINT},
+             #{userId,jdbcType=BIGINT})
+    </insert>
+
+    <select id="countUserMember" resultType="int">
+        SELECT COUNT(*)
+        FROM chat_conversation_member
+        WHERE conversation_id = #{conversationId,jdbcType=BIGINT}
+          AND member_type = 1
+          AND user_id = #{userId,jdbcType=BIGINT}
+    </select>
+
+    <select id="countAdminSupportMember" resultType="int">
+        SELECT COUNT(*)
+        FROM chat_conversation_member
+        WHERE conversation_id = #{conversationId,jdbcType=BIGINT}
+          AND member_type = 2
+          AND member_key = 'ADMIN_SUPPORT'
+          AND user_id IS NULL
+    </select>
+
+</mapper>
