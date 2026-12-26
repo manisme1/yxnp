@@ -94,4 +94,14 @@ public interface VirtualOrderService {
      * 使用行锁和带状态、买家属主条件的 UPDATE 防止并发重复收货。
      */
     OrderDetailResponse receiveOrder(Long currentUserId, Long orderId);
+
+    /**
+     * 查询当前登录农户的“已完成但尚未查看”订单数量。
+     */
+    long getFarmerCompletedUnreadCount(Long currentUserId);
+
+    /**
+     * 将当前登录农户的全部已完成订单提示标为已读。
+     */
+    void markFarmerCompletedUnreadAsRead(Long currentUserId);
 }

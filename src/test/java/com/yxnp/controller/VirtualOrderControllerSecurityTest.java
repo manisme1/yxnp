@@ -327,6 +327,9 @@ class VirtualOrderControllerSecurityTest {
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/orders/88"))
                 .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/orders/farmer/completed-unread-count"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
         verifyNoInteractions(orderService);
     }
 
@@ -385,6 +388,32 @@ class VirtualOrderControllerSecurityTest {
     }
 
     @Test
+    void farmerReadsCompletedUnreadAndMarksItReadUsingSessionIdentity() throws Exception {
+        when(orderService.getFarmerCompletedUnreadCount(2L)).thenReturn(3L);
+        MockHttpSession farmer = buyerSession(2L);
+
+        mockMvc.perform(get("/api/orders/farmer/completed-unread-count").session(farmer)
+                        .param("farmerId", "999"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("农户已完成订单未读数量查询成功"))
+                .andExpect(jsonPath("$.data.unreadCount").value(3));
+
+        mockMvc.perform(post("/api/orders/farmer/completed-read").session(farmer))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+        verify(orderService, never()).markFarmerCompletedUnreadAsRead(anyLong());
+
+        mockMvc.perform(post("/api/orders/farmer/completed-read").session(farmer)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(farmer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("农户已完成订单提示已读"))
+                .andExpect(jsonPath("$.data").doesNotExist());
+        verify(orderService).getFarmerCompletedUnreadCount(2L);
+        verify(orderService).markFarmerCompletedUnreadAsRead(2L);
+        verify(orderService, never()).getFarmerCompletedUnreadCount(999L);
+    }
+
+    @Test
     void queryEndpointsRejectWrongRolesBeforeCallingService() throws Exception {
         mockMvc.perform(get("/api/orders/my").session(buyerSession(2L)))
                 .andExpect(status().isForbidden())
@@ -396,6 +425,10 @@ class VirtualOrderControllerSecurityTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
         mockMvc.perform(get("/api/orders/admin/88").session(buyerSession(4L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mockMvc.perform(get("/api/orders/farmer/completed-unread-count")
+                        .session(buyerSession(4L)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
         verifyNoInteractions(orderService);

@@ -93,16 +93,24 @@
         });
     }
 
+    function renderCartData(data) {
+        var cart = data || {items: [], totalAmount: 0};
+        renderCart(cart);
+        ui.applyCartBadgeFromCart(cart);
+        return cart;
+    }
+
     async function loadCart() {
         ui.clearMessage();
         resultSection.hidden = true;
         loading.hidden = false;
         try {
             var body = await ui.requestJson('/api/buyer/cart');
-            renderCart(body.data || {items: [], totalAmount: 0});
+            renderCartData(body.data);
         } catch (error) {
             content.hidden = true;
             empty.hidden = true;
+            ui.applyCartBadgeFromCart(null);
             ui.showError(error, '购物车加载失败，请稍后重试。');
         } finally {
             loading.hidden = true;
@@ -119,11 +127,12 @@
         }
         ui.setButtonBusy(button, true, '更新中…');
         try {
-            await ui.requestJson('/api/buyer/cart/items/' + encodeURIComponent(item.supplyId), {
+            var body = await ui.requestJson('/api/buyer/cart/items/' + encodeURIComponent(item.supplyId), {
                 method: 'PUT',
                 body: {quantity: quantity}
             });
-            await loadCart();
+            resultSection.hidden = true;
+            renderCartData(body.data);
             ui.showMessage('购买数量已更新。', 'success');
         } catch (error) {
             ui.showError(error, '更新数量失败，请稍后重试。');
@@ -141,10 +150,11 @@
         ui.clearMessage();
         ui.setButtonBusy(button, true, '删除中…');
         try {
-            await ui.requestJson('/api/buyer/cart/items/' + encodeURIComponent(item.supplyId), {
+            var body = await ui.requestJson('/api/buyer/cart/items/' + encodeURIComponent(item.supplyId), {
                 method: 'DELETE'
             });
-            await loadCart();
+            resultSection.hidden = true;
+            renderCartData(body.data);
             ui.showMessage('商品已从购物车删除。', 'success');
         } catch (error) {
             ui.showError(error, '删除商品失败，请稍后重试。');
@@ -215,6 +225,9 @@
             renderCheckoutResult(body.data || {});
             if (body.data && body.data.cart) {
                 renderCart(body.data.cart);
+                ui.applyCartBadgeFromCart(body.data.cart);
+            } else {
+                ui.refreshCartBadge();
             }
             ui.showMessage('结算请求已处理，请查看下方结果。', 'success');
         } catch (error) {
@@ -238,8 +251,9 @@
         ui.clearMessage();
         ui.setButtonBusy(clearButton, true, '清空中…');
         try {
-            await ui.requestJson('/api/buyer/cart', {method: 'DELETE'});
-            await loadCart();
+            var body = await ui.requestJson('/api/buyer/cart', {method: 'DELETE'});
+            resultSection.hidden = true;
+            renderCartData(body.data);
             ui.showMessage('购物车已清空。', 'success');
         } catch (error) {
             ui.showError(error, '清空购物车失败，请稍后重试。');

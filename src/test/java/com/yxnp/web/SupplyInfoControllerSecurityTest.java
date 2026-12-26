@@ -3,11 +3,13 @@ package com.yxnp.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -91,7 +93,7 @@ class SupplyInfoControllerSecurityTest {
     @Test
     void farmerCreateUsesSessionIdentityCsrfAndDoesNotAcceptClientIdentityFields() throws Exception {
         when(supplyInfoService.createSupply(eq(2L), any(SupplyInfoCreateRequest.class)))
-                .thenReturn(sampleResponse(7L, 0, 1));
+                .thenReturn(sampleResponse(7L, 0, 0));
         MockHttpSession session = sessionWithCsrf(2L);
 
         ResultActions actions = mockMvc.perform(post(FARMER_URL)
@@ -107,7 +109,7 @@ class SupplyInfoControllerSecurityTest {
                 .andExpect(jsonPath("$.message").value("供应信息发布成功"))
                 .andExpect(jsonPath("$.data.id").value(7))
                 .andExpect(jsonPath("$.data.auditStatus").value(0))
-                .andExpect(jsonPath("$.data.shelfStatus").value(1))
+                .andExpect(jsonPath("$.data.shelfStatus").value(0))
                 .andExpect(jsonPath("$.data.auditRemark").doesNotExist())
                 .andExpect(jsonPath("$.data.password").doesNotExist())
                 .andExpect(jsonPath("$.data.passwordHash").doesNotExist());
@@ -210,7 +212,7 @@ class SupplyInfoControllerSecurityTest {
     @Test
     void farmerUpdateAndShelfStatusRequireCsrfAndUseSessionUserId() throws Exception {
         when(supplyInfoService.updateSupply(eq(2L), eq(7L), any(SupplyInfoUpdateRequest.class)))
-                .thenReturn(sampleResponse(7L, 0, 1));
+                .thenReturn(sampleResponse(7L, 0, 0));
         MockHttpSession session = sessionWithCsrf(2L);
 
         mockMvc.perform(put(FARMER_URL + "/7")
@@ -221,7 +223,8 @@ class SupplyInfoControllerSecurityTest {
                                 + "\"unit\":\"箱\",\"farmerId\":99999,\"auditStatus\":1}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("供应信息修改成功"))
-                .andExpect(jsonPath("$.data.auditStatus").value(0));
+                .andExpect(jsonPath("$.data.auditStatus").value(0))
+                .andExpect(jsonPath("$.data.shelfStatus").value(0));
 
         ArgumentCaptor<SupplyInfoUpdateRequest> updateCaptor =
                 ArgumentCaptor.forClass(SupplyInfoUpdateRequest.class);
@@ -454,6 +457,92 @@ class SupplyInfoControllerSecurityTest {
     }
 
     @Test
+    void farmerDeleteUsesSessionIdentityCsrfAndReturnsSuccess() throws Exception {
+        MockHttpSession session = sessionWithCsrf(2L);
+
+        mockMvc.perform(delete(FARMER_URL + "/7")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("供应信息删除成功"));
+
+        verify(supplyInfoService).deleteSupply(2L, 7L);
+    }
+
+    @Test
+    void farmerDeleteRequiresCsrfActiveFarmerRoleAndLogin() throws Exception {
+        mockMvc.perform(delete(FARMER_URL + "/7")
+                        .session(sessionWithUser(2L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+
+        MockHttpSession buyerSession = sessionWithCsrf(4L);
+        mockMvc.perform(delete(FARMER_URL + "/7")
+                        .session(buyerSession)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(buyerSession)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+        MockHttpSession anonymous = sessionWithCsrfForAnonymous();
+        mockMvc.perform(delete(FARMER_URL + "/7")
+                        .session(anonymous)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(anonymous)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+
+        when(sysUserMapper.selectCurrentUserById(3L)).thenReturn(user(3L, "disabledFarmer", 1, 0));
+        MockHttpSession disabled = sessionWithCsrf(3L);
+        mockMvc.perform(delete(FARMER_URL + "/7")
+                        .session(disabled)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(disabled)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCOUNT_DISABLED"));
+
+        verifyNoInteractions(supplyInfoService);
+    }
+
+    @Test
+    void farmerDeleteMapsReferenceConflictAndMissingRecordToExistingErrorCodes() throws Exception {
+        doThrow(SupplyInfoBusinessException.supplyInUse())
+                .doThrow(SupplyInfoBusinessException.supplyNotFound())
+                .when(supplyInfoService).deleteSupply(2L, 7L);
+        MockHttpSession session = sessionWithCsrf(2L);
+
+        mockMvc.perform(delete(FARMER_URL + "/7")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("SUPPLY_IN_USE"))
+                .andExpect(jsonPath("$.message").value(
+                        "供应信息已被订单、虚拟订单明细或旧咨询记录引用，无法删除"));
+
+        mockMvc.perform(delete(FARMER_URL + "/7")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("SUPPLY_NOT_FOUND"));
+    }
+
+    @Test
+    void farmerDeleteMapsOnShelfConflictToDedicatedErrorCode() throws Exception {
+        doThrow(SupplyInfoBusinessException.supplyOnShelf())
+                .when(supplyInfoService).deleteSupply(2L, 7L);
+        MockHttpSession session = sessionWithCsrf(2L);
+
+        mockMvc.perform(delete(FARMER_URL + "/7")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("SUPPLY_ON_SHELF"))
+                .andExpect(jsonPath("$.message").value("已上架的供应信息不能删除，请先下架后再试"));
+
+        verify(supplyInfoService).deleteSupply(2L, 7L);
+    }
+
+    @Test
     void controllerMethodsDeclareExpectedFarmerAndAdminRoles() throws Exception {
         Method create = SupplyInfoController.class.getMethod("createSupply",
                 com.yxnp.security.LoginUser.class, SupplyInfoCreateRequest.class);
@@ -463,6 +552,8 @@ class SupplyInfoControllerSecurityTest {
                 com.yxnp.security.LoginUser.class, Long.class);
         Method update = SupplyInfoController.class.getMethod("updateSupply",
                 com.yxnp.security.LoginUser.class, Long.class, SupplyInfoUpdateRequest.class);
+        Method deleteMethod = SupplyInfoController.class.getMethod("deleteSupply",
+                com.yxnp.security.LoginUser.class, Long.class);
         Method shelf = SupplyInfoController.class.getMethod("updateShelfStatus",
                 com.yxnp.security.LoginUser.class, Long.class, UpdateShelfStatusRequest.class);
         Method stock = SupplyInfoController.class.getMethod("updateStock",
@@ -473,7 +564,7 @@ class SupplyInfoControllerSecurityTest {
                 com.yxnp.security.LoginUser.class, Long.class);
         Method audit = AdminSupplyController.class.getMethod("auditSupply",
                 com.yxnp.security.LoginUser.class, Long.class, AuditSupplyRequest.class);
-        for (Method method : new Method[]{create, list, detail, update, shelf, stock}) {
+        for (Method method : new Method[]{create, list, detail, update, deleteMethod, shelf, stock}) {
             assertThat(method.getAnnotation(RequireRole.class).value()).containsExactly(1);
         }
         assertThat(pending.getAnnotation(RequireRole.class).value()).containsExactly(3);

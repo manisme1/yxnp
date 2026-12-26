@@ -103,6 +103,9 @@ class PublicPageControllerSecurityTest {
         mockMvc.perform(get("/register"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("auth/register"));
+        mockMvc.perform(get("/forgot-password"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("auth/forgot-password"));
         mockMvc.perform(get("/forbidden"))
                 .andExpect(status().isForbidden())
                 .andExpect(view().name("error/403"));
@@ -189,6 +192,7 @@ class PublicPageControllerSecurityTest {
         assertThat(login).contains("id=\"login-form\"", "id=\"login-username\"",
                 "name=\"username\"", "id=\"login-password\"", "name=\"password\"",
                 "id=\"login-message\"", "id=\"login-submit\"", "/js/auth-login.js",
+                "th:href=\"@{/forgot-password}\"", "忘记密码",
                 "th:replace=\"~{/fragments/common :: siteHeader}\"", "/js/common.js");
         assertThat(login).doesNotContain("<script>", "onclick=", "innerHTML");
 
@@ -200,6 +204,18 @@ class PublicPageControllerSecurityTest {
                 "option value=\"1\"", "option value=\"2\"", "/js/auth-register.js",
                 "th:replace=\"~{/fragments/common :: siteHeader}\"", "/js/common.js");
         assertThat(register).doesNotContain("<option value=\"3\"", "注册管理员");
+
+        String forgotPassword = readResource("templates/auth/forgot-password.html");
+        assertThat(forgotPassword).contains("id=\"password-reset-code-form\"",
+                "id=\"password-reset-form\"", "id=\"password-reset-username\"",
+                "id=\"password-reset-phone\"", "id=\"password-reset-verification-code\"",
+                "id=\"password-reset-new-password\"", "id=\"password-reset-confirm-password\"",
+                "name=\"verificationCode\"", "name=\"newPassword\"", "name=\"confirmPassword\"",
+                "id=\"password-reset-code\"", "id=\"password-reset-message\"",
+                "不会发送真实短信", "非真实短信", "5 分钟内有效", "60 秒内不能重复获取",
+                "/js/auth-forgot-password.js", "/js/common.js",
+                "th:href=\"@{/login}\"");
+        assertThat(forgotPassword).doesNotContain("<script>", "onclick=", "innerHTML");
 
         String roleHome = readResource("templates/role-home.html");
         assertThat(roleHome).contains("workspaceTitle", "roleCode",
@@ -222,6 +238,19 @@ class PublicPageControllerSecurityTest {
         assertThat(register).contains("/api/auth/register", "window.Yxnp.requestJson",
                 "register-confirm-password", "role: role", "window.Yxnp.showMessage");
         assertThat(register).doesNotContain("/api/auth/login", "window.location.assign", "innerHTML");
+
+        String forgotPassword = readResource("static/js/auth-forgot-password.js");
+        assertThat(forgotPassword).contains("/api/auth/password-reset/code",
+                "/api/auth/password-reset", "window.Yxnp.requestJson",
+                "verificationCode: code", "newPassword: newPassword",
+                "confirmPassword: confirmPassword", "codeDisplay.textContent = code",
+                "clearAuthState", "window.location.assign('/login?reset=1')",
+                "password-reset-code-form", "password-reset-form");
+        assertThat(forgotPassword).doesNotContain("innerHTML", "eval(", "document.write",
+                "/api/auth/csrf", "localStorage", "sessionStorage");
+
+        String loginScript = readResource("static/js/auth-login.js");
+        assertThat(loginScript).contains("query.get('reset') === '1'", "密码重置成功，请使用新密码登录");
     }
 
     private MockHttpSession sessionWithUser(Long userId) {

@@ -288,10 +288,39 @@
     <update id="receiveShippedOrder">
         UPDATE virtual_order o
         SET o.order_status = 4,
-            o.receive_time = #{receiveTime,jdbcType=TIMESTAMP}
+            o.receive_time = #{receiveTime,jdbcType=TIMESTAMP},
+            o.farmer_completed_unread = 1
         WHERE o.id = #{orderId,jdbcType=BIGINT}
           AND o.order_status = 3
           AND o.buyer_id = #{buyerId,jdbcType=BIGINT}
+    </update>
+
+    <select id="countFarmerCompletedUnread" resultType="long">
+        SELECT COUNT(*)
+        FROM virtual_order o
+        WHERE o.order_status = 4
+          AND o.farmer_completed_unread = 1
+          AND EXISTS (
+              SELECT 1
+              FROM virtual_order_item i
+              INNER JOIN supply_info s ON s.id = i.supply_info_id
+              WHERE i.order_id = o.id
+                AND s.farmer_id = #{farmerId,jdbcType=BIGINT}
+          )
+    </select>
+
+    <update id="markFarmerCompletedUnreadAsRead">
+        UPDATE virtual_order o
+        SET o.farmer_completed_unread = 0
+        WHERE o.order_status = 4
+          AND o.farmer_completed_unread = 1
+          AND EXISTS (
+              SELECT 1
+              FROM virtual_order_item i
+              INNER JOIN supply_info s ON s.id = i.supply_info_id
+              WHERE i.order_id = o.id
+                AND s.farmer_id = #{farmerId,jdbcType=BIGINT}
+          )
     </update>
 
 </mapper>

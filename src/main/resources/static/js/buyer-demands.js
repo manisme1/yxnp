@@ -69,22 +69,22 @@
             '发布：' + ui.formatDateTime(demand.createTime)
             + '　更新：' + ui.formatDateTime(demand.updateTime)));
 
+        var actions = ui.element('div', 'demand-card-actions');
         if (Number(demand.auditStatus) === 0) {
-            var actions = ui.element('div', 'demand-card-actions');
             var editButton = ui.element('button', 'btn btn-secondary', '修改');
             editButton.type = 'button';
             editButton.addEventListener('click', function () {
                 beginEdit(demand);
             });
-            var withdrawButton = ui.element('button', 'btn btn-secondary', '撤回');
-            withdrawButton.type = 'button';
-            withdrawButton.addEventListener('click', function () {
-                withdrawDemand(demand, withdrawButton);
-            });
             actions.appendChild(editButton);
-            actions.appendChild(withdrawButton);
-            card.appendChild(actions);
         }
+        var deleteButton = ui.element('button', 'btn btn-secondary', '删除');
+        deleteButton.type = 'button';
+        deleteButton.addEventListener('click', function () {
+            deleteDemand(demand, deleteButton);
+        });
+        actions.appendChild(deleteButton);
+        card.appendChild(actions);
         return card;
     }
 
@@ -173,24 +173,24 @@
         titleInput.focus();
     }
 
-    async function withdrawDemand(demand, button) {
+    async function deleteDemand(demand, button) {
         if (button.disabled) {
             return;
         }
-        if (!window.confirm('确认撤回采购需求“' + (demand.title || '') + '”吗？撤回后无法恢复。')) {
+        if (!window.confirm('确认删除采购需求“' + (demand.title || '') + '”吗？删除后无法恢复。')) {
             return;
         }
         ui.clearMessage();
-        ui.setButtonBusy(button, true, '撤回中…');
+        ui.setButtonBusy(button, true, '删除中…');
         try {
             await ui.requestJson('/api/buyer/demands/' + encodeURIComponent(demand.id), {method: 'DELETE'});
             if (state.editingId === demand.id) {
                 resetForm();
             }
             await loadDemands(state.page);
-            ui.showMessage('采购需求已撤回。', 'success');
+            ui.showMessage('采购需求已删除。', 'success');
         } catch (error) {
-            ui.showError(error, '撤回失败，请稍后重试。');
+            ui.showError(error, '删除失败，请稍后重试。');
             ui.setButtonBusy(button, false);
         }
     }
@@ -257,6 +257,9 @@
 
     loadCategories().then(function (categoryError) {
         return loadDemands(1).then(function (loaded) {
+            if (loaded && typeof ui.markBuyerDemandApprovedRead === 'function') {
+                ui.markBuyerDemandApprovedRead();
+            }
             if (categoryError && loaded) {
                 ui.showError(categoryError, '分类选项加载失败，暂时无法发布需求。');
             }

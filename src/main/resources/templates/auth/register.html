@@ -42,8 +42,11 @@
                 </div>
                 <div class="form-field">
                     <label for="register-phone">手机号 <span class="optional">选填</span></label>
-                    <input id="register-phone" name="phone" type="tel" maxlength="20"
-                           autocomplete="tel" placeholder="选填">
+                    <input id="register-phone" name="phone" type="tel" maxlength="11"
+                           inputmode="numeric" autocomplete="tel"
+                           placeholder="11 位中国大陆手机号"
+                           aria-describedby="register-phone-hint">
+                    <small id="register-phone-hint" class="optional">选填，填写时须为 11 位中国大陆手机号。</small>
                 </div>
                 <div class="form-field">
                     <label for="register-password">密码</label>

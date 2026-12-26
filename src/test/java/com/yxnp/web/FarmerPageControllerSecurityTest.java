@@ -45,6 +45,8 @@ class FarmerPageControllerSecurityTest {
             {"/farmer/supplies/15/edit", "farmer/supply-form"},
             {"/farmer/orders", "farmer/orders"},
             {"/farmer/orders/27", "farmer/order-detail"},
+            {"/farmer/demands", "farmer/demands"},
+            {"/farmer/demands/31", "farmer/demand-detail"},
             {"/farmer/messages", "farmer/messages"},
             {"/farmer/profile", "farmer/profile"}
     };
@@ -93,6 +95,8 @@ class FarmerPageControllerSecurityTest {
                 .andExpect(model().attribute("supplyId", 15L));
         mockMvc.perform(get("/farmer/orders/27").session(sessionWithUser(2L)))
                 .andExpect(model().attribute("orderId", 27L));
+        mockMvc.perform(get("/farmer/demands/31").session(sessionWithUser(2L)))
+                .andExpect(model().attribute("demandId", 31L));
     }
 
     @Test
@@ -124,6 +128,8 @@ class FarmerPageControllerSecurityTest {
                 {"farmer/supply-form", "/js/farmer-supply-form.js"},
                 {"farmer/orders", "/js/farmer-orders.js"},
                 {"farmer/order-detail", "/js/farmer-order-detail.js"},
+                {"farmer/demands", "/js/farmer-demands.js"},
+                {"farmer/demand-detail", "/js/farmer-demand-detail.js"},
                 {"farmer/messages", "/js/chat.js"},
                 {"farmer/profile", "/js/farmer-profile.js"}
         };
@@ -155,6 +161,8 @@ class FarmerPageControllerSecurityTest {
                 {"farmer/supply-form", "supplies", "供应管理"},
                 {"farmer/orders", "orders", "订单管理"},
                 {"farmer/order-detail", "orders", "订单管理"},
+                {"farmer/demands", "demands", "采购需求"},
+                {"farmer/demand-detail", "demands", "采购需求详情"},
                 {"farmer/messages", "messages", "咨询消息"},
                 {"farmer/profile", "profile", "个人中心"}
         };
@@ -169,13 +177,14 @@ class FarmerPageControllerSecurityTest {
                 "class=\"portal-sidebar\"", "class=\"portal-side-nav\"",
                 "class=\"portal-nav-link\"", "th:classappend", "aria-current",
                 "th:href=\"@{/farmer}\"", "th:href=\"@{/farmer/supplies}\"",
-                "th:href=\"@{/farmer/orders}\"", "th:href=\"@{/farmer/messages}\"",
+                "th:href=\"@{/farmer/orders}\"", "th:href=\"@{/farmer/demands}\"",
+                "th:href=\"@{/farmer/messages}\"",
                 "th:href=\"@{/farmer/profile}\"", "th:href=\"@{/}\"",
-                "工作台", "供应管理", "订单管理", "咨询消息", "个人中心", "返回首页",
+                "工作台", "供应管理", "订单管理", "采购需求", "咨询消息", "个人中心", "返回首页",
                 "portal-nav-badge", "data-unread-badge", "hidden></span></a>",
                 "class=\"portal-topbar\"", "data-auth-area", "data-current-user",
                 "data-logout", "id=\"current-farmer-name\"");
-        assertThat(layout).doesNotContain("/farmer/demands", "innerHTML", "th:utext", "onclick=");
+        assertThat(layout).doesNotContain("innerHTML", "th:utext", "onclick=");
 
         String supplies = readResource("templates/farmer/supplies.html");
         assertThat(supplies).contains("supply-filter-form", "supply-list", "supplies-pagination");
@@ -190,6 +199,15 @@ class FarmerPageControllerSecurityTest {
         String orderDetail = readResource("templates/farmer/order-detail.html");
         assertThat(orderDetail).contains("th:attr=\"data-order-id=${orderId}\"",
                 "order-detail-confirm-button", "order-detail-ship-button");
+
+        String demands = readResource("templates/farmer/demands.html");
+        assertThat(demands).contains("demand-filter-form", "demand-list", "demands-pagination",
+                "demand-keyword", "demand-category-filter", "demand-region");
+
+        String demandDetail = readResource("templates/farmer/demand-detail.html");
+        assertThat(demandDetail).contains("th:attr=\"data-demand-id=${demandId}\"",
+                "demand-detail-content", "demand-contact-button",
+                "demand-detail-title", "demand-detail-description");
 
         String messages = readResource("templates/farmer/messages.html");
         assertThat(messages).contains(
@@ -221,7 +239,8 @@ class FarmerPageControllerSecurityTest {
     void farmerPagesUseFullPortalContentAndTheirOwnResponsiveLayouts() throws Exception {
         String[] templates = {
                 "farmer/home", "farmer/supplies", "farmer/supply-form", "farmer/orders",
-                "farmer/order-detail", "farmer/messages", "farmer/profile"
+                "farmer/order-detail", "farmer/demands", "farmer/demand-detail",
+                "farmer/messages", "farmer/profile"
         };
         for (String template : templates) {
             assertThat(readResource("templates/" + template + ".html")).as(template)
@@ -231,10 +250,14 @@ class FarmerPageControllerSecurityTest {
 
         String supplies = readResource("templates/farmer/supplies.html");
         String orders = readResource("templates/farmer/orders.html");
+        String demands = readResource("templates/farmer/demands.html");
+        String demandDetail = readResource("templates/farmer/demand-detail.html");
         String messages = readResource("templates/farmer/messages.html");
         String profile = readResource("templates/farmer/profile.html");
         assertThat(supplies).contains("<div id=\"supply-list\" class=\"supply-grid farmer-supply-grid\">");
         assertThat(orders).contains("<div id=\"order-list\" class=\"order-list farmer-order-list\">");
+        assertThat(demands).contains("<div id=\"demand-list\" class=\"demand-list farmer-demand-list\">");
+        assertThat(demandDetail).contains("<div id=\"demand-detail-content\"");
         assertThat(messages).contains("fragments/chat-panel", "chatPanel('farmer')",
                 "/css/chat.css", "/js/chat.js");
         assertThat(profile).contains("farmer-profile-forms", "farmer-profile-edit",
@@ -292,12 +315,6 @@ class FarmerPageControllerSecurityTest {
     }
 
     @Test
-    void farmerPagesStillHaveNoPurchaseDemandRoute() throws Exception {
-        mockMvc.perform(get("/farmer/demands").session(sessionWithUser(2L)))
-                .andExpect(status().isNotFound());
-    }
-
-    @Test
     void farmerTemplatesKeepAllBusinessDomIdsAfterLayoutRefactor() throws Exception {
         assertIds("farmer/home",
                 "page-message", "overview-title", "overview-refresh", "overview-loading",
@@ -335,6 +352,19 @@ class FarmerPageControllerSecurityTest {
                 "order-item-name", "order-item-price", "order-item-quantity",
                 "order-item-subtotal", "order-detail-actions",
                 "order-detail-confirm-button", "order-detail-ship-button");
+        assertIds("farmer/demands",
+                "page-message", "demand-filter-title", "demand-filter-form",
+                "demand-keyword", "demand-category-filter", "demand-region",
+                "demand-filter-submit", "demand-filter-reset", "demand-list-title",
+                "demands-total", "demands-loading", "demands-empty",
+                "demand-list", "demands-pagination");
+        assertIds("farmer/demand-detail",
+                "page-message", "demand-detail-loading", "demand-detail-empty",
+                "demand-detail-content", "demand-detail-title",
+                "demand-detail-category", "demand-detail-quantity",
+                "demand-detail-expected-price", "demand-detail-deadline",
+                "demand-detail-address", "demand-detail-description",
+                "demand-detail-times", "demand-contact-button");
         assertIds("farmer/profile",
                 "page-message", "account-info-title", "profile-user-id",
                 "profile-username", "profile-role", "profile-status",
@@ -361,13 +391,20 @@ class FarmerPageControllerSecurityTest {
                 .doesNotContain("Promise.all(")
                 .doesNotContain("/api/farmer/consult-messages");
         assertScript("farmer-supplies.js", "/api/farmer/supplies", "/stock",
-                "/shelf-status", "auditStatus", "shelfStatus");
+                "/shelf-status", "method: 'DELETE'", "auditStatus", "shelfStatus",
+                "function shelfLabel(status, auditStatus)", "删除供应", "删除后无法恢复");
         assertScript("farmer-supply-form.js", "/api/farmer/supplies", "loadEnabledCategories",
                 "categoryId", "productName", "stock");
         assertScript("farmer-orders.js", "/api/orders/farmer", "/confirm", "/ship",
                 "order.orderId");
         assertScript("farmer-order-detail.js", "/api/orders/", "/confirm", "/ship",
                 "order-detail-confirm-button");
+        assertScript("farmer-demands.js", "/api/farmer/demands", "keyword", "categoryId",
+                "region", "pageSize: 10", "loadEnabledCategories", "renderPagination");
+        assertScript("farmer-demand-detail.js", "/api/farmer/demands/",
+                "/api/chat/conversations/direct", "targetUserId: buyerId",
+                "/farmer/messages?conversationId=", "demand-contact-button");
+        assertScript("chat.js", "openFarmerConversationFromQuery", "conversationId");
         assertScript("farmer-messages.js", "/api/farmer/consult-messages", "/reply",
                 "/read", "replyContent");
         assertScript("farmer-profile.js", "/api/auth/profile", "/api/auth/password", "/login");
@@ -377,6 +414,21 @@ class FarmerPageControllerSecurityTest {
         String script = readResource("static/js/" + name);
         assertThat(script).as(name).contains(snippets);
         assertThat(script).as(name).doesNotContain("innerHTML", "eval(", "document.write");
+    }
+
+    @Test
+    void farmerSupplyPageExplainsOffShelfStatesAndProvidesGuardedDeleteAction() throws Exception {
+        String script = readResource("static/js/farmer-supplies.js");
+        String css = readResource("static/css/farmer.css");
+
+        assertThat(script).contains(
+                "Number(auditStatus) === 1 ? '已下架' : '未上架'",
+                "if (!window.confirm('确认删除供应“'",
+                "method: 'DELETE'",
+                "await loadSupplies(state.page)",
+                "ui.showMessage('供应信息已删除。', 'success')",
+                "审核已通过，当前未上架，可按需修改库存、上架或删除无引用的供应。");
+        assertThat(css).contains(".farmer-supply-delete {", "color: #a33a2a;");
     }
 
     private void assertIds(String template, String... ids) throws Exception {

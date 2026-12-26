@@ -17,8 +17,11 @@
         submitButton.textContent = value ? '登录中…' : '登录';
     }
 
-    if (new URLSearchParams(window.location.search).get('registered') === '1') {
+    var query = new URLSearchParams(window.location.search);
+    if (query.get('registered') === '1') {
         window.Yxnp.showMessage(message, '注册成功，请使用新账号登录。', 'success');
+    } else if (query.get('reset') === '1') {
+        window.Yxnp.showMessage(message, '密码重置成功，请使用新密码登录。', 'success');
     }
 
     form.addEventListener('submit', async function (event) {

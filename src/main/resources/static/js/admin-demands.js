@@ -346,6 +346,9 @@
             elements.auditDialog.close();
             showAuditResult(updated);
             await loadDemands(state.page);
+            if (typeof ui.refreshAdminDemandBadge === 'function') {
+                await ui.refreshAdminDemandBadge();
+            }
             ui.showMessage(elements.pageMessage,
                     status === 1 ? '采购需求已审核通过。' : '采购需求已审核拒绝。', 'success');
         } catch (error) {

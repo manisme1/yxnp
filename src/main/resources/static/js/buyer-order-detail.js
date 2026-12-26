@@ -79,6 +79,9 @@
         try {
             await ui.requestJson(path, {method: 'POST'});
             await loadDetail();
+            if (typeof ui.refreshOrderBadge === 'function') {
+                await ui.refreshOrderBadge();
+            }
             ui.showMessage(successText, 'success');
         } catch (error) {
             ui.showError(error, '订单操作失败，请稍后重试。');

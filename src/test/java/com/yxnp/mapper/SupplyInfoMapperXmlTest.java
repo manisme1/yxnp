@@ -45,7 +45,9 @@ class SupplyInfoMapperXmlTest {
                 "insertSupplyInfo", "selectById", "selectByIdForUpdate", "countEnabledCategory",
                 "selectResponseById", "selectResponseForFarmer", "countFarmerSupplies",
                 "selectFarmerSupplies", "countPendingSupplies", "selectPendingSupplies",
-                "updateSupplyInfo", "updateShelfStatusForFarmer", "updateStockForFarmer",
+                "updateSupplyInfo", "countOrderItemsBySupplyId",
+                "countVirtualOrdersBySupplyId", "countConsultMessagesBySupplyId",
+                "deleteSupplyById", "updateShelfStatusForFarmer", "updateStockForFarmer",
                 "auditPendingSupply"}) {
             assertThat(configuration.hasStatement(NAMESPACE + statement)).as(statement).isTrue();
         }
@@ -93,7 +95,7 @@ class SupplyInfoMapperXmlTest {
                 .getMappedStatement(NAMESPACE + "countFarmerSupplies")
                 .getBoundSql(params).getSql());
         assertThat(countSql).isEqualTo("select count(*) from supply_info s where s.farmer_id = ? "
-                + "and s.audit_status = ? and s.shelf_status = ?");
+                + "and s.audit_status = ? and s.audit_status = 1 and s.shelf_status = ?");
         assertThat(configuration.getMappedStatement(NAMESPACE + "countFarmerSupplies")
                 .getBoundSql(params).getParameterMappings())
                 .extracting(ParameterMapping::getProperty)
@@ -125,7 +127,8 @@ class SupplyInfoMapperXmlTest {
                 + "s.update_time as updatetime from supply_info s inner join product_category c "
                 + "on c.id = s.category_id inner join sys_user f on f.id = s.farmer_id");
         assertThat(sql).contains("where s.farmer_id = ?");
-        assertThat(sql).contains("and s.shelf_status = ?").doesNotContain("s.audit_status = ?");
+        assertThat(sql).contains("and s.audit_status = 1 and s.shelf_status = ?")
+                .doesNotContain("s.audit_status = ?");
         assertThat(sql).endsWith("order by s.create_time desc, s.id desc limit ?, ?");
         assertThat(sql).doesNotContain("password").doesNotContain("select *").doesNotContain("${");
         assertThat(query.getBoundSql(params).getParameterMappings())
@@ -182,20 +185,68 @@ class SupplyInfoMapperXmlTest {
     }
 
     @Test
-    void updateSupplyChangesContentAndResetsAuditButNeverChangesOwnerOrShelf() {
+    void updateSupplyChangesContentResetsAuditAndTakesSupplyOffShelf() {
         MappedStatement update = configuration.getMappedStatement(NAMESPACE + "updateSupplyInfo");
         SupplyInfo supply = supply();
         supply.setId(7L);
         String sql = normalize(update.getBoundSql(supply).getSql());
         assertThat(sql).isEqualTo("update supply_info set category_id = ?, product_name = ?, "
                 + "description = ?, price = ?, unit = ?, origin = ?, image_url = ?, "
-                + "audit_status = 0, audit_remark = null where id = ? and farmer_id = ?");
-        assertThat(sql).doesNotContain("shelf_status").doesNotContain("farmer_id = ?,")
+                + "audit_status = 0, audit_remark = null, shelf_status = 0 "
+                + "where id = ? and farmer_id = ?");
+        assertThat(sql).doesNotContain("shelf_status = ?").doesNotContain("farmer_id = ?,")
                 .doesNotContain("stock").doesNotContain("${");
         assertThat(update.getBoundSql(supply).getParameterMappings())
                 .extracting(ParameterMapping::getProperty)
                 .containsExactly("categoryId", "productName", "description", "price", "unit",
                         "origin", "imageUrl", "id", "farmerId");
+    }
+
+    @Test
+    void referenceCountersUseBoundSupplyIdForRemainingReferenceKinds() {
+        HashMap<String, Object> params = single("supplyId", 7L);
+
+        MappedStatement orderItemCount = configuration.getMappedStatement(
+                NAMESPACE + "countOrderItemsBySupplyId");
+        assertThat(normalize(orderItemCount.getBoundSql(params).getSql())).isEqualTo(
+                "select count(*) from virtual_order_item where supply_info_id = ?");
+        assertThat(orderItemCount.getBoundSql(params).getParameterMappings())
+                .extracting(ParameterMapping::getProperty).containsExactly("supplyId");
+
+        MappedStatement virtualOrderCount = configuration.getMappedStatement(
+                NAMESPACE + "countVirtualOrdersBySupplyId");
+        assertThat(normalize(virtualOrderCount.getBoundSql(params).getSql())).isEqualTo(
+                "select count(*) from virtual_order where supply_info_id = ?");
+        assertThat(virtualOrderCount.getBoundSql(params).getParameterMappings())
+                .extracting(ParameterMapping::getProperty).containsExactly("supplyId");
+
+        MappedStatement consultMessageCount = configuration.getMappedStatement(
+                NAMESPACE + "countConsultMessagesBySupplyId");
+        assertThat(normalize(consultMessageCount.getBoundSql(params).getSql())).isEqualTo(
+                "select count(*) from consult_message where supply_info_id = ?");
+        assertThat(consultMessageCount.getBoundSql(params).getParameterMappings())
+                .extracting(ParameterMapping::getProperty).containsExactly("supplyId");
+    }
+
+    @Test
+    void chatReferencesAreNoLongerCountedWhenDeletingSupply() {
+        assertThat(configuration.hasStatement(NAMESPACE + "countChatMessagesBySupplyId"))
+                .isFalse();
+    }
+
+    @Test
+    void deleteSupplyAlwaysRequiresBothSupplyIdAndOwnerId() {
+        MappedStatement delete = configuration.getMappedStatement(NAMESPACE + "deleteSupplyById");
+        HashMap<String, Object> params = new HashMap<String, Object>();
+        params.put("supplyId", 7L);
+        params.put("farmerId", 2L);
+
+        String sql = normalize(delete.getBoundSql(params).getSql());
+
+        assertThat(sql).isEqualTo("delete from supply_info where id = ? and farmer_id = ?");
+        assertThat(sql).doesNotContain("order").doesNotContain("chat").doesNotContain("${");
+        assertThat(delete.getBoundSql(params).getParameterMappings())
+                .extracting(ParameterMapping::getProperty).containsExactly("supplyId", "farmerId");
     }
 
     @Test
@@ -234,16 +285,17 @@ class SupplyInfoMapperXmlTest {
     }
 
     @Test
-    void auditUpdateOnlyChangesAuditFieldsAndRequiresPendingRecord() {
+    void auditUpdateChangesAuditFieldsTakesSupplyOffShelfAndRequiresPendingRecord() {
         MappedStatement update = configuration.getMappedStatement(NAMESPACE + "auditPendingSupply");
         HashMap<String, Object> params = new HashMap<String, Object>();
         params.put("supplyId", 7L);
         params.put("auditStatus", 2);
         params.put("auditRemark", "缺少产地");
         String sql = normalize(update.getBoundSql(params).getSql());
-        assertThat(sql).isEqualTo("update supply_info set audit_status = ?, audit_remark = ? "
+        assertThat(sql).isEqualTo("update supply_info set audit_status = ?, audit_remark = ?, "
+                + "shelf_status = 0 "
                 + "where id = ? and audit_status = 0");
-        assertThat(sql).doesNotContain("shelf_status").doesNotContain("${");
+        assertThat(sql).doesNotContain("shelf_status = ?").doesNotContain("${");
         assertThat(update.getBoundSql(params).getParameterMappings())
                 .extracting(ParameterMapping::getProperty)
                 .containsExactly("auditStatus", "auditRemark", "supplyId");

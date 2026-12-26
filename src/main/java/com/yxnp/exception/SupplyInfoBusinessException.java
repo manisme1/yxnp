@@ -27,6 +27,10 @@ public class SupplyInfoBusinessException extends RuntimeException {
 
     public static final String CODE_SUPPLY_ALREADY_AUDITED = "SUPPLY_ALREADY_AUDITED";
 
+    public static final String CODE_SUPPLY_IN_USE = "SUPPLY_IN_USE";
+
+    public static final String CODE_SUPPLY_ON_SHELF = "SUPPLY_ON_SHELF";
+
     public static final String CODE_CART_ITEM_NOT_FOUND = "CART_ITEM_NOT_FOUND";
 
     public static final String CODE_IMAGE_STORAGE_FAILED = "IMAGE_STORAGE_FAILED";
@@ -84,6 +88,16 @@ public class SupplyInfoBusinessException extends RuntimeException {
     public static SupplyInfoBusinessException alreadyAudited() {
         return new SupplyInfoBusinessException(HttpStatus.CONFLICT,
                 CODE_SUPPLY_ALREADY_AUDITED, "该供应信息已审核，请勿重复审核");
+    }
+
+    public static SupplyInfoBusinessException supplyInUse() {
+        return new SupplyInfoBusinessException(HttpStatus.CONFLICT,
+                CODE_SUPPLY_IN_USE, "供应信息已被订单、虚拟订单明细或旧咨询记录引用，无法删除");
+    }
+
+    public static SupplyInfoBusinessException supplyOnShelf() {
+        return new SupplyInfoBusinessException(HttpStatus.CONFLICT,
+                CODE_SUPPLY_ON_SHELF, "已上架的供应信息不能删除，请先下架后再试");
     }
 
     public static SupplyInfoBusinessException cartItemNotFound() {

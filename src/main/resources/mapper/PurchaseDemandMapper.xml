@@ -105,6 +105,50 @@
         </where>
     </select>
 
+    <select id="selectFarmerDemands" resultMap="demandResultMap">
+        SELECT
+        <include refid="DemandColumns"/>
+        FROM purchase_demand
+        WHERE audit_status = 1
+        <if test="keyword != null">
+            AND (title LIKE CONCAT('%', #{keyword,jdbcType=VARCHAR}, '%')
+                 OR description LIKE CONCAT('%', #{keyword,jdbcType=VARCHAR}, '%'))
+        </if>
+        <if test="categoryId != null">
+            AND category_id = #{categoryId,jdbcType=BIGINT}
+        </if>
+        <if test="region != null">
+            AND delivery_address LIKE CONCAT('%', #{region,jdbcType=VARCHAR}, '%')
+        </if>
+        ORDER BY create_time DESC, id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countFarmerDemands" resultType="long">
+        SELECT COUNT(*)
+        FROM purchase_demand
+        WHERE audit_status = 1
+        <if test="keyword != null">
+            AND (title LIKE CONCAT('%', #{keyword,jdbcType=VARCHAR}, '%')
+                 OR description LIKE CONCAT('%', #{keyword,jdbcType=VARCHAR}, '%'))
+        </if>
+        <if test="categoryId != null">
+            AND category_id = #{categoryId,jdbcType=BIGINT}
+        </if>
+        <if test="region != null">
+            AND delivery_address LIKE CONCAT('%', #{region,jdbcType=VARCHAR}, '%')
+        </if>
+    </select>
+
+    <select id="selectFarmerDemandDetail" resultMap="demandResultMap">
+        SELECT
+        <include refid="DemandColumns"/>
+        FROM purchase_demand
+        WHERE id = #{id,jdbcType=BIGINT}
+          AND audit_status = 1
+        LIMIT 1
+    </select>
+
     <update id="updateDemand" parameterType="com.yxnp.entity.PurchaseDemand">
         UPDATE purchase_demand
         SET category_id = #{categoryId,jdbcType=BIGINT},
@@ -121,19 +165,34 @@
           AND audit_status = 0
     </update>
 
-    <delete id="deletePendingDemand">
+    <delete id="deleteOwnedDemand">
         DELETE FROM purchase_demand
         WHERE id = #{id,jdbcType=BIGINT}
           AND buyer_id = #{buyerId,jdbcType=BIGINT}
-          AND audit_status = 0
     </delete>
 
     <update id="auditDemand">
         UPDATE purchase_demand
         SET audit_status = #{auditStatus,jdbcType=TINYINT},
-            audit_remark = #{auditRemark,jdbcType=VARCHAR}
+            audit_remark = #{auditRemark,jdbcType=VARCHAR},
+            buyer_approved_unread = #{buyerApprovedUnread,jdbcType=TINYINT}
         WHERE id = #{id,jdbcType=BIGINT}
           AND audit_status = 0
+    </update>
+
+    <select id="countBuyerApprovedUnread" resultType="long">
+        SELECT COUNT(*)
+        FROM purchase_demand
+        WHERE buyer_id = #{buyerId,jdbcType=BIGINT}
+          AND audit_status = 1
+          AND buyer_approved_unread = 1
+    </select>
+
+    <update id="markBuyerApprovedUnreadAsRead">
+        UPDATE purchase_demand
+        SET buyer_approved_unread = 0
+        WHERE buyer_id = #{buyerId,jdbcType=BIGINT}
+          AND buyer_approved_unread = 1
     </update>
 
 </mapper>

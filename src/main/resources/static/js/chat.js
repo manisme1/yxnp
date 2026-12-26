@@ -743,7 +743,7 @@
     async function markReadIfNeeded(conversationId, silent) {
         if (Number(conversationId) !== Number(state.currentConversationId)
                 || state.messages.length === 0) {
-            return;
+            return false;
         }
         var maxId = 0;
         state.messages.forEach(function (message) {
@@ -753,7 +753,7 @@
             }
         });
         if (maxId <= state.lastMarkedReadId) {
-            return;
+            return false;
         }
         try {
             var body = await requestJson('/api/chat/conversations/'
@@ -762,7 +762,7 @@
                 body: {lastReadMessageId: maxId}
             });
             if (Number(state.currentConversationId) !== Number(conversationId)) {
-                return;
+                return false;
             }
             var data = body.data || {};
             state.lastMarkedReadId = toPositiveId(data.lastReadMessageId) || maxId;
@@ -779,11 +779,14 @@
             updateActiveHeader();
             if (typeof ui.refreshUnreadCount === 'function') {
                 await ui.refreshUnreadCount();
+                return true;
             }
+            return false;
         } catch (error) {
             if (!silent) {
                 showPageMessage(error.message || '已读状态更新失败，请稍后重试。', 'error');
             }
+            return false;
         }
     }
 
@@ -791,11 +794,12 @@
         options = options || {};
         var conversationId = toPositiveId(state.currentConversationId);
         if (!conversationId) {
-            return;
+            return false;
         }
         var reset = options.reset === true;
         var olderPage = options.page && Number(options.page) > 1 ? Number(options.page) : 1;
         var seq = ++state.messageRequestSeq;
+        var unreadRefreshed = false;
         state.messageLoading = true;
         if (reset) {
             if (el.messageLoading) {
@@ -810,7 +814,7 @@
                 + '&pageSize=' + MESSAGE_PAGE_SIZE);
             if (seq !== state.messageRequestSeq
                     || Number(state.currentConversationId) !== conversationId) {
-                return;
+                return false;
             }
             var data = body.data || {};
             var records = Array.isArray(data.records) ? data.records : [];
@@ -827,7 +831,7 @@
                 scrollToBottom: reset,
                 preserveOlderScroll: olderPage > 1
             });
-            await markReadIfNeeded(conversationId, options.silent === true);
+            unreadRefreshed = await markReadIfNeeded(conversationId, options.silent === true);
         } catch (error) {
             if (seq === state.messageRequestSeq && options.silent !== true) {
                 showPageMessage(error.message || '聊天记录加载失败，请稍后重试。', 'error');
@@ -841,6 +845,7 @@
                 updateMessageChrome();
             }
         }
+        return unreadRefreshed;
     }
 
     async function openConversation(conversationId, fallbackConversation) {
@@ -1393,6 +1398,39 @@
         }
     }
 
+    async function openFarmerConversationFromQuery() {
+        if (role !== 'farmer') {
+            return;
+        }
+        var params = new URLSearchParams(window.location.search);
+        var rawConversationId = params.get('conversationId');
+        if (rawConversationId === null || rawConversationId === '') {
+            return;
+        }
+        var conversationId = toPositiveId(rawConversationId);
+        if (!conversationId) {
+            showPageMessage('会话参数无效，未能打开指定会话。', 'error');
+            return;
+        }
+        try {
+            var body = await requestJson('/api/chat/conversations/'
+                + encodeURIComponent(conversationId));
+            var conversation = body.data || {};
+            var openedId = toPositiveId(conversation.id);
+            if (!openedId) {
+                throw new Error('指定会话不存在或无权访问。');
+            }
+            await openConversation(openedId, {
+                conversationId: openedId,
+                conversationType: conversation.conversationType,
+                conversationTypeName: conversation.conversationTypeName,
+                unreadCount: 0
+            });
+        } catch (error) {
+            showPageMessage(error.message || '未能打开指定会话，请稍后重试。', 'error');
+        }
+    }
+
     async function refreshCurrentMessages() {
         if (!state.currentConversationId) {
             return;
@@ -1420,8 +1458,15 @@
             if (state.conversationPage === 1) {
                 await loadConversations({silent: true, page: 1});
             }
+            var unreadRefreshed = false;
             if (state.currentConversationId) {
-                await loadMessages({silent: true});
+                unreadRefreshed = await loadMessages({silent: true});
+            }
+            if (!unreadRefreshed && typeof ui.refreshUnreadCount === 'function') {
+                await ui.refreshUnreadCount();
+            }
+            if (typeof ui.refreshBusinessBadges === 'function') {
+                await ui.refreshBusinessBadges();
             }
         } finally {
             state.polling = false;
@@ -1540,6 +1585,7 @@
         loadAdminName();
         await loadConversations({page: 1});
         await openPreselectedSupplyFromQuery();
+        await openFarmerConversationFromQuery();
         startPolling();
     }
 

@@ -37,6 +37,7 @@
                 AND s.audit_status = #{auditStatus,jdbcType=TINYINT}
             </if>
             <if test="shelfStatus != null">
+                AND s.audit_status = 1
                 AND s.shelf_status = #{shelfStatus,jdbcType=TINYINT}
             </if>
         </where>
@@ -139,10 +140,35 @@
             origin = #{origin,jdbcType=VARCHAR},
             image_url = #{imageUrl,jdbcType=VARCHAR},
             audit_status = 0,
-            audit_remark = NULL
+            audit_remark = NULL,
+            shelf_status = 0
         WHERE id = #{id,jdbcType=BIGINT}
           AND farmer_id = #{farmerId,jdbcType=BIGINT}
     </update>
+
+    <select id="countOrderItemsBySupplyId" resultType="long">
+        SELECT COUNT(*)
+        FROM virtual_order_item
+        WHERE supply_info_id = #{supplyId,jdbcType=BIGINT}
+    </select>
+
+    <select id="countVirtualOrdersBySupplyId" resultType="long">
+        SELECT COUNT(*)
+        FROM virtual_order
+        WHERE supply_info_id = #{supplyId,jdbcType=BIGINT}
+    </select>
+
+    <select id="countConsultMessagesBySupplyId" resultType="long">
+        SELECT COUNT(*)
+        FROM consult_message
+        WHERE supply_info_id = #{supplyId,jdbcType=BIGINT}
+    </select>
+
+    <delete id="deleteSupplyById">
+        DELETE FROM supply_info
+        WHERE id = #{supplyId,jdbcType=BIGINT}
+          AND farmer_id = #{farmerId,jdbcType=BIGINT}
+    </delete>
 
     <update id="updateShelfStatusForFarmer">
         UPDATE supply_info
@@ -162,7 +188,8 @@
     <update id="auditPendingSupply">
         UPDATE supply_info
         SET audit_status = #{auditStatus,jdbcType=TINYINT},
-            audit_remark = #{auditRemark,jdbcType=VARCHAR}
+            audit_remark = #{auditRemark,jdbcType=VARCHAR},
+            shelf_status = 0
         WHERE id = #{supplyId,jdbcType=BIGINT}
           AND audit_status = 0
     </update>

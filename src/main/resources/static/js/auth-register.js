@@ -43,6 +43,12 @@
             roleInput.focus();
             return;
         }
+        var phone = phoneInput.value.trim();
+        if (!window.Yxnp.isValidMobilePhone(phone)) {
+            window.Yxnp.showMessage(message, '手机号格式不正确，请输入 11 位中国大陆手机号。', 'error');
+            phoneInput.focus();
+            return;
+        }
 
         setSubmitting(true);
         try {
@@ -53,7 +59,7 @@
                     password: passwordInput.value,
                     realName: realNameInput.value.trim(),
                     role: role,
-                    phone: phoneInput.value.trim(),
+                    phone: phone,
                     email: emailInput.value.trim()
                 }
             });

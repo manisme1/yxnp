@@ -316,6 +316,9 @@
             elements.auditDialog.close();
             showAuditResult(updated);
             await loadSupplies(state.page);
+            if (typeof ui.refreshAdminSupplyBadge === 'function') {
+                await ui.refreshAdminSupplyBadge();
+            }
             ui.showMessage(elements.pageMessage,
                     status === 1 ? '供应信息已审核通过。' : '供应信息已审核拒绝。', 'success');
         } catch (error) {

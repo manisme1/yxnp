@@ -75,10 +75,11 @@
         }
         ui.setButtonBusy(addCartButton, true, '加入中…');
         try {
-            await ui.requestJson('/api/buyer/cart/items', {
+            var body = await ui.requestJson('/api/buyer/cart/items', {
                 method: 'POST',
                 body: {supplyInfoId: supplyId, quantity: quantity}
             });
+            ui.applyCartBadgeFromCart(body.data);
             ui.showMessage('已加入购物车，可前往购物车调整数量并结算。', 'success');
         } catch (error) {
             ui.showError(error, '加入购物车失败，请稍后重试。');

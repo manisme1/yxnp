@@ -16,8 +16,14 @@
         return ui.auditStatusLabel(status);
     }
 
-    function shelfLabel(status) {
-        return Number(status) === 1 ? '已上架' : (Number(status) === 0 ? '已下架' : '未知上架状态');
+    function shelfLabel(status, auditStatus) {
+        if (Number(status) === 1) {
+            return '已上架';
+        }
+        if (Number(status) === 0) {
+            return Number(auditStatus) === 1 ? '已下架' : '未上架';
+        }
+        return '未知上架状态';
     }
 
     function addInfoLine(container, label, value) {
@@ -80,6 +86,28 @@
         }
     }
 
+    async function deleteSupply(button, supply) {
+        if (button.disabled) {
+            return;
+        }
+        ui.clearMessage();
+        var supplyName = supply.productName || ('#' + supply.id);
+        if (!window.confirm('确认删除供应“' + supplyName + '”吗？删除后无法恢复。')) {
+            return;
+        }
+        ui.setButtonBusy(button, true, '删除中…');
+        try {
+            await ui.requestJson('/api/farmer/supplies/' + encodeURIComponent(supply.id), {
+                method: 'DELETE'
+            });
+            await loadSupplies(state.page);
+            ui.showMessage('供应信息已删除。', 'success');
+        } catch (error) {
+            ui.showError(error, '删除失败，请稍后重试。');
+            ui.setButtonBusy(button, false);
+        }
+    }
+
     function renderSupply(supply) {
         var card = ui.element('article', 'supply-card farmer-supply-card');
         card.appendChild(ui.supplyImage(supply.imageUrl, supply.productName));
@@ -90,7 +118,7 @@
         badges.appendChild(ui.element('span', 'status-badge audit-status-' + Number(supply.auditStatus),
             auditLabel(supply.auditStatus)));
         badges.appendChild(ui.element('span', 'status-badge farmer-shelf-badge',
-            shelfLabel(supply.shelfStatus)));
+            shelfLabel(supply.shelfStatus, supply.auditStatus)));
         body.appendChild(badges);
 
         body.appendChild(ui.element('p', 'supply-price',
@@ -105,7 +133,11 @@
             body.appendChild(ui.element('p', 'supply-description', supply.description));
         }
         body.appendChild(ui.element('p', 'hint',
-            Number(supply.auditStatus) === 1 ? '审核已通过，可按需修改库存或上下架。' : '审核通过后才能上架或下架。'));
+            Number(supply.auditStatus) === 1
+                ? (Number(supply.shelfStatus) === 1
+                    ? '已上架，可修改库存或下架；下架后才可删除无引用的供应。'
+                    : '审核已通过，当前未上架，可按需修改库存、上架或删除无引用的供应。')
+                : '当前未上架，审核通过后才能上架或下架。'));
 
         var stockForm = ui.element('div', 'farmer-stock-form');
         var stockLabel = ui.element('label', '', '当前库存');
@@ -134,6 +166,13 @@
         var editLink = ui.element('a', 'btn btn-secondary', '修改供应');
         editLink.href = '/farmer/supplies/' + encodeURIComponent(supply.id) + '/edit';
         actions.appendChild(editLink);
+
+        var deleteButton = ui.element('button', 'btn btn-secondary farmer-supply-delete', '删除供应');
+        deleteButton.type = 'button';
+        deleteButton.addEventListener('click', function () {
+            deleteSupply(deleteButton, supply);
+        });
+        actions.appendChild(deleteButton);
 
         var shelfButton = ui.element('button', 'btn btn-primary',
             Number(supply.shelfStatus) === 1 ? '下架' : '上架');

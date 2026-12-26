@@ -90,6 +90,48 @@ class VirtualOrderMapperXmlTest {
     }
 
     @Test
+    void receiveMarksCompletedUnreadAndQueriesAreScopedToOwningFarmer() {
+        HashMap<String, Object> receiveParams = new HashMap<String, Object>();
+        receiveParams.put("orderId", 88L);
+        receiveParams.put("buyerId", 4L);
+        receiveParams.put("receiveTime", LocalDateTime.of(2026, 12, 23, 9, 30, 0));
+        MappedStatement receive = configuration.getMappedStatement(
+                NAMESPACE + "receiveShippedOrder");
+
+        String receiveSql = normalize(receive.getBoundSql(receiveParams).getSql());
+        assertThat(receiveSql).isEqualTo("update virtual_order o set o.order_status = 4, "
+                + "o.receive_time = ?, o.farmer_completed_unread = 1 "
+                + "where o.id = ? and o.order_status = 3 and o.buyer_id = ?");
+        assertThat(receive.getBoundSql(receiveParams).getParameterMappings())
+                .extracting(ParameterMapping::getProperty)
+                .containsExactly("receiveTime", "orderId", "buyerId");
+
+        HashMap<String, Object> farmerParams = new HashMap<String, Object>();
+        farmerParams.put("farmerId", 2L);
+        MappedStatement count = configuration.getMappedStatement(
+                NAMESPACE + "countFarmerCompletedUnread");
+        MappedStatement mark = configuration.getMappedStatement(
+                NAMESPACE + "markFarmerCompletedUnreadAsRead");
+        String countSql = normalize(count.getBoundSql(farmerParams).getSql());
+        String markSql = normalize(mark.getBoundSql(farmerParams).getSql());
+
+        assertThat(countSql).contains("o.order_status = 4",
+                "o.farmer_completed_unread = 1", "s.farmer_id = ?");
+        assertThat(markSql).contains("set o.farmer_completed_unread = 0",
+                "o.order_status = 4", "o.farmer_completed_unread = 1",
+                "s.farmer_id = ?");
+        assertThat(receiveSql).doesNotContain("${");
+        assertThat(countSql).doesNotContain("${");
+        assertThat(markSql).doesNotContain("${");
+        assertThat(count.getBoundSql(farmerParams).getParameterMappings())
+                .extracting(ParameterMapping::getProperty)
+                .containsExactly("farmerId");
+        assertThat(mark.getBoundSql(farmerParams).getParameterMappings())
+                .extracting(ParameterMapping::getProperty)
+                .containsExactly("farmerId");
+    }
+
+    @Test
     void adminListFiltersAreSharedAndAllUseBoundParameters() {
         MappedStatement count = configuration.getMappedStatement(NAMESPACE + "countForAdmin");
         MappedStatement select = configuration.getMappedStatement(NAMESPACE + "selectForAdmin");

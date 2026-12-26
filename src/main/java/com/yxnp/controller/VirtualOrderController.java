@@ -7,6 +7,7 @@ import com.yxnp.dto.OrderCreateRequest;
 import com.yxnp.dto.OrderCreateResult;
 import com.yxnp.dto.OrderDetailResponse;
 import com.yxnp.dto.OrderPageResponse;
+import com.yxnp.dto.BusinessUnreadCountResponse;
 import com.yxnp.security.AuthSessionConstants;
 import com.yxnp.security.LoginUser;
 import com.yxnp.security.RequireRole;
@@ -99,6 +100,23 @@ public class VirtualOrderController {
         OrderPageResponse result = virtualOrderService.getFarmerShippingOrders(
                 loginUser.getUserId(), page, pageSize, sort);
         return ResponseEntity.ok(ApiResponse.ok("农户待发货订单查询成功", result));
+    }
+
+    @GetMapping("/farmer/completed-unread-count")
+    @RequireRole(1)
+    public ResponseEntity<ApiResponse<BusinessUnreadCountResponse>> getFarmerCompletedUnreadCount(
+            @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser) {
+        long count = virtualOrderService.getFarmerCompletedUnreadCount(loginUser.getUserId());
+        return ResponseEntity.ok(ApiResponse.ok("农户已完成订单未读数量查询成功",
+                new BusinessUnreadCountResponse(count)));
+    }
+
+    @PostMapping("/farmer/completed-read")
+    @RequireRole(1)
+    public ResponseEntity<ApiResponse<Void>> markFarmerCompletedUnreadAsRead(
+            @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser) {
+        virtualOrderService.markFarmerCompletedUnreadAsRead(loginUser.getUserId());
+        return ResponseEntity.ok(ApiResponse.<Void>ok("农户已完成订单提示已读", null));
     }
 
     @GetMapping("/admin")

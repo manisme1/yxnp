@@ -197,12 +197,19 @@ class AuthServiceRegisterTest {
     }
 
     @Test
-    void rejectsOverlongOptionalPhoneOrEmailBeforeDatabaseAccess() {
-        RegisterRequest longPhone = request("new_farmer", VALID_PASSWORD, 1);
-        longPhone.setPhone(repeat('1', 21));
-        AuthException phoneException = expectAuthException(() -> authService.register(longPhone));
-        assertThat(phoneException.getCode()).isEqualTo(AuthException.CODE_INVALID_REQUEST);
-        assertThat(phoneException.getMessage()).contains("手机号");
+    void rejectsInvalidPhoneOrOverlongEmailBeforeDatabaseAccess() {
+        String[] invalidPhones = new String[]{
+                "1380000000", "138000000000", "12800000000", "1380000000a",
+                "138 0000 0000", "+8613800000000", repeat('1', 21)
+        };
+        for (String invalidPhone : invalidPhones) {
+            RegisterRequest request = request("new_farmer", VALID_PASSWORD, 1);
+            request.setPhone(invalidPhone);
+            AuthException phoneException = expectAuthException(
+                    () -> authService.register(request));
+            assertThat(phoneException.getCode()).isEqualTo(AuthException.CODE_INVALID_REQUEST);
+            assertThat(phoneException.getMessage()).contains("手机号格式不正确");
+        }
 
         RegisterRequest longEmail = request("new_farmer", VALID_PASSWORD, 1);
         longEmail.setEmail(repeat('a', 90) + "@example.com");

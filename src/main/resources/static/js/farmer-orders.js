@@ -12,7 +12,7 @@
     var total = document.getElementById('orders-total');
     var pagination = document.getElementById('orders-pagination');
 
-    function refreshAfterAction(button, url, successText) {
+    function refreshAfterAction(button, url, successText, refreshOrderBadge) {
         return async function () {
             if (button.disabled) {
                 return;
@@ -22,6 +22,9 @@
             try {
                 await ui.requestJson(url, {method: 'POST'});
                 await loadOrders(state.page);
+                if (refreshOrderBadge && typeof ui.refreshOrderBadge === 'function') {
+                    await ui.refreshOrderBadge();
+                }
                 ui.showMessage(successText, 'success');
             } catch (error) {
                 ui.showError(error, '订单操作失败，请稍后重试。');
@@ -55,7 +58,7 @@
                 }
                 refreshAfterAction(confirmButton,
                     '/api/orders/' + encodeURIComponent(order.orderId) + '/confirm',
-                    '订单已确认，等待采购商支付。')();
+                    '订单已确认，等待采购商支付。', true)();
             });
             actions.appendChild(confirmButton);
         }
@@ -71,7 +74,7 @@
                 }
                 refreshAfterAction(shipButton,
                     '/api/orders/' + encodeURIComponent(order.orderId) + '/ship',
-                    '发货成功，等待采购商确认收货。')();
+                    '发货成功，等待采购商确认收货。', true)();
             });
             actions.appendChild(shipButton);
         }
@@ -191,10 +194,12 @@
         try {
             var body = await ui.requestJson('/api/orders/farmer?' + params.toString());
             renderPage(body.data || {});
+            return true;
         } catch (error) {
             total.textContent = '共 0 笔';
             empty.hidden = true;
             ui.showError(error, '订单加载失败，请稍后重试。');
+            return false;
         } finally {
             loading.hidden = true;
         }
@@ -211,5 +216,9 @@
         loadOrders(1);
     });
 
-    loadOrders(1);
+    loadOrders(1).then(function (loaded) {
+        if (loaded && typeof ui.markFarmerCompletedOrdersRead === 'function') {
+            ui.markFarmerCompletedOrdersRead();
+        }
+    });
 }());

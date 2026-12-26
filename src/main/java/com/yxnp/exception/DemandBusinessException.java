@@ -28,9 +28,6 @@ public class DemandBusinessException extends RuntimeException {
     public static final String CODE_DEMAND_AUDIT_REMARK_REQUIRED =
             "DEMAND_AUDIT_REMARK_REQUIRED";
 
-    public static final String CODE_DEMAND_WITHDRAW_NOT_ALLOWED =
-            "DEMAND_WITHDRAW_NOT_ALLOWED";
-
     private final HttpStatus status;
 
     private final String code;
@@ -84,11 +81,6 @@ public class DemandBusinessException extends RuntimeException {
     public static DemandBusinessException auditRemarkRequired() {
         return new DemandBusinessException(HttpStatus.BAD_REQUEST,
                 CODE_DEMAND_AUDIT_REMARK_REQUIRED, "审核驳回时必须填写审核备注");
-    }
-
-    public static DemandBusinessException withdrawNotAllowed() {
-        return new DemandBusinessException(HttpStatus.CONFLICT,
-                CODE_DEMAND_WITHDRAW_NOT_ALLOWED, "仅待审核采购需求可撤回");
     }
 
     public HttpStatus getStatus() {

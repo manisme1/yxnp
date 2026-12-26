@@ -389,6 +389,28 @@ class VirtualOrderQueryServiceImplTest {
                 () -> service.confirmOrder(FARMER_ID, ORDER_ID));
     }
 
+    @Test
+    void farmerReadsAndClearsCompletedOrderUnreadUsingLoginUser() {
+        when(orderMapper.countFarmerCompletedUnread(FARMER_ID)).thenReturn(2L);
+
+        assertThat(service.getFarmerCompletedUnreadCount(FARMER_ID)).isEqualTo(2L);
+
+        service.markFarmerCompletedUnreadAsRead(FARMER_ID);
+
+        verify(orderMapper).countFarmerCompletedUnread(FARMER_ID);
+        verify(orderMapper).markFarmerCompletedUnreadAsRead(FARMER_ID);
+    }
+
+    @Test
+    void nonFarmerCannotReadOrClearCompletedOrderUnread() {
+        expectBusinessError(HttpStatus.FORBIDDEN, "FORBIDDEN_ROLE",
+                () -> service.getFarmerCompletedUnreadCount(BUYER_ID));
+        expectBusinessError(HttpStatus.FORBIDDEN, "FORBIDDEN_ROLE",
+                () -> service.markFarmerCompletedUnreadAsRead(BUYER_ID));
+        verify(orderMapper, never()).countFarmerCompletedUnread(anyLong());
+        verify(orderMapper, never()).markFarmerCompletedUnreadAsRead(anyLong());
+    }
+
     private void expectBusinessError(HttpStatus status, String code, Executable executable) {
         OrderBusinessException ex = assertThrows(OrderBusinessException.class, executable);
         assertThat(ex.getStatus()).isEqualTo(status);

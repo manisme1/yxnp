@@ -42,14 +42,16 @@ class FarmerTemplateRenderingTest {
     void allFarmerTemplatesRenderWithSharedNavigationAndNoUnresolvedExpressions() {
         String[] templates = {
                 "farmer/home", "farmer/supplies", "farmer/supply-form", "farmer/orders",
-                "farmer/order-detail", "farmer/messages", "farmer/profile"
+                "farmer/order-detail", "farmer/demands", "farmer/demand-detail",
+                "farmer/messages", "farmer/profile"
         };
         for (String template : templates) {
             String html = render(template);
             assertThat(html).as(template).isNotBlank()
                     .contains("粤乡农品", "农户后台", "工作台", "供应管理", "订单管理",
-                            "咨询消息", "个人中心", "返回首页", "/farmer/supplies",
+                            "采购需求", "咨询消息", "个人中心", "返回首页", "/farmer/supplies",
                             "/farmer/orders", "/farmer/messages", "/farmer/profile",
+                            "/farmer/demands",
                             "class=\"portal-layout\"", "class=\"portal-sidebar\"",
                             "class=\"portal-topbar\"", "data-auth-area",
                             "data-current-user", "data-logout",
@@ -66,6 +68,8 @@ class FarmerTemplateRenderingTest {
                 .contains("data-supply-id=\"15\"", "修改供应信息", "供应基本信息");
         assertThat(render("farmer/order-detail"))
                 .contains("data-order-id=\"27\"", "订单详情", "商品信息");
+        assertThat(render("farmer/demand-detail"))
+                .contains("data-demand-id=\"31\"", "采购需求详情", "咨询采购商");
     }
 
     @Test
@@ -84,6 +88,11 @@ class FarmerTemplateRenderingTest {
                 .contains("supply-grid farmer-supply-grid");
         assertThat(render("farmer/orders"))
                 .contains("order-list farmer-order-list");
+        assertThat(render("farmer/demands"))
+                .contains("demand-list farmer-demand-list", "demand-filter-form",
+                        "demand-category-filter");
+        assertThat(render("farmer/demand-detail"))
+                .contains("demand-detail-content", "demand-contact-button");
         assertThat(render("farmer/messages"))
                 .contains("chat-app", "chat-conversation-list", "chat-message-list",
                         "chat-composer-form", "chat-product-picker-button",
@@ -113,6 +122,7 @@ class FarmerTemplateRenderingTest {
         WebContext context = new WebContext(request, response, servletContext, Locale.CHINA);
         context.setVariable("supplyId", 15L);
         context.setVariable("orderId", 27L);
+        context.setVariable("demandId", 31L);
         return engine.process(template, context);
     }
 }

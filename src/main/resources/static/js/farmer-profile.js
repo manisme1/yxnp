@@ -53,13 +53,19 @@
             ui.showMessage('真实姓名不能为空。', 'error');
             return;
         }
+        var phone = phoneInput.value.trim();
+        if (!api.isValidMobilePhone(phone)) {
+            ui.showMessage('手机号格式不正确，请输入 11 位中国大陆手机号。', 'error');
+            phoneInput.focus();
+            return;
+        }
         ui.setButtonBusy(profileButton, true, '保存中…');
         try {
             var body = await ui.requestJson('/api/auth/profile', {
                 method: 'PUT',
                 body: {
                     realName: realName,
-                    phone: phoneInput.value.trim() || null,
+                    phone: phone || null,
                     email: emailInput.value.trim() || null
                 }
             });

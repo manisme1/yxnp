@@ -47,7 +47,9 @@ class PurchaseDemandMapperXmlTest {
         String[] statements = {
                 "insertDemand", "selectDemandById", "selectDemandByIdAndBuyerId",
                 "selectBuyerDemands", "countBuyerDemands", "selectAdminDemands",
-                "countAdminDemands", "updateDemand", "deletePendingDemand", "auditDemand"
+                "countAdminDemands", "selectFarmerDemands", "countFarmerDemands",
+                "selectFarmerDemandDetail", "updateDemand", "deleteOwnedDemand",
+                "auditDemand", "countBuyerApprovedUnread", "markBuyerApprovedUnreadAsRead"
         };
         for (String statement : statements) {
             assertThat(configuration.hasStatement(NAMESPACE + statement))
@@ -178,6 +180,59 @@ class PurchaseDemandMapperXmlTest {
     }
 
     @Test
+    void selectFarmerDemandsAlwaysRequiresApprovalAndBindsAllOptionalFilters() {
+        Map<String, Object> noFilters = map("keyword", null, "categoryId", null,
+                "region", null, "offset", 0L, "pageSize", 10);
+        String unfiltered = normalize(boundSql("selectFarmerDemands", noFilters));
+        assertThat(unfiltered).contains("from purchase_demand where audit_status = 1 order by "
+                + "create_time desc, id desc limit ?, ?")
+                .doesNotContain("${");
+        assertThat(parameterProperties("selectFarmerDemands", noFilters))
+                .containsExactly("offset", "pageSize");
+
+        Map<String, Object> filters = map("keyword", "水果", "categoryId", 3L,
+                "region", "湛江", "offset", 10L, "pageSize", 10);
+        String filtered = normalize(boundSql("selectFarmerDemands", filters));
+        assertThat(filtered).contains("where audit_status = 1 and (title like concat('%', ?, "
+                + "'%') or description like concat('%', ?, '%')) and category_id = ? "
+                + "and delivery_address like concat('%', ?, '%')")
+                .contains("order by create_time desc, id desc limit ?, ?")
+                .doesNotContain("${");
+        assertThat(parameterProperties("selectFarmerDemands", filters))
+                .containsExactly("keyword", "keyword", "categoryId", "region",
+                        "offset", "pageSize");
+    }
+
+    @Test
+    void countFarmerDemandsUsesSameApprovalAndOptionalFilterConditionsWithoutLimit() {
+        Map<String, Object> noFilters = map("keyword", null, "categoryId", null, "region", null);
+        String unfiltered = normalize(boundSql("countFarmerDemands", noFilters));
+        assertThat(unfiltered).isEqualTo(
+                "select count(*) from purchase_demand where audit_status = 1");
+        assertThat(unfiltered).doesNotContain("limit").doesNotContain("${");
+
+        Map<String, Object> filters = map("keyword", "水果", "categoryId", 3L, "region", "湛江");
+        String filtered = normalize(boundSql("countFarmerDemands", filters));
+        assertThat(filtered).contains("where audit_status = 1 and (title like concat('%', ?, "
+                + "'%') or description like concat('%', ?, '%')) and category_id = ? "
+                + "and delivery_address like concat('%', ?, '%')")
+                .doesNotContain("limit").doesNotContain("${");
+        assertThat(parameterProperties("countFarmerDemands", filters))
+                .containsExactly("keyword", "keyword", "categoryId", "region");
+    }
+
+    @Test
+    void selectFarmerDemandDetailRequiresApprovalAndBindsOnlyId() {
+        Map<String, Object> params = singleParam("id", 9L);
+        String sql = normalize(boundSql("selectFarmerDemandDetail", params));
+
+        assertThat(sql).contains("from purchase_demand where id = ? and audit_status = 1 "
+                + "limit 1").doesNotContain("${");
+        assertThat(parameterProperties("selectFarmerDemandDetail", params))
+                .containsExactly("id");
+    }
+
+    @Test
     void updateDemandWritesOnlyEditableFieldsAndConditionallyResetsAudit() {
         PurchaseDemand demand = demand(9L, 5L);
         String sql = normalize(boundSql("updateDemand", demand));
@@ -193,27 +248,47 @@ class PurchaseDemandMapperXmlTest {
     }
 
     @Test
-    void deletePendingDemandIsOwnerScopedAndPendingOnly() {
+    void deleteOwnedDemandIsOwnerScopedAndAllowsAnyAuditStatus() {
         Map<String, Object> params = map("id", 9L, "buyerId", 5L);
-        String sql = normalize(boundSql("deletePendingDemand", params));
+        String sql = normalize(boundSql("deleteOwnedDemand", params));
 
         assertThat(sql).isEqualTo("delete from purchase_demand where id = ? "
-                + "and buyer_id = ? and audit_status = 0");
-        assertThat(parameterProperties("deletePendingDemand", params))
+                + "and buyer_id = ?");
+        assertThat(sql).doesNotContain("audit_status");
+        assertThat(parameterProperties("deleteOwnedDemand", params))
                 .containsExactly("id", "buyerId");
     }
 
     @Test
-    void auditDemandBoundStatusAndRemarkAndOnlyUpdatesPendingRows() {
+    void auditDemandBoundStatusRemarkAndApprovedUnreadFlag() {
         Map<String, Object> params = map("id", 9L, "auditStatus", 2,
-                "auditRemark", "信息不完整");
+                "auditRemark", "信息不完整", "buyerApprovedUnread", 0);
         String sql = normalize(boundSql("auditDemand", params));
 
         assertThat(sql).isEqualTo("update purchase_demand set audit_status = ?, "
-                + "audit_remark = ? where id = ? and audit_status = 0");
+                + "audit_remark = ?, buyer_approved_unread = ? where id = ? "
+                + "and audit_status = 0");
         assertThat(sql).doesNotContain("${");
         assertThat(parameterProperties("auditDemand", params))
-                .containsExactly("auditStatus", "auditRemark", "id");
+                .containsExactly("auditStatus", "auditRemark", "buyerApprovedUnread", "id");
+    }
+
+    @Test
+    void approvedUnreadCountAndReadMarkerAreScopedToBuyer() {
+        Map<String, Object> params = singleParam("buyerId", 5L);
+        String countSql = normalize(boundSql("countBuyerApprovedUnread", params));
+        String markSql = normalize(boundSql("markBuyerApprovedUnreadAsRead", params));
+
+        assertThat(countSql).isEqualTo("select count(*) from purchase_demand "
+                + "where buyer_id = ? and audit_status = 1 and buyer_approved_unread = 1");
+        assertThat(markSql).isEqualTo("update purchase_demand set buyer_approved_unread = 0 "
+                + "where buyer_id = ? and buyer_approved_unread = 1");
+        assertThat(countSql).doesNotContain("${");
+        assertThat(markSql).doesNotContain("${", "audit_status");
+        assertThat(parameterProperties("countBuyerApprovedUnread", params))
+                .containsExactly("buyerId");
+        assertThat(parameterProperties("markBuyerApprovedUnreadAsRead", params))
+                .containsExactly("buyerId");
     }
 
     @Test
@@ -236,12 +311,25 @@ class PurchaseDemandMapperXmlTest {
                 .doesNotContain("${");
         assertThat(normalize(boundSql("countAdminDemands", adminParams)))
                 .doesNotContain("${");
+        Map<String, Object> farmerParams = map("keyword", null, "categoryId", null,
+                "region", null, "offset", 0L, "pageSize", 10);
+        assertThat(normalize(boundSql("selectFarmerDemands", farmerParams)))
+                .doesNotContain("${");
+        assertThat(normalize(boundSql("countFarmerDemands", farmerParams)))
+                .doesNotContain("${");
+        assertThat(normalize(boundSql("selectFarmerDemandDetail",
+                singleParam("id", 9L)))).doesNotContain("${");
         assertThat(normalize(boundSql("updateDemand", demand))).doesNotContain("${");
-        assertThat(normalize(boundSql("deletePendingDemand",
+        assertThat(normalize(boundSql("deleteOwnedDemand",
                 map("id", 9L, "buyerId", 5L)))).doesNotContain("${");
         assertThat(normalize(boundSql("auditDemand",
-                map("id", 9L, "auditStatus", 1, "auditRemark", null))))
+                map("id", 9L, "auditStatus", 1, "auditRemark", null,
+                        "buyerApprovedUnread", 1))))
                 .doesNotContain("${");
+        assertThat(normalize(boundSql("countBuyerApprovedUnread",
+                singleParam("buyerId", 5L)))).doesNotContain("${");
+        assertThat(normalize(boundSql("markBuyerApprovedUnreadAsRead",
+                singleParam("buyerId", 5L)))).doesNotContain("${");
     }
 
     private static PurchaseDemand demand(Long id, Long buyerId) {

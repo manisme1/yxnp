@@ -131,6 +131,26 @@ class ChatMessageMapperXmlTest {
     }
 
     @Test
+    void historyReadsStoredProductSnapshotWithoutJoiningLiveSupply() throws Exception {
+        Document document = parse();
+        String xml = readResource();
+        String messages = statementText(document, "selectMessagesByConversation");
+
+        assertThat(xml)
+                .contains("supply_name")
+                .contains("supply_image_url")
+                .contains("supply_price")
+                .contains("supply_unit")
+                .contains("supply_origin")
+                .contains("supply_category_name")
+                .contains("supply_description");
+        assertThat(messages).doesNotContain("supply_info")
+                .doesNotContain("JOIN");
+        assertThat(statementText(document, "selectMessageById")).doesNotContain("supply_info")
+                .doesNotContain("JOIN");
+    }
+
+    @Test
     void userConversationListIsRestrictedToJoinedUserSessionsAndLatestMessage() throws Exception {
         Document document = parse();
         String list = statementText(document, "selectUserConversationSummaries");

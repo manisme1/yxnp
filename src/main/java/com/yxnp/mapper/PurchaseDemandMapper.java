@@ -34,10 +34,27 @@ public interface PurchaseDemandMapper {
     long countAdminDemands(@Param("auditStatus") Integer auditStatus,
                            @Param("categoryId") Long categoryId);
 
+    List<PurchaseDemand> selectFarmerDemands(@Param("keyword") String keyword,
+                                             @Param("categoryId") Long categoryId,
+                                             @Param("region") String region,
+                                             @Param("offset") long offset,
+                                             @Param("pageSize") int pageSize);
+
+    long countFarmerDemands(@Param("keyword") String keyword,
+                            @Param("categoryId") Long categoryId,
+                            @Param("region") String region);
+
+    PurchaseDemand selectFarmerDemandDetail(@Param("id") Long id);
+
     int updateDemand(PurchaseDemand demand);
 
-    int deletePendingDemand(@Param("id") Long id, @Param("buyerId") Long buyerId);
+    int deleteOwnedDemand(@Param("id") Long id, @Param("buyerId") Long buyerId);
 
     int auditDemand(@Param("id") Long id, @Param("auditStatus") Integer auditStatus,
-                    @Param("auditRemark") String auditRemark);
+                    @Param("auditRemark") String auditRemark,
+                    @Param("buyerApprovedUnread") Integer buyerApprovedUnread);
+
+    long countBuyerApprovedUnread(@Param("buyerId") Long buyerId);
+
+    int markBuyerApprovedUnreadAsRead(@Param("buyerId") Long buyerId);
 }

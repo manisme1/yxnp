@@ -29,6 +29,9 @@ import com.yxnp.controller.AuthController;
 import com.yxnp.controller.DatabaseTableCountController;
 import com.yxnp.dto.ChangePasswordRequest;
 import com.yxnp.dto.LoginRequest;
+import com.yxnp.dto.PasswordResetCodeRequest;
+import com.yxnp.dto.PasswordResetCodeResponse;
+import com.yxnp.dto.PasswordResetRequest;
 import com.yxnp.dto.RegisterRequest;
 import com.yxnp.dto.UpdateProfileRequest;
 import com.yxnp.entity.SysUser;
@@ -43,6 +46,7 @@ import com.yxnp.security.LoginUser;
 import com.yxnp.security.RequireRole;
 import com.yxnp.service.AuthService;
 import com.yxnp.service.DatabaseHealthService;
+import com.yxnp.service.PasswordResetService;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -87,7 +91,18 @@ class AuthSecurityFlowTest {
             "{\"oldPassword\":\"OldPass#2026\",\"newPassword\":\"NewPass#2026\","
                     + "\"confirmPassword\":\"NewPass#2026\"}";
 
+    private static final String PASSWORD_RESET_CODE_JSON =
+            "{\"username\":\"buyer01\",\"phone\":\"13800000004\"}";
+
+    private static final String PASSWORD_RESET_JSON =
+            "{\"username\":\"buyer01\",\"phone\":\"13800000004\","
+                    + "\"verificationCode\":\"123456\","
+                    + "\"newPassword\":\"NewPass#2026\","
+                    + "\"confirmPassword\":\"NewPass#2026\"}";
+
     private AuthService authService;
+
+    private PasswordResetService passwordResetService;
 
     private SysUserMapper sysUserMapper;
 
@@ -106,6 +121,7 @@ class AuthSecurityFlowTest {
     @BeforeEach
     void setUp() {
         authService = mock(AuthService.class);
+        passwordResetService = mock(PasswordResetService.class);
         sysUserMapper = mock(SysUserMapper.class);
         databaseHealthService = mock(DatabaseHealthService.class);
         csrfTokenManager = new CsrfTokenManager();
@@ -115,7 +131,8 @@ class AuthSecurityFlowTest {
         testController = new TestController();
 
         AuthController authController = new AuthController(
-                authService, csrfTokenManager, "JSESSIONID", "/", true, false, "Lax");
+                authService, passwordResetService, csrfTokenManager,
+                "JSESSIONID", "/", true, false, "Lax");
         DatabaseTableCountController databaseTableCountController =
                 new DatabaseTableCountController(databaseHealthService);
 
@@ -1044,6 +1061,178 @@ class AuthSecurityFlowTest {
         assertThat(newLoginSession.getAttribute(AuthSessionConstants.AUTH_USER_ID)).isEqualTo(4L);
     }
 
+    @Test
+    void passwordResetEndpointsRequireCsrfTokenBeforeService() throws Exception {
+        MockHttpSession codeSession = newCsrfSession();
+        mockMvc.perform(post("/api/auth/password-reset/code")
+                        .session(codeSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(PASSWORD_RESET_CODE_JSON))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+
+        MockHttpSession resetSession = newCsrfSession();
+        mockMvc.perform(post("/api/auth/password-reset")
+                        .session(resetSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(PASSWORD_RESET_JSON))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+
+        verifyNoInteractions(passwordResetService);
+        assertThat(codeSession.isInvalid()).isFalse();
+        assertThat(resetSession.isInvalid()).isFalse();
+        assertThat(codeSession.getAttribute(AuthSessionConstants.PASSWORD_RESET_TICKET)).isNull();
+        assertThat(resetSession.getAttribute(AuthSessionConstants.PASSWORD_RESET_TICKET)).isNull();
+    }
+
+    @Test
+    void passwordResetWhitelistIsExactAndPostOnly() throws Exception {
+        MockHttpSession session = newCsrfSession();
+        mockMvc.perform(post("/api/auth/password-reset/extra")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mockMvc.perform(post("/api/auth/password-reset/code/extra")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mockMvc.perform(get("/api/auth/password-reset/code").session(session))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+
+        verifyNoInteractions(passwordResetService);
+    }
+
+    @Test
+    void passwordResetCodeEndpointReturnsDemoCodeWithoutCachingForAnonymousSession()
+            throws Exception {
+        MockHttpSession session = newCsrfSession();
+        when(passwordResetService.issueCode(any(PasswordResetCodeRequest.class), eq(session)))
+                .thenReturn(new PasswordResetCodeResponse("000123", 300, 60));
+
+        MvcResult result = mockMvc.perform(post("/api/auth/password-reset/code")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(PASSWORD_RESET_CODE_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("演示验证码已生成，非真实短信"))
+                .andExpect(jsonPath("$.data.code").value("000123"))
+                .andExpect(jsonPath("$.data.expiresInSeconds").value(300))
+                .andExpect(jsonPath("$.data.resendAfterSeconds").value(60))
+                .andReturn();
+
+        assertThat(result.getResponse().getHeader("Cache-Control")).isEqualTo("no-store");
+        assertThat(session.isInvalid()).isFalse();
+        assertThat(session.getAttribute(AuthSessionConstants.AUTH_USER_ID)).isNull();
+        ArgumentCaptor<PasswordResetCodeRequest> captor =
+                ArgumentCaptor.forClass(PasswordResetCodeRequest.class);
+        verify(passwordResetService).issueCode(captor.capture(), eq(session));
+        assertThat(captor.getValue().getUsername()).isEqualTo("buyer01");
+        assertThat(captor.getValue().getPhone()).isEqualTo("13800000004");
+    }
+
+    @Test
+    void successfulPasswordResetInvalidatesSessionAndClearsConfiguredCookie() throws Exception {
+        MockHttpSession session = newCsrfSession();
+        session.setAttribute(AuthSessionConstants.PASSWORD_RESET_TICKET, "current-ticket");
+
+        MvcResult result = mockMvc.perform(post("/api/auth/password-reset")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, csrfOf(session))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(PASSWORD_RESET_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("密码重置成功，请重新登录"))
+                .andReturn();
+
+        assertThat(session.isInvalid()).isTrue();
+        assertThat(result.getResponse().getHeader("Set-Cookie")).isNotNull()
+                .contains("JSESSIONID=")
+                .contains("Max-Age=0")
+                .contains("Path=/")
+                .contains("HttpOnly")
+                .contains("SameSite=Lax")
+                .doesNotContain("Secure");
+        assertThat(result.getResponse().getHeader("Cache-Control")).isEqualTo("no-store");
+        assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .doesNotContain("NewPass#2026").doesNotContain("verificationCode");
+
+        ArgumentCaptor<PasswordResetRequest> captor =
+                ArgumentCaptor.forClass(PasswordResetRequest.class);
+        verify(passwordResetService).resetPassword(captor.capture(), eq(session));
+        assertThat(captor.getValue().getUsername()).isEqualTo("buyer01");
+        assertThat(captor.getValue().getPhone()).isEqualTo("13800000004");
+        assertThat(captor.getValue().getVerificationCode()).isEqualTo("123456");
+        assertThat(captor.getValue().getNewPassword()).isEqualTo("NewPass#2026");
+    }
+
+    @Test
+    void passwordResetValidationFailureKeepsSessionTicketAndCsrfToken() throws Exception {
+        MockHttpSession session = newCsrfSession();
+        String token = csrfOf(session);
+        session.setAttribute(AuthSessionConstants.PASSWORD_RESET_TICKET, "current-ticket");
+        doThrow(AuthException.invalidRequest("验证码错误或已过期，请重新获取"))
+                .when(passwordResetService).resetPassword(any(PasswordResetRequest.class), eq(session));
+
+        MvcResult result = mockMvc.perform(post("/api/auth/password-reset")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(PASSWORD_RESET_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+                .andReturn();
+
+        assertThat(session.isInvalid()).isFalse();
+        assertThat(session.getAttribute(AuthSessionConstants.PASSWORD_RESET_TICKET))
+                .isEqualTo("current-ticket");
+        assertThat(csrfOf(session)).isEqualTo(token);
+        assertThat(result.getResponse().getHeader("Set-Cookie")).isNull();
+        assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .doesNotContain("NewPass#2026").doesNotContain("current-ticket");
+    }
+
+    @Test
+    void passwordResetUnexpectedFailureDoesNotPretendSuccessOrDestroySession() throws Exception {
+        MockHttpSession session = newCsrfSession();
+        String token = csrfOf(session);
+        session.setAttribute(AuthSessionConstants.PASSWORD_RESET_TICKET, "current-ticket");
+        doThrow(new IllegalStateException("密码更新影响行数异常"))
+                .when(passwordResetService).resetPassword(any(PasswordResetRequest.class), eq(session));
+
+        MvcResult result = mockMvc.perform(post("/api/auth/password-reset")
+                        .session(session)
+                        .header(CsrfTokenManager.CSRF_HEADER, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(PASSWORD_RESET_JSON))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.success").value(false))
+                .andReturn();
+
+        assertThat(session.isInvalid()).isFalse();
+        assertThat(session.getAttribute(AuthSessionConstants.PASSWORD_RESET_TICKET))
+                .isEqualTo("current-ticket");
+        assertThat(csrfOf(session)).isEqualTo(token);
+        assertThat(result.getResponse().getHeader("Set-Cookie")).isNull();
+        assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .doesNotContain("密码更新影响行数异常")
+                .doesNotContain("NewPass#2026")
+                .doesNotContain("current-ticket");
+    }
+
     private MockHttpSession newCsrfSession() throws Exception {
         MvcResult result = mockMvc.perform(get("/api/auth/csrf"))
                 .andExpect(status().isOk())
@@ -1135,6 +1324,21 @@ class AuthSecurityFlowTest {
 
         @PostMapping("/api/auth/register/extra")
         public ApiResponse<String> registerExtra() {
+            return ApiResponse.ok("should-not-be-public");
+        }
+
+        @PostMapping("/api/auth/password-reset/extra")
+        public ApiResponse<String> passwordResetExtra() {
+            return ApiResponse.ok("should-not-be-public");
+        }
+
+        @PostMapping("/api/auth/password-reset/code/extra")
+        public ApiResponse<String> passwordResetCodeExtra() {
+            return ApiResponse.ok("should-not-be-public");
+        }
+
+        @GetMapping("/api/auth/password-reset/code")
+        public ApiResponse<String> passwordResetCodeGet() {
             return ApiResponse.ok("should-not-be-public");
         }
 

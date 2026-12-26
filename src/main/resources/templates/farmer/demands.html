@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>采购需求 - 粤乡农品</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+    <link rel="stylesheet" th:href="@{/css/buyer.css}" href="/css/buyer.css">
+    <link rel="stylesheet" th:href="@{/css/farmer.css}" href="/css/farmer.css">
+    <link rel="stylesheet" th:href="@{/css/portal-layout.css}" href="/css/portal-layout.css">
+</head>
+<body class="buyer-page farmer-page">
+<div class="portal-layout">
+    <aside th:replace="~{/fragments/farmer-layout :: sidebar('demands')}"></aside>
+    <div class="portal-main">
+        <header th:replace="~{/fragments/farmer-layout :: topbar('采购需求')}"></header>
+        <main class="buyer-shell portal-content">
+            <div class="buyer-page-heading">
+                <div>
+                    <p class="eyebrow">农户工作台</p>
+                    <h1>采购需求</h1>
+                    <p class="buyer-subtitle">查看已审核通过的采购需求，可按分类、地区和关键词筛选。</p>
+                </div>
+            </div>
+
+            <div id="page-message" class="form-message" role="status" aria-live="polite" hidden></div>
+
+            <section class="buyer-panel" aria-labelledby="demand-filter-title">
+                <h2 id="demand-filter-title">筛选采购需求</h2>
+                <form id="demand-filter-form" class="filter-form">
+                    <div class="form-field">
+                        <label for="demand-keyword">关键词</label>
+                        <input id="demand-keyword" name="keyword" type="text" maxlength="100"
+                               placeholder="搜索需求标题或说明">
+                    </div>
+                    <div class="form-field">
+                        <label for="demand-category-filter">农产品分类</label>
+                        <select id="demand-category-filter" name="categoryId">
+                            <option value="">全部类别</option>
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label for="demand-region">交付地区</label>
+                        <input id="demand-region" name="region" type="text" maxlength="255"
+                               placeholder="例如：湛江">
+                    </div>
+                    <div class="filter-actions">
+                        <button id="demand-filter-submit" class="btn btn-primary" type="submit">查询</button>
+                        <button id="demand-filter-reset" class="btn btn-secondary" type="button">重置</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="buyer-panel" aria-labelledby="demand-list-title">
+                <div class="section-heading">
+                    <h2 id="demand-list-title">需求列表</h2>
+                    <span id="demands-total" class="section-note">共 0 条</span>
+                </div>
+                <p id="demands-loading" class="loading-state">正在加载采购需求…</p>
+                <div id="demands-empty" class="empty-state" hidden>暂无已审核通过的采购需求。</div>
+                <div id="demand-list" class="demand-list farmer-demand-list"></div>
+                <div id="demands-pagination" class="pagination"></div>
+            </section>
+        </main>
+    </div>
+</div>
+<script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
+<script th:src="@{/js/buyer-common.js}" src="/js/buyer-common.js" defer></script>
+<script th:src="@{/js/farmer-demands.js}" src="/js/farmer-demands.js" defer></script>
+</body>
+</html>

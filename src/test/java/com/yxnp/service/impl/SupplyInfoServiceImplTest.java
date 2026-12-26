@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -30,8 +31,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
 /**
  * 供应信息管理服务纯单元测试：Mockito 模拟 Mapper，不连接 MySQL。
@@ -61,7 +64,7 @@ class SupplyInfoServiceImplTest {
     }
 
     @Test
-    void createSupplyStoresPendingOnShelfForSessionFarmerWithNormalizedFields() {
+    void createSupplyStoresPendingOffShelfForSessionFarmerWithNormalizedFields() {
         SupplyInfoCreateRequest request = validCreateRequest();
         request.setProductName("  雷州青椒  ");
         request.setDescription("  新鲜青椒  ");
@@ -75,7 +78,7 @@ class SupplyInfoServiceImplTest {
             supply.setId(100L);
             return 1;
         });
-        SupplyInfoResponse expected = response(100L, 0, 1);
+        SupplyInfoResponse expected = response(100L, 0, 0);
         when(supplyInfoMapper.selectResponseById(100L)).thenReturn(expected);
 
         SupplyInfoResponse actual = service.createSupply(2L, request);
@@ -95,7 +98,7 @@ class SupplyInfoServiceImplTest {
         assertThat(inserted.getImageUrl()).isNull();
         assertThat(inserted.getAuditStatus()).isEqualTo(0);
         assertThat(inserted.getAuditRemark()).isNull();
-        assertThat(inserted.getShelfStatus()).isEqualTo(1);
+        assertThat(inserted.getShelfStatus()).isEqualTo(0);
         assertThat(inserted.getStock()).isEqualByComparingTo("25.00");
         assertThat(inserted.getStock().scale()).isEqualTo(2);
     }
@@ -110,7 +113,7 @@ class SupplyInfoServiceImplTest {
             supply.setId(100L);
             return 1;
         });
-        SupplyInfoResponse expected = response(100L, 0, 1);
+        SupplyInfoResponse expected = response(100L, 0, 0);
         when(supplyInfoMapper.selectResponseById(100L)).thenReturn(expected);
 
         assertThat(service.createSupply(2L, request)).isSameAs(expected);
@@ -318,7 +321,7 @@ class SupplyInfoServiceImplTest {
         SupplyInfo existing = entity(7L, 2L, 1, 1);
         when(supplyInfoMapper.selectByIdForUpdate(7L)).thenReturn(existing);
         when(supplyInfoMapper.updateSupplyInfo(any(SupplyInfo.class))).thenReturn(1);
-        SupplyInfoResponse expected = response(7L, 0, 1);
+        SupplyInfoResponse expected = response(7L, 0, 0);
         when(supplyInfoMapper.selectResponseForFarmer(7L, 2L)).thenReturn(expected);
         SupplyInfoUpdateRequest request = validUpdateRequest();
 
@@ -333,7 +336,7 @@ class SupplyInfoServiceImplTest {
         assertThat(saved.getProductName()).isEqualTo("廉江红橙");
         assertThat(saved.getPrice()).isEqualByComparingTo("6.80");
         assertThat(saved.getAuditStatus()).isNull();
-        assertThat(saved.getShelfStatus()).isNull();
+        assertThat(saved.getShelfStatus()).isEqualTo(0);
         assertThat(saved.getImageUrl()).isEqualTo("/images/orange.jpg");
     }
 
@@ -370,6 +373,127 @@ class SupplyInfoServiceImplTest {
         assertThat(assertThrows(SupplyInfoBusinessException.class,
                 () -> service.updateSupply(2L, 7L, request)).getCode()).isEqualTo("INVALID_REQUEST");
         verify(supplyInfoMapper, never()).updateSupplyInfo(any(SupplyInfo.class));
+    }
+
+    @Test
+    void deleteSupplyLocksChecksReferencesAndDeletesOffShelfOwnedRecord() {
+        when(supplyInfoMapper.selectByIdForUpdate(7L)).thenReturn(entity(7L, 2L, 1, 0));
+        when(supplyInfoMapper.deleteSupplyById(7L, 2L)).thenReturn(1);
+
+        service.deleteSupply(2L, 7L);
+
+        InOrder order = inOrder(supplyInfoMapper);
+        order.verify(supplyInfoMapper).selectByIdForUpdate(7L);
+        order.verify(supplyInfoMapper).countOrderItemsBySupplyId(7L);
+        order.verify(supplyInfoMapper).countVirtualOrdersBySupplyId(7L);
+        order.verify(supplyInfoMapper).countConsultMessagesBySupplyId(7L);
+        order.verify(supplyInfoMapper).deleteSupplyById(7L, 2L);
+    }
+
+    @Test
+    void deleteSupplyRejectsOnShelfRecordBeforeCheckingReferences() {
+        when(supplyInfoMapper.selectByIdForUpdate(7L)).thenReturn(entity(7L, 2L, 1, 1));
+
+        SupplyInfoBusinessException ex = assertThrows(SupplyInfoBusinessException.class,
+                () -> service.deleteSupply(2L, 7L));
+
+        assertThat(ex.getCode()).isEqualTo(SupplyInfoBusinessException.CODE_SUPPLY_ON_SHELF);
+        assertThat(ex.getStatus().value()).isEqualTo(409);
+        assertThat(ex.getMessage()).contains("先下架");
+        verify(supplyInfoMapper, never()).deleteSupplyById(anyLong(), anyLong());
+        verify(supplyInfoMapper, never()).countOrderItemsBySupplyId(7L);
+        verify(supplyInfoMapper, never()).countVirtualOrdersBySupplyId(7L);
+        verify(supplyInfoMapper, never()).countConsultMessagesBySupplyId(7L);
+    }
+
+    @Test
+    void deleteSupplyAllowsOffShelfRecordWhoseOnlyReferenceIsChatProductCard() {
+        when(supplyInfoMapper.selectByIdForUpdate(7L)).thenReturn(entity(7L, 2L, 1, 0));
+        when(supplyInfoMapper.deleteSupplyById(7L, 2L)).thenReturn(1);
+
+        service.deleteSupply(2L, 7L);
+
+        verify(supplyInfoMapper).deleteSupplyById(7L, 2L);
+    }
+
+    @Test
+    void deleteSupplyRejectsOrderReferenceAndLeavesRecord() {
+        when(supplyInfoMapper.selectByIdForUpdate(7L)).thenReturn(entity(7L, 2L, 1, 0));
+        when(supplyInfoMapper.countOrderItemsBySupplyId(7L)).thenReturn(2L);
+
+        SupplyInfoBusinessException ex = assertThrows(SupplyInfoBusinessException.class,
+                () -> service.deleteSupply(2L, 7L));
+
+        assertThat(ex.getCode()).isEqualTo(SupplyInfoBusinessException.CODE_SUPPLY_IN_USE);
+        verify(supplyInfoMapper, never()).deleteSupplyById(anyLong(), anyLong());
+        verify(supplyInfoMapper, never()).countVirtualOrdersBySupplyId(7L);
+        verify(supplyInfoMapper, never()).countConsultMessagesBySupplyId(7L);
+    }
+
+    @Test
+    void deleteSupplyRejectsVirtualOrderReferenceAndLeavesRecord() {
+        when(supplyInfoMapper.selectByIdForUpdate(7L)).thenReturn(entity(7L, 2L, 1, 0));
+        when(supplyInfoMapper.countVirtualOrdersBySupplyId(7L)).thenReturn(1L);
+
+        SupplyInfoBusinessException ex = assertThrows(SupplyInfoBusinessException.class,
+                () -> service.deleteSupply(2L, 7L));
+
+        assertThat(ex.getCode()).isEqualTo(SupplyInfoBusinessException.CODE_SUPPLY_IN_USE);
+        verify(supplyInfoMapper, never()).deleteSupplyById(anyLong(), anyLong());
+        verify(supplyInfoMapper, never()).countConsultMessagesBySupplyId(7L);
+    }
+
+    @Test
+    void deleteSupplyRejectsLegacyConsultMessageReferenceAndLeavesRecord() {
+        when(supplyInfoMapper.selectByIdForUpdate(7L)).thenReturn(entity(7L, 2L, 1, 0));
+        when(supplyInfoMapper.countConsultMessagesBySupplyId(7L)).thenReturn(1L);
+
+        SupplyInfoBusinessException ex = assertThrows(SupplyInfoBusinessException.class,
+                () -> service.deleteSupply(2L, 7L));
+
+        assertThat(ex.getCode()).isEqualTo(SupplyInfoBusinessException.CODE_SUPPLY_IN_USE);
+        verify(supplyInfoMapper, never()).deleteSupplyById(anyLong(), anyLong());
+    }
+
+    @Test
+    void deleteSupplyRejectsOtherOwnerBeforeCheckingReferences() {
+        when(supplyInfoMapper.selectByIdForUpdate(7L)).thenReturn(entity(7L, 1L, 1, 1));
+
+        SupplyInfoBusinessException ex = assertThrows(SupplyInfoBusinessException.class,
+                () -> service.deleteSupply(2L, 7L));
+
+        assertThat(ex.getCode()).isEqualTo(SupplyInfoBusinessException.CODE_SUPPLY_ACCESS_DENIED);
+        verify(supplyInfoMapper, never()).countOrderItemsBySupplyId(anyLong());
+        verify(supplyInfoMapper, never()).countVirtualOrdersBySupplyId(anyLong());
+        verify(supplyInfoMapper, never()).countConsultMessagesBySupplyId(anyLong());
+        verify(supplyInfoMapper, never()).deleteSupplyById(anyLong(), anyLong());
+    }
+
+    @Test
+    void deleteSupplyRequiresValidOwnedExistingRecordAndActiveFarmer() {
+        assertThat(assertThrows(SupplyInfoBusinessException.class,
+                () -> service.deleteSupply(2L, 0L)).getCode()).isEqualTo("INVALID_REQUEST");
+        when(supplyInfoMapper.selectByIdForUpdate(99L)).thenReturn(null);
+        assertThat(assertThrows(SupplyInfoBusinessException.class,
+                () -> service.deleteSupply(2L, 99L)).getCode())
+                .isEqualTo(SupplyInfoBusinessException.CODE_SUPPLY_NOT_FOUND);
+        assertThat(assertThrows(SupplyInfoBusinessException.class,
+                () -> service.deleteSupply(4L, 7L)).getCode()).isEqualTo("FORBIDDEN_ROLE");
+        assertThat(assertThrows(SupplyInfoBusinessException.class,
+                () -> service.deleteSupply(3L, 7L)).getCode()).isEqualTo("ACCOUNT_DISABLED");
+        verify(supplyInfoMapper, never()).deleteSupplyById(anyLong(), anyLong());
+    }
+
+    @Test
+    void deleteSupplyMapsUnexpectedForeignKeyConflictToTheSameFriendlyError() {
+        when(supplyInfoMapper.selectByIdForUpdate(7L)).thenReturn(entity(7L, 2L, 1, 0));
+        when(supplyInfoMapper.deleteSupplyById(7L, 2L))
+                .thenThrow(new DataIntegrityViolationException("foreign key"));
+
+        SupplyInfoBusinessException ex = assertThrows(SupplyInfoBusinessException.class,
+                () -> service.deleteSupply(2L, 7L));
+
+        assertThat(ex.getCode()).isEqualTo(SupplyInfoBusinessException.CODE_SUPPLY_IN_USE);
     }
 
     @Test
@@ -506,10 +630,10 @@ class SupplyInfoServiceImplTest {
     }
 
     @Test
-    void adminApprovalOnlyChangesAuditStatusAndClearsRemark() {
+    void adminApprovalApprovesAndKeepsSupplyOffShelf() {
         when(supplyInfoMapper.selectByIdForUpdate(7L)).thenReturn(entity(7L, 2L, 0, 1));
         when(supplyInfoMapper.auditPendingSupply(7L, 1, null)).thenReturn(1);
-        SupplyInfoResponse expected = response(7L, 1, 1);
+        SupplyInfoResponse expected = response(7L, 1, 0);
         when(supplyInfoMapper.selectResponseById(7L)).thenReturn(expected);
         AuditSupplyRequest request = new AuditSupplyRequest();
         request.setAuditStatus(1);
@@ -520,10 +644,10 @@ class SupplyInfoServiceImplTest {
     }
 
     @Test
-    void adminRejectionStoresTrimmedRemarkAndMakesNewSuppliesPendingAgain() {
+    void adminRejectionStoresTrimmedRemarkAndKeepsSupplyOffShelf() {
         when(supplyInfoMapper.selectByIdForUpdate(7L)).thenReturn(entity(7L, 2L, 0, 1));
         when(supplyInfoMapper.auditPendingSupply(7L, 2, "缺少产地")).thenReturn(1);
-        SupplyInfoResponse expected = response(7L, 2, 1);
+        SupplyInfoResponse expected = response(7L, 2, 0);
         when(supplyInfoMapper.selectResponseById(7L)).thenReturn(expected);
         AuditSupplyRequest request = new AuditSupplyRequest();
         request.setAuditStatus(2);

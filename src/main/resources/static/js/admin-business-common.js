@@ -109,6 +109,9 @@
         formatInteger: formatInteger,
         appendCell: appendCell,
         createBadge: createBadge,
+        refreshBusinessBadges: api.refreshBusinessBadges,
+        refreshAdminSupplyBadge: api.refreshAdminSupplyBadge,
+        refreshAdminDemandBadge: api.refreshAdminDemandBadge,
         setButtonBusy: setButtonBusy
     };
 }());

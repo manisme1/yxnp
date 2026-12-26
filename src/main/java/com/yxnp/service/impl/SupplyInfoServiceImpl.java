@@ -17,6 +17,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Collections;
 import java.util.List;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,8 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
  * 供应信息管理服务实现。
  *
  * 农户身份始终由当前登录用户 ID 重新查库确认；农户查询和修改都带 farmer_id 条件。
- * 发布后为待审核、默认上架（SQL 默认值 1）；修改后重新进入待审核；审核只改变
- * audit_status/audit_remark，不改变 shelf_status。待审核状态下不能上架。
+ * 发布后为待审核、默认未上架；修改后重新进入待审核并下架；审核同时保持下架，
+ * 审核通过后由农户手动上架。库存修改不改变上下架状态。
  */
 @Service
 public class SupplyInfoServiceImpl implements SupplyInfoService {
@@ -91,7 +92,7 @@ public class SupplyInfoServiceImpl implements SupplyInfoService {
         input.setFarmerId(farmer.getId());
         input.setAuditStatus(AUDIT_PENDING);
         input.setAuditRemark(null);
-        input.setShelfStatus(SHELF_ON);
+        input.setShelfStatus(SHELF_OFF);
         if (supplyInfoMapper.insertSupplyInfo(input) != 1 || input.getId() == null) {
             throw new IllegalStateException("供应信息发布后未生成主键");
         }
@@ -100,6 +101,35 @@ public class SupplyInfoServiceImpl implements SupplyInfoService {
             throw new IllegalStateException("供应信息发布后回读失败");
         }
         return response;
+    }
+
+    @Override
+    @Transactional
+    public void deleteSupply(Long currentUserId, Long supplyId) {
+        SysUser farmer = requireActiveRole(currentUserId, ROLE_FARMER);
+        validateSupplyId(supplyId);
+        SupplyInfo locked = supplyInfoMapper.selectByIdForUpdate(supplyId);
+        if (locked == null) {
+            throw SupplyInfoBusinessException.supplyNotFound();
+        }
+        if (!farmer.getId().equals(locked.getFarmerId())) {
+            throw SupplyInfoBusinessException.accessDenied();
+        }
+        if (Integer.valueOf(SHELF_ON).equals(locked.getShelfStatus())) {
+            throw SupplyInfoBusinessException.supplyOnShelf();
+        }
+        if (supplyInfoMapper.countOrderItemsBySupplyId(supplyId) > 0L
+                || supplyInfoMapper.countVirtualOrdersBySupplyId(supplyId) > 0L
+                || supplyInfoMapper.countConsultMessagesBySupplyId(supplyId) > 0L) {
+            throw SupplyInfoBusinessException.supplyInUse();
+        }
+        try {
+            if (supplyInfoMapper.deleteSupplyById(supplyId, farmer.getId()) != 1) {
+                throw new IllegalStateException("供应信息删除失败");
+            }
+        } catch (DataIntegrityViolationException exception) {
+            throw SupplyInfoBusinessException.supplyInUse();
+        }
     }
 
     @Override
@@ -159,6 +189,7 @@ public class SupplyInfoServiceImpl implements SupplyInfoService {
 
         input.setId(supplyId);
         input.setFarmerId(farmer.getId());
+        input.setShelfStatus(SHELF_OFF);
         if (supplyInfoMapper.updateSupplyInfo(input) != 1) {
             throw new IllegalStateException("供应信息修改失败");
         }

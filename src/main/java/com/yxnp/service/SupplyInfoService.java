@@ -23,6 +23,8 @@ public interface SupplyInfoService {
     SupplyInfoResponse updateSupply(Long currentUserId, Long supplyId,
                                     SupplyInfoUpdateRequest request);
 
+    void deleteSupply(Long currentUserId, Long supplyId);
+
     SupplyInfoResponse updateShelfStatus(Long currentUserId, Long supplyId,
                                          UpdateShelfStatusRequest request);
 

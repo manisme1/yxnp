@@ -4,6 +4,9 @@ import com.yxnp.common.ApiResponse;
 import com.yxnp.dto.CsrfTokenResponse;
 import com.yxnp.dto.ChangePasswordRequest;
 import com.yxnp.dto.LoginRequest;
+import com.yxnp.dto.PasswordResetCodeRequest;
+import com.yxnp.dto.PasswordResetCodeResponse;
+import com.yxnp.dto.PasswordResetRequest;
 import com.yxnp.dto.RegisterRequest;
 import com.yxnp.dto.UpdateProfileRequest;
 import com.yxnp.dto.UserProfileResponse;
@@ -12,6 +15,7 @@ import com.yxnp.security.AuthSessionConstants;
 import com.yxnp.security.CsrfTokenManager;
 import com.yxnp.security.LoginUser;
 import com.yxnp.service.AuthService;
+import com.yxnp.service.PasswordResetService;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
@@ -37,6 +41,8 @@ public class AuthController {
 
     private final AuthService authService;
 
+    private final PasswordResetService passwordResetService;
+
     private final CsrfTokenManager csrfTokenManager;
 
     private final String cookieName;
@@ -50,6 +56,7 @@ public class AuthController {
     private final String cookieSameSite;
 
     public AuthController(AuthService authService,
+                          PasswordResetService passwordResetService,
                           CsrfTokenManager csrfTokenManager,
                           @Value("${server.servlet.session.cookie.name:JSESSIONID}") String cookieName,
                           @Value("${server.servlet.session.cookie.path:/}") String cookiePath,
@@ -57,6 +64,7 @@ public class AuthController {
                           @Value("${server.servlet.session.cookie.secure:false}") boolean cookieSecure,
                           @Value("${server.servlet.session.cookie.same-site:Lax}") String cookieSameSite) {
         this.authService = authService;
+        this.passwordResetService = passwordResetService;
         this.csrfTokenManager = csrfTokenManager;
         this.cookieName = cookieName == null || cookieName.trim().isEmpty() ? "JSESSIONID" : cookieName;
         this.cookiePath = cookiePath == null || cookiePath.trim().isEmpty() ? "/" : cookiePath;
@@ -165,6 +173,47 @@ public class AuthController {
     }
 
     /**
+     * 校验用户名和手机号，在当前匿名 Session 中生成演示验证码。
+     * 演示验证码直接返回给页面展示，不代表真实短信发送。
+     *
+     * @param request 用户名和手机号
+     * @param session 当前 HttpSession
+     * @param response 当前响应
+     * @return 演示验证码信息
+     */
+    @PostMapping("/password-reset/code")
+    public ApiResponse<PasswordResetCodeResponse> requestPasswordResetCode(
+            @RequestBody PasswordResetCodeRequest request,
+            HttpSession session,
+            HttpServletResponse response) {
+        preventCaching(response);
+        PasswordResetCodeResponse code = passwordResetService.issueCode(request, session);
+        return ApiResponse.ok("演示验证码已生成，非真实短信", code);
+    }
+
+    /**
+     * 使用当前 Session 中的验证码重置密码。
+     * 数据库更新成功后才使当前 Session 失效并清除 Cookie，要求用户重新登录。
+     *
+     * @param resetRequest 找回密码请求
+     * @param session 当前 HttpSession
+     * @param httpRequest 当前请求
+     * @param response 当前响应
+     * @return 统一成功响应
+     */
+    @PostMapping("/password-reset")
+    public ApiResponse<Void> resetPassword(
+            @RequestBody PasswordResetRequest resetRequest,
+            HttpSession session,
+            HttpServletRequest httpRequest,
+            HttpServletResponse response) {
+        preventCaching(response);
+        passwordResetService.resetPassword(resetRequest, session);
+        invalidateSessionAndClearCookie(httpRequest, response);
+        return ApiResponse.ok("密码重置成功，请重新登录", null);
+    }
+
+    /**
      * 退出登录：使当前 Session 失效，并按 Session Cookie 的实际配置清除 Cookie。
      *
      * @param request 当前请求
@@ -203,5 +252,14 @@ public class AuthController {
             cookieBuilder.sameSite(cookieSameSite.trim());
         }
         response.addHeader(HttpHeaders.SET_COOKIE, cookieBuilder.build().toString());
+    }
+
+    /**
+     * 演示验证码接口的响应不进入浏览器缓存。
+     *
+     * @param response 当前响应
+     */
+    private void preventCaching(HttpServletResponse response) {
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
     }
 }

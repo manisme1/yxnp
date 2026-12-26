@@ -22,6 +22,9 @@
             try {
                 await ui.requestJson(url, {method: 'POST'});
                 await loadOrders(state.page);
+                if (typeof ui.refreshOrderBadge === 'function') {
+                    await ui.refreshOrderBadge();
+                }
                 ui.showMessage(successText, 'success');
             } catch (error) {
                 ui.showError(error, '订单操作失败，请稍后重试。');

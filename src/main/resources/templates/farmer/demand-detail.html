@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>采购需求详情 - 粤乡农品</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+    <link rel="stylesheet" th:href="@{/css/buyer.css}" href="/css/buyer.css">
+    <link rel="stylesheet" th:href="@{/css/farmer.css}" href="/css/farmer.css">
+    <link rel="stylesheet" th:href="@{/css/portal-layout.css}" href="/css/portal-layout.css">
+</head>
+<body class="buyer-page farmer-page">
+<div class="portal-layout">
+    <aside th:replace="~{/fragments/farmer-layout :: sidebar('demands')}"></aside>
+    <div class="portal-main">
+        <header th:replace="~{/fragments/farmer-layout :: topbar('采购需求详情')}"></header>
+        <main class="buyer-shell portal-content">
+            <div class="buyer-page-heading">
+                <div>
+                    <p class="eyebrow">农户工作台</p>
+                    <h1>采购需求详情</h1>
+                    <p class="buyer-subtitle">查看采购数量、期望价格和交付要求，需要时可直接联系采购商。</p>
+                </div>
+                <a class="btn btn-secondary" th:href="@{/farmer/demands}" href="/farmer/demands">返回需求列表</a>
+            </div>
+
+            <div id="page-message" class="form-message" role="status" aria-live="polite" hidden></div>
+
+            <section class="buyer-panel" aria-labelledby="demand-detail-title">
+                <p id="demand-detail-loading" class="loading-state">正在加载采购需求…</p>
+                <div id="demand-detail-empty" class="empty-state" hidden>采购需求不存在或已不可查看。</div>
+                <div id="demand-detail-content" data-demand-id=""
+                     th:attr="data-demand-id=${demandId}" hidden>
+                    <div class="section-heading">
+                        <h2 id="demand-detail-title"></h2>
+                    </div>
+                    <dl class="detail-list detail-list-wide">
+                        <dt>农产品分类</dt>
+                        <dd id="demand-detail-category"></dd>
+                        <dt>采购数量</dt>
+                        <dd id="demand-detail-quantity"></dd>
+                        <dt>期望单价</dt>
+                        <dd id="demand-detail-expected-price"></dd>
+                        <dt>期望交付日期</dt>
+                        <dd id="demand-detail-deadline"></dd>
+                        <dt>交付地址</dt>
+                        <dd id="demand-detail-address"></dd>
+                        <dt>需求说明</dt>
+                        <dd id="demand-detail-description"></dd>
+                    </dl>
+                    <p id="demand-detail-times" class="demand-note"></p>
+                    <div class="form-actions">
+                        <button id="demand-contact-button" class="btn btn-primary" type="button" disabled>
+                            咨询采购商
+                        </button>
+                        <a class="btn btn-secondary" th:href="@{/farmer/demands}" href="/farmer/demands">
+                            返回需求列表
+                        </a>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+<script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
+<script th:src="@{/js/buyer-common.js}" src="/js/buyer-common.js" defer></script>
+<script th:src="@{/js/farmer-demand-detail.js}" src="/js/farmer-demand-detail.js" defer></script>
+</body>
+</html>

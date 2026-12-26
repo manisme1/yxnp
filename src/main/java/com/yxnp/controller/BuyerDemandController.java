@@ -5,6 +5,7 @@ import com.yxnp.dto.DemandCreateRequest;
 import com.yxnp.dto.DemandPageResponse;
 import com.yxnp.dto.DemandResponse;
 import com.yxnp.dto.DemandUpdateRequest;
+import com.yxnp.dto.BusinessUnreadCountResponse;
 import com.yxnp.security.AuthSessionConstants;
 import com.yxnp.security.LoginUser;
 import com.yxnp.security.RequireRole;
@@ -77,10 +78,25 @@ public class BuyerDemandController {
     }
 
     @DeleteMapping("/{demandId}")
-    public ResponseEntity<ApiResponse<Void>> withdrawDemand(
+    public ResponseEntity<ApiResponse<Void>> deleteDemand(
             @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,
             @PathVariable Long demandId) {
-        purchaseDemandService.withdrawDemand(loginUser.getUserId(), demandId);
-        return ResponseEntity.ok(ApiResponse.<Void>ok("采购需求撤回成功", null));
+        purchaseDemandService.deleteDemand(loginUser.getUserId(), demandId);
+        return ResponseEntity.ok(ApiResponse.<Void>ok("采购需求删除成功", null));
+    }
+
+    @GetMapping("/approved-unread-count")
+    public ResponseEntity<ApiResponse<BusinessUnreadCountResponse>> getApprovedUnreadCount(
+            @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser) {
+        long count = purchaseDemandService.getBuyerApprovedUnreadCount(loginUser.getUserId());
+        return ResponseEntity.ok(ApiResponse.ok("采购需求审核通过未读数量查询成功",
+                new BusinessUnreadCountResponse(count)));
+    }
+
+    @PostMapping("/approved-read")
+    public ResponseEntity<ApiResponse<Void>> markApprovedUnreadAsRead(
+            @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser) {
+        purchaseDemandService.markBuyerApprovedUnreadAsRead(loginUser.getUserId());
+        return ResponseEntity.ok(ApiResponse.<Void>ok("采购需求审核通过提示已读", null));
     }
 }

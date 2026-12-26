@@ -43,6 +43,15 @@ public interface SupplyInfoMapper {
 
     int updateSupplyInfo(SupplyInfo supplyInfo);
 
+    long countOrderItemsBySupplyId(@Param("supplyId") Long supplyId);
+
+    long countVirtualOrdersBySupplyId(@Param("supplyId") Long supplyId);
+
+    long countConsultMessagesBySupplyId(@Param("supplyId") Long supplyId);
+
+    int deleteSupplyById(@Param("supplyId") Long supplyId,
+                         @Param("farmerId") Long farmerId);
+
     int updateShelfStatusForFarmer(@Param("supplyId") Long supplyId,
                                    @Param("farmerId") Long farmerId,
                                    @Param("shelfStatus") Integer shelfStatus);

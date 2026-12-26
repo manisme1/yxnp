@@ -13,6 +13,7 @@ import com.yxnp.security.RequireRole;
 import com.yxnp.service.SupplyInfoService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -79,6 +80,15 @@ public class SupplyInfoController {
         SupplyInfoResponse result = supplyInfoService.updateSupply(
                 loginUser.getUserId(), supplyId, request);
         return ResponseEntity.ok(ApiResponse.ok("供应信息修改成功", result));
+    }
+
+    @DeleteMapping("/{supplyId}")
+    @RequireRole(1)
+    public ResponseEntity<ApiResponse<Void>> deleteSupply(
+            @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,
+            @PathVariable Long supplyId) {
+        supplyInfoService.deleteSupply(loginUser.getUserId(), supplyId);
+        return ResponseEntity.ok(ApiResponse.ok("供应信息删除成功", null));
     }
 
     @PatchMapping("/{supplyId}/shelf-status")

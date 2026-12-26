@@ -406,6 +406,18 @@ public class VirtualOrderServiceImpl implements VirtualOrderService {
         return result;
     }
 
+    @Override
+    public long getFarmerCompletedUnreadCount(Long currentUserId) {
+        SysUser farmer = requireActiveRole(currentUserId, ROLE_FARMER);
+        return virtualOrderMapper.countFarmerCompletedUnread(farmer.getId());
+    }
+
+    @Override
+    public void markFarmerCompletedUnreadAsRead(Long currentUserId) {
+        SysUser farmer = requireActiveRole(currentUserId, ROLE_FARMER);
+        virtualOrderMapper.markFarmerCompletedUnreadAsRead(farmer.getId());
+    }
+
     private SysUser requireActiveBuyer(Long currentUserId) {
         return requireActiveRole(currentUserId, ROLE_BUYER);
     }

@@ -34,7 +34,8 @@ class UnreadCountFrontendContractTest {
     void commonUnreadBadgeIsOptInAndFormatsHiddenNumberAndOverflow() {
         assertThat(COMMON_JS)
                 .contains("asyncfunctionrefreshUnreadCount()")
-                .contains("if(!document.querySelector('[data-unread-badge]')){returnnull;}")
+                .contains("functionhasUnreadBadge(){returnBoolean(document.querySelector('[data-unread-badge]'));}")
+                .contains("if(!hasUnreadBadge()){returnnull;}")
                 .contains("requestJson('/api/chat/unread-count')")
                 .contains("typeofcount!=='number'||!Number.isFinite(count)||count<0")
                 .contains("requestVersion!==unreadRequestVersion")
@@ -46,12 +47,122 @@ class UnreadCountFrontendContractTest {
                 .contains("badge.hidden=text===''")
                 .contains("refreshUnreadCount:refreshUnreadCount")
                 .contains("initializeUnreadBadge();")
-                .doesNotContain("innerHTML")
-                .doesNotContain("setInterval");
+                .doesNotContain("innerHTML");
+    }
 
+    @Test
+    void ordinaryPagesRequestOnceThenPollEveryTwentySeconds() {
+        String badgeInit = section(COMMON_JS,
+                "functioninitializeUnreadBadge(){", "window.Yxnp={");
+        assertThat(badgeInit)
+                .contains("if(unreadBadgeInitialized||!hasUnreadBadge()){return;}")
+                .contains("unreadBadgeInitialized=true;")
+                .contains("if(!hasChatComponent()){"
+                        + "document.addEventListener('visibilitychange',handleUnreadVisibilityChange);"
+                        + "startUnreadPolling();}")
+                .contains("refreshUnreadCount();");
+        String polling = section(COMMON_JS,
+                "functionstartUnreadPolling(){", "asyncfunctionrefreshUnreadCount(){");
+        assertThat(polling)
+                .contains("unreadPollTimer=window.setInterval(function(){"
+                        + "if(!document.hidden){refreshUnreadCount();refreshBusinessBadges();}"
+                        + "},UNREAD_POLL_INTERVAL_MS);");
+        assertThat(COMMON_JS).contains("varUNREAD_POLL_INTERVAL_MS=20000;");
+    }
+
+    @Test
+    void ordinaryPagesPauseWhenHiddenAndRefreshImmediatelyWhenVisible() {
+        String visibility = section(COMMON_JS,
+                "functionhandleUnreadVisibilityChange(){", "functioninitializeUnreadBadge(){");
+        assertThat(visibility)
+                .contains("if(document.hidden){stopUnreadPolling();return;}")
+                .contains("refreshUnreadCount();startUnreadPolling();");
         assertThat(COMMON_JS)
+                .contains("functionstopUnreadPolling(){if(unreadPollTimer!==null){"
+                        + "window.clearInterval(unreadPollTimer);unreadPollTimer=null;}}");
+    }
+
+    @Test
+    void unreadPollingRequiresABadgeAndDoesNotRunBesideChatPolling() {
+        String polling = section(COMMON_JS,
+                "functionstartUnreadPolling(){", "asyncfunctionrefreshUnreadCount(){");
+        assertThat(polling)
+                .contains("if(unreadPollTimer!==null||document.hidden||hasChatComponent()"
+                        + "||!hasUnreadBadge()){return;}")
+                .contains("if(!document.hidden){refreshUnreadCount();refreshBusinessBadges();}");
+        assertThat(COMMON_JS)
+                .contains("functionhasChatComponent(){"
+                        + "returnBoolean(document.getElementById('chat-app'));}")
+                .contains("functioninitializeUnreadBadge(){"
+                        + "if(unreadBadgeInitialized||!hasUnreadBadge()){return;}");
+    }
+
+    @Test
+    void unreadBadgeInitializationIsIdempotentAndKeepsOneTimer() {
+        assertThat(COMMON_JS)
+                .contains("varunreadPollTimer=null;")
+                .contains("varunreadBadgeInitialized=false;")
+                .contains("unreadBadgeInitialized=true;")
+                .contains("if(unreadPollTimer!==null||document.hidden||hasChatComponent()"
+                        + "||!hasUnreadBadge()){return;}")
+                .contains("window.clearInterval(unreadPollTimer);unreadPollTimer=null;");
+        assertThat(occurrences(COMMON_JS, "window.setInterval")).isEqualTo(1);
+        assertThat(occurrences(COMMON_JS, "setInterval")).isEqualTo(1);
+        assertThat(occurrences(COMMON_JS,
+                "document.addEventListener('visibilitychange',")).isEqualTo(1);
+    }
+
+    @Test
+    void failedUnreadRefreshHidesStaleBadgeWithoutClearingANewerRequest() {
+        String refresh = section(COMMON_JS,
+                "asyncfunctionrefreshUnreadCount(){", "functionhandleUnreadVisibilityChange(){");
+        assertThat(refresh)
+                .contains("if(typeofcount!=='number'||!Number.isFinite(count)||count<0"
+                        + "||requestVersion!==unreadRequestVersion){"
+                        + "if(requestVersion===unreadRequestVersion){applyUnreadBadgeCount(null);}"
+                        + "returnnull;}")
+                .contains("}catch(ignored){if(requestVersion===unreadRequestVersion){"
+                        + "applyUnreadBadgeCount(null);}returnnull;}");
+    }
+
+    @Test
+    void chatPollRefreshesUnreadCountOnceAndLeavesReadRefreshImmediate() {
+        String markRead = section(CHAT_JS,
+                "asyncfunctionmarkReadIfNeeded(conversationId,silent)",
+                "asyncfunctionloadMessages(options)");
+        assertThat(markRead)
+                .contains("awaitui.refreshUnreadCount();returntrue;")
+                .contains("returnfalse;");
+        String loadMessages = section(CHAT_JS,
+                "asyncfunctionloadMessages(options){", "asyncfunctionopenConversation(");
+        assertThat(loadMessages)
+                .contains("varunreadRefreshed=false;")
+                .contains("unreadRefreshed=awaitmarkReadIfNeeded(conversationId,options.silent===true);")
+                .contains("returnunreadRefreshed;");
+        String pollNow = section(CHAT_JS,
+                "asyncfunctionpollNow(){", "functionstartPolling(){");
+        assertThat(pollNow)
+                .contains("varunreadRefreshed=false;")
+                .contains("unreadRefreshed=awaitloadMessages({silent:true});")
+                .contains("if(!unreadRefreshed&&typeofui.refreshUnreadCount==='function'){"
+                        + "awaitui.refreshUnreadCount();}");
+        assertThat(occurrences(pollNow, "ui.refreshUnreadCount()")).isEqualTo(1);
+    }
+
+    @Test
+    void chatPageKeepsItsSinglePollingTimerAndVisibilityCleanup() {
+        assertThat(CHAT_JS)
+                .contains("POLL_INTERVAL_MS=20000")
+                .contains("state.pollTimer=window.setInterval(function(){pollNow();},POLL_INTERVAL_MS);")
+                .contains("window.clearInterval(state.pollTimer);state.pollTimer=null;")
                 .contains("document.addEventListener('visibilitychange',function(){"
-                        + "if(!document.hidden){refreshUnreadCount();}});refreshUnreadCount();");
+                        + "if(document.hidden){stopPolling();}else{pollNow();startPolling();}});")
+                .contains("window.addEventListener('pagehide',stopPolling);")
+                .contains("window.addEventListener('beforeunload',stopPolling);")
+                .doesNotContain("setInterval(ui.refreshUnreadCount")
+                .doesNotContain("setInterval(refreshUnreadCount");
+        assertThat(occurrences(CHAT_JS, "window.setInterval")).isEqualTo(1);
+        assertThat(occurrences(CHAT_JS, "setInterval")).isEqualTo(1);
     }
 
     @Test
@@ -128,6 +239,16 @@ class UnreadCountFrontendContractTest {
                 .contains(".chat-composer-form{align-items:stretch;}")
                 .contains(".chat-composer-footer{display:none;}")
                 .contains(".chat-send-button{min-width:64px;min-height:52px;}");
+    }
+
+    private static int occurrences(String source, String token) {
+        int count = 0;
+        int index = 0;
+        while ((index = source.indexOf(token, index)) >= 0) {
+            count++;
+            index += token.length();
+        }
+        return count;
     }
 
     private static String section(String source, String startMarker, String endMarker) {

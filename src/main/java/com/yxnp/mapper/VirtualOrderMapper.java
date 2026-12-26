@@ -75,4 +75,8 @@ public interface VirtualOrderMapper {
 
     int receiveShippedOrder(@Param("orderId") Long orderId, @Param("buyerId") Long buyerId,
                             @Param("receiveTime") LocalDateTime receiveTime);
+
+    long countFarmerCompletedUnread(@Param("farmerId") Long farmerId);
+
+    int markFarmerCompletedUnreadAsRead(@Param("farmerId") Long farmerId);
 }

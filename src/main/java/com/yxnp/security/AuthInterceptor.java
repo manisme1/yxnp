@@ -94,7 +94,10 @@ public class AuthInterceptor implements HandlerInterceptor {
         return ("GET".equals(method)
                 && ("/api/auth/csrf".equals(path) || "/api/db/counts".equals(path)))
                 || ("POST".equals(method)
-                && ("/api/auth/login".equals(path) || "/api/auth/register".equals(path)));
+                && ("/api/auth/login".equals(path)
+                || "/api/auth/register".equals(path)
+                || "/api/auth/password-reset/code".equals(path)
+                || "/api/auth/password-reset".equals(path)));
     }
 
     private Long readUserId(HttpSession session) {

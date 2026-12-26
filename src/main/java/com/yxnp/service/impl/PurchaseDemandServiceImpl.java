@@ -5,6 +5,7 @@ import com.yxnp.dto.DemandCreateRequest;
 import com.yxnp.dto.DemandPageResponse;
 import com.yxnp.dto.DemandResponse;
 import com.yxnp.dto.DemandUpdateRequest;
+import com.yxnp.dto.FarmerDemandResponse;
 import com.yxnp.entity.ProductCategory;
 import com.yxnp.entity.PurchaseDemand;
 import com.yxnp.exception.DemandBusinessException;
@@ -153,19 +154,26 @@ public class PurchaseDemandServiceImpl implements PurchaseDemandService {
 
     @Override
     @Transactional
-    public void withdrawDemand(Long buyerId, Long demandId) {
+    public void deleteDemand(Long buyerId, Long demandId) {
         validateBuyerId(buyerId);
         validateDemandId(demandId);
-        int deleted = purchaseDemandMapper.deletePendingDemand(demandId, buyerId);
+        int deleted = purchaseDemandMapper.deleteOwnedDemand(demandId, buyerId);
         if (deleted == 1) {
             return;
         }
-        PurchaseDemand latest = purchaseDemandMapper.selectDemandByIdAndBuyerId(
-                demandId, buyerId);
-        if (latest == null) {
-            throw DemandBusinessException.demandNotFound();
-        }
-        throw DemandBusinessException.withdrawNotAllowed();
+        throw DemandBusinessException.demandNotFound();
+    }
+
+    @Override
+    public long getBuyerApprovedUnreadCount(Long buyerId) {
+        validateBuyerId(buyerId);
+        return purchaseDemandMapper.countBuyerApprovedUnread(buyerId);
+    }
+
+    @Override
+    public void markBuyerApprovedUnreadAsRead(Long buyerId) {
+        validateBuyerId(buyerId);
+        purchaseDemandMapper.markBuyerApprovedUnreadAsRead(buyerId);
     }
 
     @Override
@@ -229,7 +237,8 @@ public class PurchaseDemandServiceImpl implements PurchaseDemandService {
         if (!Integer.valueOf(STATUS_PENDING).equals(existing.getAuditStatus())) {
             throw DemandBusinessException.demandAlreadyAudited();
         }
-        int updated = purchaseDemandMapper.auditDemand(demandId, auditStatus, auditRemark);
+        int updated = purchaseDemandMapper.auditDemand(demandId, auditStatus, auditRemark,
+                auditStatus.intValue() == STATUS_APPROVED ? 1 : 0);
         if (updated != 1) {
             PurchaseDemand latest = purchaseDemandMapper.selectDemandById(demandId);
             if (latest == null) {
@@ -242,6 +251,39 @@ public class PurchaseDemandServiceImpl implements PurchaseDemandService {
             throw DemandBusinessException.demandNotFound();
         }
         return DemandResponse.from(saved);
+    }
+
+    @Override
+    public DemandPageResponse<FarmerDemandResponse> getFarmerDemands(
+            String keyword, Long categoryId, String region, int page, int pageSize) {
+        validatePage(page, pageSize);
+        if (categoryId != null && categoryId.longValue() <= 0L) {
+            throw DemandBusinessException.invalidRequest("分类ID必须大于0");
+        }
+        String normalizedKeyword = normalizeOptional(keyword);
+        String normalizedRegion = normalizeOptional(region);
+        long total = purchaseDemandMapper.countFarmerDemands(
+                normalizedKeyword, categoryId, normalizedRegion);
+        if (total <= 0L) {
+            return emptyFarmerPage(page, pageSize, total);
+        }
+        long offset = (long) (page - 1) * pageSize;
+        if (offset >= total) {
+            return emptyFarmerPage(page, pageSize, total);
+        }
+        List<PurchaseDemand> demands = purchaseDemandMapper.selectFarmerDemands(
+                normalizedKeyword, categoryId, normalizedRegion, offset, pageSize);
+        return toFarmerPage(demands, total, page, pageSize);
+    }
+
+    @Override
+    public FarmerDemandResponse getFarmerDemandDetail(Long demandId) {
+        validateDemandId(demandId);
+        PurchaseDemand demand = purchaseDemandMapper.selectFarmerDemandDetail(demandId);
+        if (demand == null) {
+            throw DemandBusinessException.demandNotFound();
+        }
+        return FarmerDemandResponse.from(demand);
     }
 
     private void fillDemand(PurchaseDemand demand, Long categoryId, String title,
@@ -355,8 +397,8 @@ public class PurchaseDemandServiceImpl implements PurchaseDemandService {
         }
     }
 
-    private DemandPageResponse toPage(List<PurchaseDemand> demands, long total,
-                                      int page, int pageSize) {
+    private DemandPageResponse<DemandResponse> toPage(List<PurchaseDemand> demands, long total,
+                                                      int page, int pageSize) {
         List<DemandResponse> records = demands == null
                 ? Collections.<DemandResponse>emptyList()
                 : new ArrayList<DemandResponse>(demands.size());
@@ -365,11 +407,28 @@ public class PurchaseDemandServiceImpl implements PurchaseDemandService {
                 records.add(DemandResponse.from(demand));
             }
         }
-        return new DemandPageResponse(records, total, page, pageSize);
+        return new DemandPageResponse<DemandResponse>(records, total, page, pageSize);
     }
 
-    private DemandPageResponse emptyPage(int page, int pageSize, long total) {
-        return new DemandPageResponse(Collections.<DemandResponse>emptyList(), total,
+    private DemandPageResponse<DemandResponse> emptyPage(int page, int pageSize, long total) {
+        return new DemandPageResponse<DemandResponse>(Collections.<DemandResponse>emptyList(), total,
                 page, pageSize);
+    }
+
+    private DemandPageResponse<FarmerDemandResponse> toFarmerPage(
+            List<PurchaseDemand> demands, long total, int page, int pageSize) {
+        List<FarmerDemandResponse> records = new ArrayList<FarmerDemandResponse>();
+        if (demands != null) {
+            for (PurchaseDemand demand : demands) {
+                records.add(FarmerDemandResponse.from(demand));
+            }
+        }
+        return new DemandPageResponse<FarmerDemandResponse>(records, total, page, pageSize);
+    }
+
+    private DemandPageResponse<FarmerDemandResponse> emptyFarmerPage(
+            int page, int pageSize, long total) {
+        return new DemandPageResponse<FarmerDemandResponse>(
+                Collections.<FarmerDemandResponse>emptyList(), total, page, pageSize);
     }
 }

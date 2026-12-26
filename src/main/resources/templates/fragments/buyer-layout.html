@@ -25,13 +25,16 @@
            th:attr="aria-current=${activeNav == 'supplies'} ? 'page' : null">商品浏览</a>
         <a class="portal-nav-link" th:href="@{/buyer/cart}" href="/buyer/cart"
            th:classappend="${activeNav == 'cart'} ? ' is-active' : ''"
-           th:attr="aria-current=${activeNav == 'cart'} ? 'page' : null">购物车</a>
+           th:attr="aria-current=${activeNav == 'cart'} ? 'page' : null">购物车<span
+                class="portal-nav-badge" data-cart-badge hidden></span></a>
         <a class="portal-nav-link" th:href="@{/buyer/orders}" href="/buyer/orders"
            th:classappend="${activeNav == 'orders'} ? ' is-active' : ''"
-           th:attr="aria-current=${activeNav == 'orders'} ? 'page' : null">订单管理</a>
+           th:attr="aria-current=${activeNav == 'orders'} ? 'page' : null">订单管理<span
+            class="portal-nav-badge" data-order-badge="buyer" hidden></span></a>
         <a class="portal-nav-link" th:href="@{/buyer/demands}" href="/buyer/demands"
            th:classappend="${activeNav == 'demands'} ? ' is-active' : ''"
-           th:attr="aria-current=${activeNav == 'demands'} ? 'page' : null">采购需求</a>
+           th:attr="aria-current=${activeNav == 'demands'} ? 'page' : null">采购需求<span
+            class="portal-nav-badge" data-buyer-demand-badge hidden></span></a>
         <a class="portal-nav-link" th:href="@{/buyer/messages}" href="/buyer/messages"
            th:classappend="${activeNav == 'messages'} ? ' is-active' : ''"
            th:attr="aria-current=${activeNav == 'messages'} ? 'page' : null">咨询消息<span

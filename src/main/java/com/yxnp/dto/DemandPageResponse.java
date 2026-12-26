@@ -7,9 +7,9 @@ import java.util.List;
 /**
  * 采购需求分页查询响应。
  */
-public class DemandPageResponse {
+public class DemandPageResponse<T> {
 
-    private final List<DemandResponse> records;
+    private final List<T> records;
 
     private final long total;
 
@@ -19,11 +19,11 @@ public class DemandPageResponse {
 
     private final long totalPages;
 
-    public DemandPageResponse(List<DemandResponse> records, long total, int page, int pageSize) {
-        List<DemandResponse> safeRecords = records == null
-                ? Collections.<DemandResponse>emptyList() : records;
+    public DemandPageResponse(List<T> records, long total, int page, int pageSize) {
+        List<T> safeRecords = records == null
+                ? Collections.<T>emptyList() : records;
         this.records = Collections.unmodifiableList(
-                new ArrayList<DemandResponse>(safeRecords));
+                new ArrayList<T>(safeRecords));
         this.total = total;
         this.page = page;
         this.pageSize = pageSize;
@@ -31,7 +31,7 @@ public class DemandPageResponse {
                 : total / pageSize + (total % pageSize == 0L ? 0L : 1L);
     }
 
-    public List<DemandResponse> getRecords() {
+    public List<T> getRecords() {
         return records;
     }
 

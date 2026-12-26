@@ -55,10 +55,11 @@
             ui.clearMessage();
             ui.setButtonBusy(cartButton, true, '加入中…');
             try {
-                await ui.requestJson('/api/buyer/cart/items', {
+                var body = await ui.requestJson('/api/buyer/cart/items', {
                     method: 'POST',
                     body: {supplyInfoId: supply.id, quantity: 1}
                 });
+                ui.applyCartBadgeFromCart(body.data);
                 ui.showMessage('“' + supply.productName + '”已加入购物车。', 'success');
             } catch (error) {
                 ui.showError(error, '加入购物车失败，请稍后重试。');

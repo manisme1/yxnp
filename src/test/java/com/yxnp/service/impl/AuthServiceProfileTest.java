@@ -80,11 +80,17 @@ class AuthServiceProfileTest {
     }
 
     @Test
-    void rejectsOverlongPhoneOrEmailBeforeDatabaseAccess() {
-        AuthException phoneException = expectInvalid(
-                () -> authService.updateProfile(4L,
-                        new UpdateProfileRequest("张三", repeat('1', 21), null)));
-        assertThat(phoneException.getMessage()).contains("手机号");
+    void rejectsInvalidPhoneOrOverlongEmailBeforeDatabaseAccess() {
+        String[] invalidPhones = new String[]{
+                "1380000000", "138000000000", "12800000000", "1380000000a",
+                "138 0000 0000", "+8613800000000", repeat('1', 21)
+        };
+        for (String invalidPhone : invalidPhones) {
+            AuthException phoneException = expectInvalid(
+                    () -> authService.updateProfile(4L,
+                            new UpdateProfileRequest("张三", invalidPhone, null)));
+            assertThat(phoneException.getMessage()).contains("手机号格式不正确");
+        }
 
         AuthException emailException = expectInvalid(
                 () -> authService.updateProfile(4L,
@@ -162,9 +168,9 @@ class AuthServiceProfileTest {
     }
 
     @Test
-    void acceptsTrimmedFieldsAtTheirMaximumLengths() {
+    void acceptsTrimmedValidPhoneAndOtherFieldsAtTheirMaximumLengths() {
         String realName = repeat('名', 50);
-        String phone = repeat('1', 20);
+        String phone = "19912345678";
         String email = repeat('a', 88) + "@example.com";
         when(sysUserMapper.selectCurrentUserById(4L)).thenReturn(
                 user(4L, "buyer01", realName, 2, 1, phone, email));

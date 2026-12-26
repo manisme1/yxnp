@@ -1,5 +1,6 @@
 package com.yxnp.service.impl;
 
+import com.yxnp.common.MobilePhoneValidator;
 import com.yxnp.dto.LoginRequest;
 import com.yxnp.dto.RegisterRequest;
 import com.yxnp.dto.UpdateProfileRequest;
@@ -41,8 +42,6 @@ public class AuthServiceImpl implements AuthService {
     private static final int MAX_PASSWORD_LENGTH = 50;
 
     private static final int MAX_REAL_NAME_LENGTH = 50;
-
-    private static final int MAX_PHONE_LENGTH = 20;
 
     private static final int MAX_EMAIL_LENGTH = 100;
 
@@ -121,8 +120,8 @@ public class AuthServiceImpl implements AuthService {
         }
 
         String phone = normalizeOptional(updateProfileRequest.getPhone());
-        if (phone != null && phone.length() > MAX_PHONE_LENGTH) {
-            throw AuthException.invalidRequest("手机号长度不能超过 20 个字符");
+        if (!MobilePhoneValidator.isValid(phone)) {
+            throw AuthException.invalidRequest(MobilePhoneValidator.INVALID_MESSAGE);
         }
 
         String email = normalizeOptional(updateProfileRequest.getEmail());
@@ -245,8 +244,8 @@ public class AuthServiceImpl implements AuthService {
         if (phone != null && phone.isEmpty()) {
             phone = null;
         }
-        if (phone != null && phone.length() > MAX_PHONE_LENGTH) {
-            throw AuthException.invalidRequest("手机号长度不能超过 20 个字符");
+        if (!MobilePhoneValidator.isValid(phone)) {
+            throw AuthException.invalidRequest(MobilePhoneValidator.INVALID_MESSAGE);
         }
 
         String email = registerRequest.getEmail() == null

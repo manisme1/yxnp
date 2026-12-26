@@ -3,6 +3,16 @@
 
     var csrfToken = null;
 
+    var MOBILE_PHONE_PATTERN = /^1[3-9]\d{9}$/;
+
+    function isValidMobilePhone(value) {
+        if (value === null || value === undefined) {
+            return true;
+        }
+        var phone = String(value).trim();
+        return phone === '' || MOBILE_PHONE_PATTERN.test(phone);
+    }
+
     async function readJson(response) {
         try {
             return await response.json();
@@ -208,7 +218,10 @@
         csrfToken = null;
     }
 
+    var UNREAD_POLL_INTERVAL_MS = 20000;
     var unreadRequestVersion = 0;
+    var unreadPollTimer = null;
+    var unreadBadgeInitialized = false;
 
     function unreadBadgeText(value) {
         if (typeof value !== 'number' || !Number.isFinite(value)) {
@@ -229,8 +242,329 @@
         });
     }
 
+    function hasUnreadBadge() {
+        return Boolean(document.querySelector('[data-unread-badge]'));
+    }
+
+    var orderBadgeRequestVersion = 0;
+    var cartBadgeRequestVersion = 0;
+    var buyerDemandBadgeRequestVersion = 0;
+    var totalBadgeRequestVersions = {};
+
+    var ORDER_BADGE_CONFIG = {
+        farmer: {
+            statuses: [0, 2],
+            url: '/api/orders/farmer',
+            unreadUrl: '/api/orders/farmer/completed-unread-count'
+        },
+        buyer: {
+            statuses: [1, 3],
+            url: '/api/orders/my'
+        }
+    };
+
+    var BUSINESS_TOTAL_BADGES = {
+        'farmer-supply': {
+            selector: '[data-farmer-supply-badge]',
+            url: '/api/farmer/supplies?auditStatus=1&shelfStatus=0&page=1&pageSize=1'
+        },
+        'admin-supply': {
+            selector: '[data-admin-supply-badge]',
+            url: '/api/admin/supplies/pending?page=1&pageSize=1'
+        },
+        'admin-demand': {
+            selector: '[data-admin-demand-badge]',
+            url: '/api/admin/demands?auditStatus=0&page=1&pageSize=1'
+        }
+    };
+
+    function hasOrderBadge() {
+        return Boolean(document.querySelector('[data-order-badge]'));
+    }
+
+    function hasCartBadge() {
+        return Boolean(document.querySelector('[data-cart-badge]'));
+    }
+
+    function applyOrderBadgeCount(value) {
+        var text = unreadBadgeText(value);
+        Array.prototype.forEach.call(document.querySelectorAll('[data-order-badge]'), function (badge) {
+            badge.textContent = text;
+            badge.hidden = text === '';
+        });
+    }
+
+    function applyCartBadgeCount(value) {
+        var text = unreadBadgeText(value);
+        Array.prototype.forEach.call(document.querySelectorAll('[data-cart-badge]'), function (badge) {
+            badge.textContent = text;
+            badge.hidden = text === '';
+        });
+    }
+
+    function applyBuyerDemandBadgeCount(value) {
+        var text = unreadBadgeText(value);
+        Array.prototype.forEach.call(document.querySelectorAll('[data-buyer-demand-badge]'), function (badge) {
+            badge.textContent = text;
+            badge.hidden = text === '';
+        });
+    }
+
+    function totalBadgeValue(body) {
+        var total = body && body.data ? body.data.total : null;
+        if (typeof total !== 'number' || !Number.isInteger(total) || total < 0) {
+            return null;
+        }
+        return total;
+    }
+
+    function applyTotalBadgeCount(kind, value) {
+        var config = BUSINESS_TOTAL_BADGES[kind];
+        if (!config) {
+            return;
+        }
+        var text = unreadBadgeText(value);
+        Array.prototype.forEach.call(document.querySelectorAll(config.selector), function (badge) {
+            badge.textContent = text;
+            badge.hidden = text === '';
+        });
+    }
+
+    async function refreshTotalBadge(kind) {
+        var config = BUSINESS_TOTAL_BADGES[kind];
+        if (!config || !document.querySelector(config.selector)) {
+            return null;
+        }
+        var requestVersion = (totalBadgeRequestVersions[kind] || 0) + 1;
+        totalBadgeRequestVersions[kind] = requestVersion;
+        try {
+            var body = await requestJson(config.url);
+            var total = totalBadgeValue(body);
+            if (total === null || requestVersion !== totalBadgeRequestVersions[kind]) {
+                if (requestVersion === totalBadgeRequestVersions[kind]) {
+                    applyTotalBadgeCount(kind, null);
+                }
+                return null;
+            }
+            applyTotalBadgeCount(kind, total);
+            return total;
+        } catch (ignored) {
+            if (requestVersion === totalBadgeRequestVersions[kind]) {
+                applyTotalBadgeCount(kind, null);
+            }
+            return null;
+        }
+    }
+
+    function refreshFarmerSupplyBadge() {
+        return refreshTotalBadge('farmer-supply');
+    }
+
+    function refreshBuyerDemandBadge() {
+        if (!document.querySelector('[data-buyer-demand-badge]')) {
+            return null;
+        }
+        var requestVersion = ++buyerDemandBadgeRequestVersion;
+        return requestJson('/api/buyer/demands/approved-unread-count').then(function (body) {
+            var count = body && body.data ? body.data.unreadCount : null;
+            if (typeof count !== 'number' || !Number.isInteger(count) || count < 0
+                    || requestVersion !== buyerDemandBadgeRequestVersion) {
+                if (requestVersion === buyerDemandBadgeRequestVersion) {
+                    applyBuyerDemandBadgeCount(null);
+                }
+                return null;
+            }
+            applyBuyerDemandBadgeCount(count);
+            return count;
+        }).catch(function () {
+            if (requestVersion === buyerDemandBadgeRequestVersion) {
+                applyBuyerDemandBadgeCount(null);
+            }
+            return null;
+        });
+    }
+
+    function refreshAdminSupplyBadge() {
+        return refreshTotalBadge('admin-supply');
+    }
+
+    function refreshAdminDemandBadge() {
+        return refreshTotalBadge('admin-demand');
+    }
+
+    function applyOrderBadgeFromPage(body) {
+        var total = body && body.data ? body.data.total : null;
+        if (typeof total !== 'number' || !Number.isInteger(total) || total < 0) {
+            applyOrderBadgeCount(null);
+            return null;
+        }
+        applyOrderBadgeCount(total);
+        return total;
+    }
+
+    function cartBadgeCount(cart) {
+        if (!cart || !Array.isArray(cart.items)) {
+            return null;
+        }
+        var total = 0;
+        for (var index = 0; index < cart.items.length; index++) {
+            var item = cart.items[index];
+            var quantity = item ? item.quantity : null;
+            if (typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 0) {
+                return null;
+            }
+            total += quantity;
+        }
+        return total;
+    }
+
+    function applyCartBadgeFromCart(cart) {
+        var total = cartBadgeCount(cart);
+        applyCartBadgeCount(total);
+        return total;
+    }
+
+    async function refreshOrderBadge() {
+        var badge = document.querySelector('[data-order-badge]');
+        if (!badge) {
+            return null;
+        }
+        var config = ORDER_BADGE_CONFIG[badge.getAttribute('data-order-badge')];
+        if (!config) {
+            applyOrderBadgeCount(null);
+            return null;
+        }
+        var requestVersion = ++orderBadgeRequestVersion;
+        try {
+            var requests = config.statuses.map(async function (status) {
+                var body = await requestJson(config.url + '?status=' + status
+                        + '&page=1&pageSize=1');
+                var total = totalBadgeValue(body);
+                if (total === null) {
+                    throw new Error('订单数量格式无效');
+                }
+                return total;
+            });
+            if (config.unreadUrl) {
+                requests.push(requestJson(config.unreadUrl).then(function (body) {
+                    var count = body && body.data ? body.data.unreadCount : null;
+                    if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) {
+                        throw new Error('订单未读数量格式无效');
+                    }
+                    return count;
+                }));
+            }
+            var totals = await Promise.all(requests);
+            if (requestVersion !== orderBadgeRequestVersion) {
+                return null;
+            }
+            var total = 0;
+            for (var index = 0; index < totals.length; index++) {
+                total += totals[index];
+            }
+            applyOrderBadgeCount(total);
+            return total;
+        } catch (ignored) {
+            if (requestVersion === orderBadgeRequestVersion) {
+                applyOrderBadgeCount(null);
+            }
+            return null;
+        }
+    }
+
+    async function refreshCartBadge() {
+        if (!hasCartBadge()) {
+            return null;
+        }
+        var requestVersion = ++cartBadgeRequestVersion;
+        try {
+            var body = await requestJson('/api/buyer/cart');
+            var count = cartBadgeCount(body ? body.data : null);
+            if (requestVersion !== cartBadgeRequestVersion) {
+                return null;
+            }
+            if (count === null) {
+                applyCartBadgeCount(null);
+                return null;
+            }
+            applyCartBadgeCount(count);
+            return count;
+        } catch (ignored) {
+            if (requestVersion === cartBadgeRequestVersion) {
+                applyCartBadgeCount(null);
+            }
+            return null;
+        }
+    }
+
+    function refreshBusinessBadges() {
+        var requests = [];
+        if (hasOrderBadge()) {
+            requests.push(refreshOrderBadge());
+        }
+        if (hasCartBadge()) {
+            requests.push(refreshCartBadge());
+        }
+        if (document.querySelector('[data-buyer-demand-badge]')) {
+            requests.push(refreshBuyerDemandBadge());
+        }
+        Object.keys(BUSINESS_TOTAL_BADGES).forEach(function (kind) {
+            if (document.querySelector(BUSINESS_TOTAL_BADGES[kind].selector)) {
+                requests.push(refreshTotalBadge(kind));
+            }
+        });
+        return Promise.all(requests);
+    }
+
+    async function markFarmerCompletedOrdersRead() {
+        if (!document.querySelector('[data-order-badge="farmer"]')) {
+            return null;
+        }
+        try {
+            await requestJson('/api/orders/farmer/completed-read', {method: 'POST'});
+            return await refreshOrderBadge();
+        } catch (ignored) {
+            return null;
+        }
+    }
+
+    async function markBuyerDemandApprovedRead() {
+        if (!document.querySelector('[data-buyer-demand-badge]')) {
+            return null;
+        }
+        try {
+            await requestJson('/api/buyer/demands/approved-read', {method: 'POST'});
+            return await refreshBuyerDemandBadge();
+        } catch (ignored) {
+            return null;
+        }
+    }
+
+    function hasChatComponent() {
+        return Boolean(document.getElementById('chat-app'));
+    }
+
+    function stopUnreadPolling() {
+        if (unreadPollTimer !== null) {
+            window.clearInterval(unreadPollTimer);
+            unreadPollTimer = null;
+        }
+    }
+
+    function startUnreadPolling() {
+        if (unreadPollTimer !== null || document.hidden || hasChatComponent() || !hasUnreadBadge()) {
+            return;
+        }
+        unreadPollTimer = window.setInterval(function () {
+            if (!document.hidden) {
+                refreshUnreadCount();
+                refreshBusinessBadges();
+            }
+        }, UNREAD_POLL_INTERVAL_MS);
+    }
+
     async function refreshUnreadCount() {
-        if (!document.querySelector('[data-unread-badge]')) {
+        if (!hasUnreadBadge()) {
             return null;
         }
         var requestVersion = ++unreadRequestVersion;
@@ -239,24 +573,40 @@
             var count = body && body.data ? body.data.unreadCount : null;
             if (typeof count !== 'number' || !Number.isFinite(count) || count < 0
                     || requestVersion !== unreadRequestVersion) {
+                if (requestVersion === unreadRequestVersion) {
+                    applyUnreadBadgeCount(null);
+                }
                 return null;
             }
             applyUnreadBadgeCount(count);
             return count;
         } catch (ignored) {
+            if (requestVersion === unreadRequestVersion) {
+                applyUnreadBadgeCount(null);
+            }
             return null;
         }
     }
 
-    function initializeUnreadBadge() {
-        if (!document.querySelector('[data-unread-badge]')) {
+    function handleUnreadVisibilityChange() {
+        if (document.hidden) {
+            stopUnreadPolling();
             return;
         }
-        document.addEventListener('visibilitychange', function () {
-            if (!document.hidden) {
-                refreshUnreadCount();
-            }
-        });
+        refreshUnreadCount();
+        startUnreadPolling();
+        refreshBusinessBadges();
+    }
+
+    function initializeUnreadBadge() {
+        if (unreadBadgeInitialized || !hasUnreadBadge()) {
+            return;
+        }
+        unreadBadgeInitialized = true;
+        if (!hasChatComponent()) {
+            document.addEventListener('visibilitychange', handleUnreadVisibilityChange);
+            startUnreadPolling();
+        }
         refreshUnreadCount();
     }
 
@@ -271,13 +621,26 @@
         loadCurrentUser: loadCurrentUser,
         updateAuthArea: updateAuthArea,
         clearAuthState: clearAuthState,
-        refreshUnreadCount: refreshUnreadCount
+        isValidMobilePhone: isValidMobilePhone,
+        refreshUnreadCount: refreshUnreadCount,
+        refreshOrderBadge: refreshOrderBadge,
+        refreshCartBadge: refreshCartBadge,
+        refreshFarmerSupplyBadge: refreshFarmerSupplyBadge,
+        refreshBuyerDemandBadge: refreshBuyerDemandBadge,
+        refreshAdminSupplyBadge: refreshAdminSupplyBadge,
+        refreshAdminDemandBadge: refreshAdminDemandBadge,
+        refreshBusinessBadges: refreshBusinessBadges,
+        markFarmerCompletedOrdersRead: markFarmerCompletedOrdersRead,
+        markBuyerDemandApprovedRead: markBuyerDemandApprovedRead,
+        applyOrderBadgeFromPage: applyOrderBadgeFromPage,
+        applyCartBadgeFromCart: applyCartBadgeFromCart
     };
 
     function initialize() {
         bindLogoutButtons();
         initializeAuthArea();
         initializeUnreadBadge();
+        refreshBusinessBadges();
     }
 
     if (document.readyState === 'loading') {

@@ -31,10 +31,12 @@
            th:attr="aria-current=${activeNav == 'categories'} ? 'page' : null">分类管理</a>
         <a class="admin-nav-link" th:href="@{/admin/supplies}" href="/admin/supplies"
            th:classappend="${activeNav == 'supplies'} ? ' is-active' : ''"
-           th:attr="aria-current=${activeNav == 'supplies'} ? 'page' : null">供应审核</a>
+           th:attr="aria-current=${activeNav == 'supplies'} ? 'page' : null">供应审核<span
+            class="portal-nav-badge" data-admin-supply-badge hidden></span></a>
         <a class="admin-nav-link" th:href="@{/admin/demands}" href="/admin/demands"
            th:classappend="${activeNav == 'demands'} ? ' is-active' : ''"
-           th:attr="aria-current=${activeNav == 'demands'} ? 'page' : null">需求管理</a>
+           th:attr="aria-current=${activeNav == 'demands'} ? 'page' : null">需求管理<span
+            class="portal-nav-badge" data-admin-demand-badge hidden></span></a>
         <a class="admin-nav-link" th:href="@{/admin/messages}" href="/admin/messages"
            th:classappend="${activeNav == 'messages'} ? ' is-active' : ''"
             th:attr="aria-current=${activeNav == 'messages'} ? 'page' : null">客服消息<span

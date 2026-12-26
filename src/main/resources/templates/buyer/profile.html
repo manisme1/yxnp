@@ -49,8 +49,12 @@
                 <input id="profile-real-name" name="realName" type="text" maxlength="50" required>
             </div>
             <div class="form-field">
-                <label for="profile-phone">手机号</label>
-                <input id="profile-phone" name="phone" type="tel" maxlength="20">
+                <label for="profile-phone">手机号 <span class="optional">选填</span></label>
+                <input id="profile-phone" name="phone" type="tel" maxlength="11"
+                       inputmode="numeric" autocomplete="tel"
+                       placeholder="11 位中国大陆手机号"
+                       aria-describedby="profile-phone-hint">
+                <small id="profile-phone-hint" class="optional">选填，填写时须为 11 位中国大陆手机号。</small>
             </div>
             <div class="form-field form-field-full">
                 <label for="profile-email">邮箱</label>

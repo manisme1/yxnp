@@ -23,6 +23,17 @@ public class FarmerPageController {
         return "farmer/supplies";
     }
 
+    @GetMapping("/farmer/demands")
+    public String demands() {
+        return "farmer/demands";
+    }
+
+    @GetMapping("/farmer/demands/{demandId}")
+    public String demandDetail(@PathVariable Long demandId, Model model) {
+        model.addAttribute("demandId", demandId);
+        return "farmer/demand-detail";
+    }
+
     @GetMapping("/farmer/supplies/new")
     public String createSupply() {
         return "farmer/supply-form";

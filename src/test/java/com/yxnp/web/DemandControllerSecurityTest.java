@@ -141,7 +141,7 @@ class DemandControllerSecurityTest {
     }
 
     @Test
-    void buyerUpdatesAndWithdrawsOwnDemandUsingPathAndLoginUser() throws Exception {
+    void buyerUpdatesAndDeletesOwnDemandUsingPathAndLoginUser() throws Exception {
         when(purchaseDemandService.updateDemand(eq(4L), eq(8L),
                 any(DemandUpdateRequest.class))).thenReturn(response(8L, 4L, 0));
         MockHttpSession session = sessionWithCsrf(4L);
@@ -162,9 +162,26 @@ class DemandControllerSecurityTest {
         mockMvc.perform(withCsrf(delete(BUYER_URL + "/8"), session, ""))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.message").value("采购需求撤回成功"))
+                .andExpect(jsonPath("$.message").value("采购需求删除成功"))
                 .andExpect(jsonPath("$.data").doesNotExist());
-        verify(purchaseDemandService).withdrawDemand(4L, 8L);
+        verify(purchaseDemandService).deleteDemand(4L, 8L);
+    }
+
+    @Test
+    void buyerReadsAndClearsApprovedDemandNotificationUsingLoginUser() throws Exception {
+        when(purchaseDemandService.getBuyerApprovedUnreadCount(4L)).thenReturn(3L);
+        MockHttpSession session = sessionWithCsrf(4L);
+
+        mockMvc.perform(get(BUYER_URL + "/approved-unread-count").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("采购需求审核通过未读数量查询成功"))
+                .andExpect(jsonPath("$.data.unreadCount").value(3));
+        mockMvc.perform(withCsrf(post(BUYER_URL + "/approved-read"), session, ""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("采购需求审核通过提示已读"))
+                .andExpect(jsonPath("$.data").doesNotExist());
+        verify(purchaseDemandService).getBuyerApprovedUnreadCount(4L);
+        verify(purchaseDemandService).markBuyerApprovedUnreadAsRead(4L);
     }
 
     @Test
@@ -227,6 +244,13 @@ class DemandControllerSecurityTest {
         mockMvc.perform(withCsrf(delete(BUYER_URL + "/8"), sessionWithCsrf(null), ""))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mockMvc.perform(get(BUYER_URL + "/approved-unread-count"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mockMvc.perform(withCsrf(post(BUYER_URL + "/approved-read"),
+                        sessionWithCsrf(null), ""))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
         mockMvc.perform(withCsrf(patch(ADMIN_URL + "/8/audit"),
                         sessionWithCsrf(null), "{}"))
                 .andExpect(status().isUnauthorized())
@@ -243,6 +267,8 @@ class DemandControllerSecurityTest {
         expectForbidden(get(BUYER_URL + "/8").session(session));
         expectForbidden(withCsrf(put(BUYER_URL + "/8"), session, "{}"));
         expectForbidden(withCsrf(delete(BUYER_URL + "/8"), session, ""));
+        expectForbidden(get(BUYER_URL + "/approved-unread-count").session(session));
+        expectForbidden(withCsrf(post(BUYER_URL + "/approved-read"), session, ""));
         expectForbidden(get(ADMIN_URL).session(session));
         expectForbidden(get(ADMIN_URL + "/8").session(session));
         expectForbidden(withCsrf(patch(ADMIN_URL + "/8/audit"), session, "{}"));
@@ -263,6 +289,8 @@ class DemandControllerSecurityTest {
         expectForbidden(get(BUYER_URL + "/8").session(admin));
         expectForbidden(withCsrf(put(BUYER_URL + "/8"), admin, "{}"));
         expectForbidden(withCsrf(delete(BUYER_URL + "/8"), admin, ""));
+        expectForbidden(get(BUYER_URL + "/approved-unread-count").session(admin));
+        expectForbidden(withCsrf(post(BUYER_URL + "/approved-read"), admin, ""));
 
         verifyNoInteractions(purchaseDemandService);
     }
@@ -275,6 +303,7 @@ class DemandControllerSecurityTest {
         expectCsrfInvalid(put(BUYER_URL + "/8").session(buyerMissing)
                 .contentType(MediaType.APPLICATION_JSON).content("{}"));
         expectCsrfInvalid(delete(BUYER_URL + "/8").session(buyerMissing));
+        expectCsrfInvalid(post(BUYER_URL + "/approved-read").session(buyerMissing));
         MockHttpSession adminMissing = sessionWithUser(1L);
         expectCsrfInvalid(patch(ADMIN_URL + "/8/audit").session(adminMissing)
                 .contentType(MediaType.APPLICATION_JSON).content("{}"));
@@ -287,6 +316,8 @@ class DemandControllerSecurityTest {
                 .header(CsrfTokenManager.CSRF_HEADER, "wrong-token")
                 .contentType(MediaType.APPLICATION_JSON).content("{}"));
         expectCsrfInvalid(delete(BUYER_URL + "/8").session(buyerWrong)
+                .header(CsrfTokenManager.CSRF_HEADER, "wrong-token"));
+        expectCsrfInvalid(post(BUYER_URL + "/approved-read").session(buyerWrong)
                 .header(CsrfTokenManager.CSRF_HEADER, "wrong-token"));
         MockHttpSession adminWrong = sessionWithCsrf(1L);
         expectCsrfInvalid(patch(ADMIN_URL + "/8/audit").session(adminWrong)

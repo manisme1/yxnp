@@ -247,7 +247,7 @@ class PurchaseDemandServiceImplTest {
         when(purchaseDemandMapper.selectBuyerDemands(5L, 0, 10L, 10))
                 .thenReturn(Collections.singletonList(first));
 
-        DemandPageResponse result = service.getBuyerDemands(5L, 0, 2, 10);
+        DemandPageResponse<DemandResponse> result = service.getBuyerDemands(5L, 0, 2, 10);
 
         assertThat(result.getPage()).isEqualTo(2);
         assertThat(result.getPageSize()).isEqualTo(10);
@@ -262,7 +262,7 @@ class PurchaseDemandServiceImplTest {
     void buyerListReturnsEmptyPageWithoutSelectWhenTotalIsZero() {
         when(purchaseDemandMapper.countBuyerDemands(5L, null)).thenReturn(0L);
 
-        DemandPageResponse empty = service.getBuyerDemands(5L, null, 1, 10);
+        DemandPageResponse<DemandResponse> empty = service.getBuyerDemands(5L, null, 1, 10);
         assertThat(empty.getTotal()).isEqualTo(0L);
         assertThat(empty.getTotalPages()).isEqualTo(0L);
         assertThat(empty.getRecords()).isEmpty();
@@ -273,7 +273,7 @@ class PurchaseDemandServiceImplTest {
     @Test
     void buyerListReturnsEmptyPageWithoutSelectWhenPageIsBeyondEnd() {
         when(purchaseDemandMapper.countBuyerDemands(5L, null)).thenReturn(5L);
-        DemandPageResponse beyond = service.getBuyerDemands(5L, null, 2, 10);
+        DemandPageResponse<DemandResponse> beyond = service.getBuyerDemands(5L, null, 2, 10);
         assertThat(beyond.getRecords()).isEmpty();
         assertThat(beyond.getTotal()).isEqualTo(5L);
         verify(purchaseDemandMapper, never())
@@ -400,30 +400,22 @@ class PurchaseDemandServiceImplTest {
     }
 
     @Test
-    void withdrawDemandDeletesOnlyOwnPendingDemand() {
-        when(purchaseDemandMapper.deletePendingDemand(9L, 5L)).thenReturn(1);
+    void deleteDemandDeletesOwnedDemandRegardlessOfAuditStatus() {
+        when(purchaseDemandMapper.deleteOwnedDemand(9L, 5L)).thenReturn(1);
 
-        assertDoesNotThrow(() -> service.withdrawDemand(5L, 9L));
+        assertDoesNotThrow(() -> service.deleteDemand(5L, 9L));
 
-        verify(purchaseDemandMapper).deletePendingDemand(9L, 5L);
+        verify(purchaseDemandMapper).deleteOwnedDemand(9L, 5L);
         verify(purchaseDemandMapper, never()).selectDemandByIdAndBuyerId(9L, 5L);
     }
 
     @Test
-    void withdrawDemandRejectsMissingOrAuditedDemand() {
-        when(purchaseDemandMapper.deletePendingDemand(9L, 5L)).thenReturn(0);
-        when(purchaseDemandMapper.selectDemandByIdAndBuyerId(9L, 5L)).thenReturn(null);
+    void deleteDemandReportsNotFoundWhenNoOwnedDemandWasDeleted() {
+        when(purchaseDemandMapper.deleteOwnedDemand(9L, 5L)).thenReturn(0);
         DemandBusinessException missing = assertThrows(DemandBusinessException.class,
-                () -> service.withdrawDemand(5L, 9L));
+                () -> service.deleteDemand(5L, 9L));
         assertThat(missing.getCode()).isEqualTo(DemandBusinessException.CODE_DEMAND_NOT_FOUND);
-
-        when(purchaseDemandMapper.selectDemandByIdAndBuyerId(9L, 5L))
-                .thenReturn(demand(9L, 5L, 2));
-        DemandBusinessException audited = assertThrows(DemandBusinessException.class,
-                () -> service.withdrawDemand(5L, 9L));
-        assertThat(audited.getCode())
-                .isEqualTo(DemandBusinessException.CODE_DEMAND_WITHDRAW_NOT_ALLOWED);
-        assertThat(audited.getStatus().value()).isEqualTo(409);
+        verify(purchaseDemandMapper, never()).selectDemandByIdAndBuyerId(anyLong(), anyLong());
     }
 
     @Test
@@ -432,7 +424,7 @@ class PurchaseDemandServiceImplTest {
         when(purchaseDemandMapper.selectAdminDemands(2, 3L, 0L, 10))
                 .thenReturn(Collections.singletonList(demand(12L, 5L, 2)));
 
-        DemandPageResponse result = service.getAdminDemands(2, 3L, 1, 10);
+        DemandPageResponse<DemandResponse> result = service.getAdminDemands(2, 3L, 1, 10);
 
         assertThat(result.getTotal()).isEqualTo(3L);
         assertThat(result.getRecords()).extracting(DemandResponse::getBuyerId)
@@ -469,14 +461,14 @@ class PurchaseDemandServiceImplTest {
         PurchaseDemand pending = demand(9L, 5L, 0);
         PurchaseDemand approved = demand(9L, 5L, 1);
         when(purchaseDemandMapper.selectDemandById(9L)).thenReturn(pending, approved);
-        when(purchaseDemandMapper.auditDemand(9L, 1, null)).thenReturn(1);
+        when(purchaseDemandMapper.auditDemand(9L, 1, null, 1)).thenReturn(1);
 
         DemandResponse result = service.auditDemand(9L,
                 new DemandAuditRequest(1, "忽略我"));
 
         assertThat(result.getAuditStatus()).isEqualTo(1);
         assertThat(result.getAuditRemark()).isNull();
-        verify(purchaseDemandMapper).auditDemand(9L, 1, null);
+        verify(purchaseDemandMapper).auditDemand(9L, 1, null, 1);
     }
 
     @Test
@@ -485,14 +477,14 @@ class PurchaseDemandServiceImplTest {
         PurchaseDemand rejected = demand(9L, 5L, 2);
         rejected.setAuditRemark("信息不完整");
         when(purchaseDemandMapper.selectDemandById(9L)).thenReturn(pending, rejected);
-        when(purchaseDemandMapper.auditDemand(9L, 2, "信息不完整")).thenReturn(1);
+        when(purchaseDemandMapper.auditDemand(9L, 2, "信息不完整", 0)).thenReturn(1);
 
         DemandResponse result = service.auditDemand(9L,
                 new DemandAuditRequest(2, "  信息不完整  "));
 
         assertThat(result.getAuditStatus()).isEqualTo(2);
         assertThat(result.getAuditRemark()).isEqualTo("信息不完整");
-        verify(purchaseDemandMapper).auditDemand(9L, 2, "信息不完整");
+        verify(purchaseDemandMapper).auditDemand(9L, 2, "信息不完整", 0);
     }
 
     @Test
@@ -529,20 +521,32 @@ class PurchaseDemandServiceImplTest {
         assertThat(audited.getCode())
                 .isEqualTo(DemandBusinessException.CODE_DEMAND_ALREADY_AUDITED);
         assertThat(audited.getStatus().value()).isEqualTo(409);
-        verify(purchaseDemandMapper, never()).auditDemand(anyLong(), any(), any());
+        verify(purchaseDemandMapper, never()).auditDemand(anyLong(), any(), any(), any());
     }
 
     @Test
     void auditDemandConvertsConcurrentAuditToConflict() {
         when(purchaseDemandMapper.selectDemandById(9L))
                 .thenReturn(demand(9L, 5L, 0), demand(9L, 5L, 1));
-        when(purchaseDemandMapper.auditDemand(9L, 1, null)).thenReturn(0);
+        when(purchaseDemandMapper.auditDemand(9L, 1, null, 1)).thenReturn(0);
 
         DemandBusinessException ex = assertThrows(DemandBusinessException.class,
                 () -> service.auditDemand(9L, new DemandAuditRequest(1, null)));
 
         assertThat(ex.getCode())
                 .isEqualTo(DemandBusinessException.CODE_DEMAND_ALREADY_AUDITED);
+    }
+
+    @Test
+    void buyerApprovedUnreadCountAndReadMarkerUseLoginBuyer() {
+        when(purchaseDemandMapper.countBuyerApprovedUnread(5L)).thenReturn(2L);
+
+        assertThat(service.getBuyerApprovedUnreadCount(5L)).isEqualTo(2L);
+
+        service.markBuyerApprovedUnreadAsRead(5L);
+
+        verify(purchaseDemandMapper).countBuyerApprovedUnread(5L);
+        verify(purchaseDemandMapper).markBuyerApprovedUnreadAsRead(5L);
     }
 
     @Test
@@ -554,7 +558,7 @@ class PurchaseDemandServiceImplTest {
                 .getMethod("updateDemand", Long.class, Long.class, DemandUpdateRequest.class)
                 .getAnnotation(Transactional.class)).isNotNull();
         assertThat(PurchaseDemandServiceImpl.class
-                .getMethod("withdrawDemand", Long.class, Long.class)
+                .getMethod("deleteDemand", Long.class, Long.class)
                 .getAnnotation(Transactional.class)).isNotNull();
         assertThat(PurchaseDemandServiceImpl.class
                 .getMethod("auditDemand", Long.class, DemandAuditRequest.class)

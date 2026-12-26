@@ -56,18 +56,20 @@
                 throw new Error('订单不存在，或你无权查看该订单。');
             }
             renderOrder(body.data);
+            return true;
         } catch (error) {
             unavailable.hidden = false;
             content.hidden = true;
             if (error && error.status !== 401) {
                 unavailable.textContent = error.message || '订单不存在，或你无权查看该订单。';
             }
+            return false;
         } finally {
             loading.hidden = true;
         }
     }
 
-    async function performAction(button, path, successText, confirmText) {
+    async function performAction(button, path, successText, confirmText, refreshOrderBadge) {
         if (button.disabled) {
             return;
         }
@@ -79,6 +81,9 @@
         try {
             await ui.requestJson(path, {method: 'POST'});
             await loadDetail();
+            if (refreshOrderBadge && typeof ui.refreshOrderBadge === 'function') {
+                await ui.refreshOrderBadge();
+            }
             ui.showMessage(successText, 'success');
         } catch (error) {
             ui.showError(error, '订单操作失败，请稍后重试。');
@@ -89,13 +94,17 @@
 
     confirmButton.addEventListener('click', function () {
         performAction(confirmButton, '/api/orders/' + orderId + '/confirm',
-            '订单已确认，等待采购商支付。', '确认接受该采购订单吗？');
+            '订单已确认，等待采购商支付。', '确认接受该采购订单吗？', true);
     });
 
     shipButton.addEventListener('click', function () {
         performAction(shipButton, '/api/orders/' + orderId + '/ship',
-            '发货成功，等待采购商确认收货。', '确认该订单已经发货吗？');
+            '发货成功，等待采购商确认收货。', '确认该订单已经发货吗？', true);
     });
 
-    loadDetail();
+    loadDetail().then(function (loaded) {
+        if (loaded && typeof ui.markFarmerCompletedOrdersRead === 'function') {
+            ui.markFarmerCompletedOrdersRead();
+        }
+    });
 }());
