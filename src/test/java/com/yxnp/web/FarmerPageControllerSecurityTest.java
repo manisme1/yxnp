@@ -172,6 +172,7 @@ class FarmerPageControllerSecurityTest {
                 "th:href=\"@{/farmer/orders}\"", "th:href=\"@{/farmer/messages}\"",
                 "th:href=\"@{/farmer/profile}\"", "th:href=\"@{/}\"",
                 "工作台", "供应管理", "订单管理", "咨询消息", "个人中心", "返回首页",
+                "portal-nav-badge", "data-unread-badge", "hidden></span></a>",
                 "class=\"portal-topbar\"", "data-auth-area", "data-current-user",
                 "data-logout", "id=\"current-farmer-name\"");
         assertThat(layout).doesNotContain("/farmer/demands", "innerHTML", "th:utext", "onclick=");
@@ -351,11 +352,14 @@ class FarmerPageControllerSecurityTest {
                 "renderPagination", "401", "/login", "textContent");
 
         assertScript("farmer-home.js", "/api/farmer/supplies", "/api/orders/farmer",
-                "/api/farmer/consult-messages", "overview-supply-total",
+                "/api/chat/unread-count", "overview-supply-total", "unreadOf",
+                "data.unreadCount", "name === 'unreadMessage'",
                 "Promise.allSettled", "result.status !== 'fulfilled'",
                 "typeof total !== 'number'", "Number.isFinite(total)", "total < 0",
                 "return '—'", "showUnavailable", "部分业务概览加载失败");
-        assertThat(readResource("static/js/farmer-home.js")).doesNotContain("Promise.all(");
+        assertThat(readResource("static/js/farmer-home.js"))
+                .doesNotContain("Promise.all(")
+                .doesNotContain("/api/farmer/consult-messages");
         assertScript("farmer-supplies.js", "/api/farmer/supplies", "/stock",
                 "/shelf-status", "auditStatus", "shelfStatus");
         assertScript("farmer-supply-form.js", "/api/farmer/supplies", "loadEnabledCategories",

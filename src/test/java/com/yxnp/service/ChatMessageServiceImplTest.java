@@ -8,6 +8,7 @@ import com.yxnp.dto.ChatMessageSendRequest;
 import com.yxnp.dto.ChatProductCardSendRequest;
 import com.yxnp.dto.ChatReadStateResponse;
 import com.yxnp.dto.ChatReadUpdateRequest;
+import com.yxnp.dto.ChatUnreadCountResponse;
 import com.yxnp.entity.ChatConversationMember;
 import com.yxnp.entity.ChatMessage;
 import com.yxnp.entity.SysUser;
@@ -375,6 +376,48 @@ class ChatMessageServiceImplTest {
         assertThat(result.getUnreadCount()).isZero();
         verify(chatMessageMapper).selectAdminSupportMember(CONVERSATION_ID);
         verify(chatMessageMapper, never()).selectUserConversationMember(anyLong(), anyLong());
+    }
+
+    @Test
+    void unreadCountReturnsAggregateForActiveBuyerFarmerAndAdmin() {
+        when(sysUserMapper.selectCurrentUserById(BUYER_ID)).thenReturn(user(BUYER_ID, 2));
+        when(sysUserMapper.selectCurrentUserById(FARMER_ID)).thenReturn(user(FARMER_ID, 1));
+        when(sysUserMapper.selectCurrentUserById(ADMIN_ID)).thenReturn(user(ADMIN_ID, 3));
+        when(chatMessageMapper.countUnreadMessagesForUser(BUYER_ID)).thenReturn(5L);
+        when(chatMessageMapper.countUnreadMessagesForUser(FARMER_ID)).thenReturn(2L);
+        when(chatMessageMapper.countUnreadMessagesForAdmin()).thenReturn(7L);
+
+        ChatUnreadCountResponse buyer = service.getUnreadMessageCount(BUYER_ID);
+        ChatUnreadCountResponse farmer = service.getUnreadMessageCount(FARMER_ID);
+        ChatUnreadCountResponse admin = service.getUnreadMessageCount(ADMIN_ID);
+
+        assertThat(buyer.getUnreadCount()).isEqualTo(5L);
+        assertThat(farmer.getUnreadCount()).isEqualTo(2L);
+        assertThat(admin.getUnreadCount()).isEqualTo(7L);
+        verify(chatMessageMapper).countUnreadMessagesForUser(BUYER_ID);
+        verify(chatMessageMapper).countUnreadMessagesForUser(FARMER_ID);
+        verify(chatMessageMapper).countUnreadMessagesForAdmin();
+    }
+
+    @Test
+    void unreadCountRejectsUnsupportedRoleOrDisabledUserWithoutQuery() {
+        when(sysUserMapper.selectCurrentUserById(9L)).thenReturn(user(9L, 9));
+        SysUser disabledBuyer = user(10L, 2);
+        disabledBuyer.setStatus(0);
+        when(sysUserMapper.selectCurrentUserById(10L)).thenReturn(disabledBuyer);
+
+        assertThatThrownBy(() -> service.getUnreadMessageCount(9L))
+                .isInstanceOfSatisfying(ChatBusinessException.class, error -> {
+                    assertThat(error.getStatus().value()).isEqualTo(403);
+                    assertThat(error.getCode()).isEqualTo("CHAT_ROLE_NOT_ALLOWED");
+                });
+        assertThatThrownBy(() -> service.getUnreadMessageCount(10L))
+                .isInstanceOfSatisfying(ChatBusinessException.class, error -> {
+                    assertThat(error.getStatus().value()).isEqualTo(404);
+                    assertThat(error.getCode()).isEqualTo("CHAT_USER_NOT_AVAILABLE");
+                });
+
+        verifyNoInteractions(chatMessageMapper);
     }
 
     @Test

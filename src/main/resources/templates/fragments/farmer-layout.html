@@ -28,7 +28,8 @@
            th:attr="aria-current=${activeNav == 'orders'} ? 'page' : null">订单管理</a>
         <a class="portal-nav-link" th:href="@{/farmer/messages}" href="/farmer/messages"
            th:classappend="${activeNav == 'messages'} ? ' is-active' : ''"
-           th:attr="aria-current=${activeNav == 'messages'} ? 'page' : null">咨询消息</a>
+           th:attr="aria-current=${activeNav == 'messages'} ? 'page' : null">咨询消息<span
+            class="portal-nav-badge" data-unread-badge hidden></span></a>
         <a class="portal-nav-link" th:href="@{/farmer/profile}" href="/farmer/profile"
            th:classappend="${activeNav == 'profile'} ? ' is-active' : ''"
            th:attr="aria-current=${activeNav == 'profile'} ? 'page' : null">个人中心</a>

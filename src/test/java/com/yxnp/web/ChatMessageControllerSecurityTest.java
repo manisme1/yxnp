@@ -9,6 +9,7 @@ import com.yxnp.dto.ChatMessageResponse;
 import com.yxnp.dto.ChatMessageSendRequest;
 import com.yxnp.dto.ChatReadStateResponse;
 import com.yxnp.dto.ChatReadUpdateRequest;
+import com.yxnp.dto.ChatUnreadCountResponse;
 import com.yxnp.entity.SysUser;
 import com.yxnp.exception.ChatBusinessException;
 import com.yxnp.exception.GlobalExceptionHandler;
@@ -51,6 +52,7 @@ class ChatMessageControllerSecurityTest {
     private static final String CONVERSATIONS_URL = "/api/chat/conversations";
     private static final String MESSAGES_URL = CONVERSATIONS_URL + "/31/messages";
     private static final String READ_URL = CONVERSATIONS_URL + "/31/read";
+    private static final String UNREAD_COUNT_URL = "/api/chat/unread-count";
     private static final LocalDateTime TIME =
             LocalDateTime.of(2026, 12, 25, 18, 30, 0);
 
@@ -254,6 +256,52 @@ class ChatMessageControllerSecurityTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
         verify(chatMessageService, never()).markConversationRead(any(), any(), any());
+    }
+
+    @Test
+    void unreadCountUsesSessionUserForAllChatRolesAndIgnoresQueryUserId() throws Exception {
+        when(chatMessageService.getUnreadMessageCount(4L))
+                .thenReturn(new ChatUnreadCountResponse(5L));
+        when(chatMessageService.getUnreadMessageCount(2L))
+                .thenReturn(new ChatUnreadCountResponse(0L));
+        when(chatMessageService.getUnreadMessageCount(1L))
+                .thenReturn(new ChatUnreadCountResponse(7L));
+
+        mockMvc.perform(get(UNREAD_COUNT_URL)
+                        .param("userId", "2")
+                        .session(sessionWithUser(4L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("未读消息数量查询成功"))
+                .andExpect(jsonPath("$.data.unreadCount").value(5));
+
+        mockMvc.perform(get(UNREAD_COUNT_URL)
+                        .param("userId", "4")
+                        .session(sessionWithUser(2L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.unreadCount").value(0));
+
+        mockMvc.perform(get(UNREAD_COUNT_URL)
+                        .param("userId", "2")
+                        .session(sessionWithUser(1L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.unreadCount").value(7));
+
+        verify(chatMessageService).getUnreadMessageCount(4L);
+        verify(chatMessageService).getUnreadMessageCount(2L);
+        verify(chatMessageService).getUnreadMessageCount(1L);
+    }
+
+    @Test
+    void unreadCountRejectsAnonymousAndUnsupportedRoleBeforeService() throws Exception {
+        mockMvc.perform(get(UNREAD_COUNT_URL))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mockMvc.perform(get(UNREAD_COUNT_URL).session(sessionWithUser(9L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+        verifyNoInteractions(chatMessageService);
     }
 
     @Test

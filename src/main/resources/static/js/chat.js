@@ -777,6 +777,9 @@
                 await loadConversations({silent: true, page: 1});
             }
             updateActiveHeader();
+            if (typeof ui.refreshUnreadCount === 'function') {
+                await ui.refreshUnreadCount();
+            }
         } catch (error) {
             if (!silent) {
                 showPageMessage(error.message || '已读状态更新失败，请稍后重试。', 'error');

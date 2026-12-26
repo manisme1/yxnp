@@ -34,7 +34,8 @@
            th:attr="aria-current=${activeNav == 'demands'} ? 'page' : null">采购需求</a>
         <a class="portal-nav-link" th:href="@{/buyer/messages}" href="/buyer/messages"
            th:classappend="${activeNav == 'messages'} ? ' is-active' : ''"
-           th:attr="aria-current=${activeNav == 'messages'} ? 'page' : null">咨询消息</a>
+           th:attr="aria-current=${activeNav == 'messages'} ? 'page' : null">咨询消息<span
+                class="portal-nav-badge" data-unread-badge hidden></span></a>
         <a class="portal-nav-link" th:href="@{/buyer/profile}" href="/buyer/profile"
            th:classappend="${activeNav == 'profile'} ? ' is-active' : ''"
            th:attr="aria-current=${activeNav == 'profile'} ? 'page' : null">个人中心</a>

@@ -48,7 +48,9 @@ class ChatMessageMapperXmlTest {
                         "selectAdminSupportMember",
                         "selectConversationMemberById",
                         "countUnreadForUser",
-                        "countUnreadForAdmin");
+                        "countUnreadForAdmin",
+                        "countUnreadMessagesForUser",
+                        "countUnreadMessagesForAdmin");
         assertThat(document.getElementsByTagName("resultMap").getLength()).isEqualTo(1);
         assertThat(document.getElementsByTagName("resultMap").item(0).getAttributes()
                 .getNamedItem("type").getNodeValue()).isEqualTo("com.yxnp.entity.ChatMessage");
@@ -164,6 +166,40 @@ class ChatMessageMapperXmlTest {
                 .contains("<sql id=\"AdminUnreadFilter\">")
                 .contains("<include refid=\"UserUnreadFilter\"/>")
                 .contains("<include refid=\"AdminUnreadFilter\"/>");
+    }
+
+    @Test
+    void globalUnreadCountUsesUserMembershipAndLastReadThresholdForAllConversationTypes()
+            throws Exception {
+        String unread = statementText(parse(), "countUnreadMessagesForUser");
+
+        assertThat(unread)
+                .contains("FROM chat_message unread_message")
+                .contains("INNER JOIN chat_conversation_member cm")
+                .contains("cm.conversation_id = unread_message.conversation_id")
+                .contains("cm.user_id = #{userId}")
+                .contains("cm.member_type = 1")
+                .contains("unread_message.sender_id != #{userId}")
+                .contains("unread_message.id > COALESCE(cm.last_read_message_id, 0)")
+                .doesNotContain("conversation_type")
+                .doesNotContain("sender_role")
+                .doesNotContain("ADMIN_SUPPORT");
+    }
+
+    @Test
+    void adminGlobalUnreadCountUsesSharedSupportMembershipAndSkipsAdminReplies() throws Exception {
+        String unread = statementText(parse(), "countUnreadMessagesForAdmin");
+
+        assertThat(unread)
+                .contains("FROM chat_message unread_message")
+                .contains("INNER JOIN chat_conversation c")
+                .contains("c.id = unread_message.conversation_id")
+                .contains("cm.member_key = 'ADMIN_SUPPORT'")
+                .contains("cm.member_type = 2")
+                .contains("cm.user_id IS NULL")
+                .contains("c.conversation_type = 2")
+                .contains("unread_message.sender_role IN (1, 2)")
+                .contains("unread_message.id > COALESCE(cm.last_read_message_id, 0)");
     }
 
     @Test

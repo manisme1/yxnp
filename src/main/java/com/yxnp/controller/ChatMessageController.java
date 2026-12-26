@@ -8,6 +8,7 @@ import com.yxnp.dto.ChatMessageSendRequest;
 import com.yxnp.dto.ChatProductCardSendRequest;
 import com.yxnp.dto.ChatReadStateResponse;
 import com.yxnp.dto.ChatReadUpdateRequest;
+import com.yxnp.dto.ChatUnreadCountResponse;
 import com.yxnp.security.AuthSessionConstants;
 import com.yxnp.security.LoginUser;
 import com.yxnp.security.RequireRole;
@@ -95,5 +96,14 @@ public class ChatMessageController {
         ChatReadStateResponse result = chatMessageService.markConversationRead(
                 loginUser.getUserId(), conversationId, request);
         return ResponseEntity.ok(ApiResponse.ok("已读状态更新成功", result));
+    }
+
+    @GetMapping("/unread-count")
+    @RequireRole({1, 2, 3})
+    public ResponseEntity<ApiResponse<ChatUnreadCountResponse>> getUnreadMessageCount(
+            @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser) {
+        ChatUnreadCountResponse result =
+                chatMessageService.getUnreadMessageCount(loginUser.getUserId());
+        return ResponseEntity.ok(ApiResponse.ok("未读消息数量查询成功", result));
     }
 }

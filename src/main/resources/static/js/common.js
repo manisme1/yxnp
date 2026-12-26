@@ -208,6 +208,58 @@
         csrfToken = null;
     }
 
+    var unreadRequestVersion = 0;
+
+    function unreadBadgeText(value) {
+        if (typeof value !== 'number' || !Number.isFinite(value)) {
+            return '';
+        }
+        var count = Math.floor(value);
+        if (count <= 0) {
+            return '';
+        }
+        return count > 99 ? '99+' : String(count);
+    }
+
+    function applyUnreadBadgeCount(value) {
+        var text = unreadBadgeText(value);
+        Array.prototype.forEach.call(document.querySelectorAll('[data-unread-badge]'), function (badge) {
+            badge.textContent = text;
+            badge.hidden = text === '';
+        });
+    }
+
+    async function refreshUnreadCount() {
+        if (!document.querySelector('[data-unread-badge]')) {
+            return null;
+        }
+        var requestVersion = ++unreadRequestVersion;
+        try {
+            var body = await requestJson('/api/chat/unread-count');
+            var count = body && body.data ? body.data.unreadCount : null;
+            if (typeof count !== 'number' || !Number.isFinite(count) || count < 0
+                    || requestVersion !== unreadRequestVersion) {
+                return null;
+            }
+            applyUnreadBadgeCount(count);
+            return count;
+        } catch (ignored) {
+            return null;
+        }
+    }
+
+    function initializeUnreadBadge() {
+        if (!document.querySelector('[data-unread-badge]')) {
+            return;
+        }
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) {
+                refreshUnreadCount();
+            }
+        });
+        refreshUnreadCount();
+    }
+
     window.Yxnp = {
         getCsrfToken: getCsrfToken,
         requestJson: requestJson,
@@ -218,12 +270,14 @@
         destinationForRole: destinationForRole,
         loadCurrentUser: loadCurrentUser,
         updateAuthArea: updateAuthArea,
-        clearAuthState: clearAuthState
+        clearAuthState: clearAuthState,
+        refreshUnreadCount: refreshUnreadCount
     };
 
     function initialize() {
         bindLogoutButtons();
         initializeAuthArea();
+        initializeUnreadBadge();
     }
 
     if (document.readyState === 'loading') {

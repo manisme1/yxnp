@@ -26,6 +26,15 @@
         return String(total);
     }
 
+    function unreadOf(body) {
+        var unreadCount = body && body.data ? body.data.unreadCount : null;
+        if (typeof unreadCount !== 'number' || !Number.isFinite(unreadCount)
+                || unreadCount < 0) {
+            return '—';
+        }
+        return String(unreadCount);
+    }
+
     function showUnavailable() {
         fieldNames.forEach(function (name) {
             fields[name].textContent = '—';
@@ -47,7 +56,7 @@
                 ui.requestJson('/api/farmer/supplies?auditStatus=1&page=1&pageSize=1'),
                 ui.requestJson('/api/orders/farmer?status=0&page=1&pageSize=1'),
                 ui.requestJson('/api/orders/farmer?status=2&page=1&pageSize=1'),
-                ui.requestJson('/api/farmer/consult-messages?isRead=0&page=1&pageSize=1')
+                ui.requestJson('/api/chat/unread-count')
             ]);
             var firstError = null;
             var hasInvalidData = false;
@@ -59,7 +68,8 @@
                     }
                     return;
                 }
-                var value = totalOf(result.value);
+                var value = name === 'unreadMessage'
+                    ? unreadOf(result.value) : totalOf(result.value);
                 if (value === '—') {
                     hasInvalidData = true;
                 }

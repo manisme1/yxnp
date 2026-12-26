@@ -42,8 +42,8 @@
 .chat-app {
     display: grid;
     grid-template-columns: 300px minmax(0, 1fr);
-    height: 620px;
-    height: clamp(540px, calc(100vh - 270px), 760px);
+    height: 680px;
+    height: clamp(580px, calc(100vh - 220px), 880px);
     min-height: 0;
     overflow: hidden;
     border: 1px solid #cfe4d5;
@@ -870,10 +870,10 @@
 @media (max-width: 900px) {
     .chat-app {
         grid-template-columns: minmax(0, 1fr);
-        height: 560px;
-        height: calc(100vh - 250px);
-        min-height: 480px;
-        max-height: 700px;
+        height: 600px;
+        height: clamp(520px, calc(100vh - 220px), 760px);
+        min-height: 520px;
+        max-height: 760px;
     }
 
     .chat-list-pane {
@@ -925,8 +925,9 @@
 
     .chat-app {
         border-radius: 14px;
-        height: calc(100vh - 270px);
-        min-height: 450px;
+        height: calc(100vh - 230px);
+        min-height: 480px;
+        max-height: 640px;
     }
 
     .chat-detail-header {

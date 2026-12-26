@@ -288,4 +288,30 @@
           AND id &gt; COALESCE(#{lastReadMessageId}, 0)
     </select>
 
+    <select id="countUnreadMessagesForUser" resultType="long">
+        SELECT COUNT(*)
+        FROM chat_message unread_message
+        INNER JOIN chat_conversation_member cm
+                ON cm.conversation_id = unread_message.conversation_id
+               AND cm.user_id = #{userId}
+               AND cm.member_type = 1
+        WHERE unread_message.sender_id != #{userId}
+          AND unread_message.id &gt; COALESCE(cm.last_read_message_id, 0)
+    </select>
+
+    <select id="countUnreadMessagesForAdmin" resultType="long">
+        SELECT COUNT(*)
+        FROM chat_message unread_message
+        INNER JOIN chat_conversation c
+                ON c.id = unread_message.conversation_id
+        INNER JOIN chat_conversation_member cm
+                ON cm.conversation_id = c.id
+               AND cm.member_key = 'ADMIN_SUPPORT'
+               AND cm.member_type = 2
+               AND cm.user_id IS NULL
+        WHERE c.conversation_type = 2
+          AND unread_message.sender_role IN (1, 2)
+          AND unread_message.id &gt; COALESCE(cm.last_read_message_id, 0)
+    </select>
+
 </mapper>

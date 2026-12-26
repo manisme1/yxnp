@@ -10,6 +10,7 @@ import com.yxnp.dto.ChatProductCardSendRequest;
 import com.yxnp.dto.ChatReadStateResponse;
 import com.yxnp.dto.ChatReadUpdateRequest;
 import com.yxnp.dto.SupplyInfoResponse;
+import com.yxnp.dto.ChatUnreadCountResponse;
 import com.yxnp.entity.ChatConversation;
 import com.yxnp.entity.ChatConversationMember;
 import com.yxnp.entity.ChatMessage;
@@ -276,6 +277,22 @@ public class ChatMessageServiceImpl implements ChatMessageService {
                         conversationId, currentUserId, member.getLastReadMessageId());
         return new ChatReadStateResponse(conversationId, member.getLastReadMessageId(),
                 member.getLastReadTime(), unreadCount);
+    }
+
+    @Override
+    public ChatUnreadCountResponse getUnreadMessageCount(Long currentUserId) {
+        SysUser viewer = requireActiveUser(currentUserId);
+        boolean farmer = Integer.valueOf(ROLE_FARMER).equals(viewer.getRole());
+        boolean buyer = Integer.valueOf(ROLE_BUYER).equals(viewer.getRole());
+        boolean admin = Integer.valueOf(ROLE_ADMIN).equals(viewer.getRole());
+        if (!farmer && !buyer && !admin) {
+            throw ChatBusinessException.roleNotAllowed(
+                    "仅农户、采购商和管理员可以查询未读消息数量");
+        }
+        long unreadCount = admin
+                ? chatMessageMapper.countUnreadMessagesForAdmin()
+                : chatMessageMapper.countUnreadMessagesForUser(currentUserId);
+        return new ChatUnreadCountResponse(unreadCount);
     }
 
     private SysUser requireActiveUser(Long currentUserId) {

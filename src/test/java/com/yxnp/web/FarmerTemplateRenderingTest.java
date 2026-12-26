@@ -53,6 +53,7 @@ class FarmerTemplateRenderingTest {
                             "class=\"portal-layout\"", "class=\"portal-sidebar\"",
                             "class=\"portal-topbar\"", "data-auth-area",
                             "data-current-user", "data-logout",
+                            "class=\"portal-nav-badge\"", "data-unread-badge",
                             "/css/app.css", "/css/buyer.css", "/css/farmer.css",
                             "/css/portal-layout.css", "class=\"buyer-shell portal-content\"");
             assertThat(html).as(template).doesNotContain("${", "th:", "~{/fragments/");

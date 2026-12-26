@@ -59,4 +59,8 @@ public interface ChatMessageMapper {
 
     long countUnreadForAdmin(@Param("conversationId") Long conversationId,
                              @Param("lastReadMessageId") Long lastReadMessageId);
+
+    long countUnreadMessagesForUser(@Param("userId") Long userId);
+
+    long countUnreadMessagesForAdmin();
 }
