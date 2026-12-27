@@ -6,6 +6,7 @@ import com.yxnp.dto.CartCheckoutRequest;
 import com.yxnp.dto.CartCheckoutResponse;
 import com.yxnp.dto.CartItemAddRequest;
 import com.yxnp.dto.CartItemUpdateRequest;
+import com.yxnp.log.OperationLog;
 import com.yxnp.security.AuthSessionConstants;
 import com.yxnp.security.LoginUser;
 import com.yxnp.security.RequireRole;
@@ -86,6 +87,7 @@ public class BuyerCartController {
     }
 
     @PostMapping("/checkout")
+    @OperationLog(operationType = "ORDER_CHECKOUT", description = "购物车结算")
     @RequireRole(2)
     public ResponseEntity<ApiResponse<CartCheckoutResponse>> checkout(
             @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,

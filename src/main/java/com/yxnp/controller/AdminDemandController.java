@@ -4,6 +4,7 @@ import com.yxnp.common.ApiResponse;
 import com.yxnp.dto.DemandAuditRequest;
 import com.yxnp.dto.DemandPageResponse;
 import com.yxnp.dto.DemandResponse;
+import com.yxnp.log.OperationLog;
 import com.yxnp.security.RequireRole;
 import com.yxnp.service.PurchaseDemandService;
 import org.springframework.http.ResponseEntity;
@@ -48,6 +49,7 @@ public class AdminDemandController {
     }
 
     @PatchMapping("/{demandId}/audit")
+    @OperationLog(operationType = "DEMAND_AUDIT", description = "审核采购需求")
     public ResponseEntity<ApiResponse<DemandResponse>> auditDemand(
             @PathVariable Long demandId,
             @RequestBody DemandAuditRequest request) {

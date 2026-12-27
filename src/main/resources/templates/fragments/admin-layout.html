@@ -44,6 +44,9 @@
         <a class="admin-nav-link" th:href="@{/admin/statistics}" href="/admin/statistics"
            th:classappend="${activeNav == 'statistics'} ? ' is-active' : ''"
            th:attr="aria-current=${activeNav == 'statistics'} ? 'page' : null">业务统计</a>
+        <a class="admin-nav-link" th:href="@{/admin/operation-logs}" href="/admin/operation-logs"
+           th:classappend="${activeNav == 'operation-logs'} ? ' is-active' : ''"
+           th:attr="aria-current=${activeNav == 'operation-logs'} ? 'page' : null">操作日志</a>
     </nav>
 
     <div class="admin-side-footer">

@@ -4,6 +4,7 @@ import com.yxnp.common.ApiResponse;
 import com.yxnp.dto.AuditSupplyRequest;
 import com.yxnp.dto.SupplyInfoPageResponse;
 import com.yxnp.dto.SupplyInfoResponse;
+import com.yxnp.log.OperationLog;
 import com.yxnp.security.AuthSessionConstants;
 import com.yxnp.security.LoginUser;
 import com.yxnp.security.RequireRole;
@@ -56,6 +57,7 @@ public class AdminSupplyController {
     }
 
     @PatchMapping("/{supplyId}/audit")
+    @OperationLog(operationType = "SUPPLY_AUDIT", description = "审核供应信息")
     @RequireRole(3)
     public ResponseEntity<ApiResponse<SupplyInfoResponse>> auditSupply(
             @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,

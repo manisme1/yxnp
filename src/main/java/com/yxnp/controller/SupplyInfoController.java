@@ -7,6 +7,7 @@ import com.yxnp.dto.SupplyInfoResponse;
 import com.yxnp.dto.SupplyInfoUpdateRequest;
 import com.yxnp.dto.UpdateShelfStatusRequest;
 import com.yxnp.dto.UpdateStockRequest;
+import com.yxnp.log.OperationLog;
 import com.yxnp.security.AuthSessionConstants;
 import com.yxnp.security.LoginUser;
 import com.yxnp.security.RequireRole;
@@ -39,6 +40,7 @@ public class SupplyInfoController {
     }
 
     @PostMapping
+    @OperationLog(operationType = "SUPPLY_CREATE", description = "发布供应信息")
     @RequireRole(1)
     public ResponseEntity<ApiResponse<SupplyInfoResponse>> createSupply(
             @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,
@@ -72,6 +74,7 @@ public class SupplyInfoController {
     }
 
     @PutMapping("/{supplyId}")
+    @OperationLog(operationType = "SUPPLY_UPDATE", description = "修改供应信息")
     @RequireRole(1)
     public ResponseEntity<ApiResponse<SupplyInfoResponse>> updateSupply(
             @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,
@@ -83,6 +86,7 @@ public class SupplyInfoController {
     }
 
     @DeleteMapping("/{supplyId}")
+    @OperationLog(operationType = "SUPPLY_DELETE", description = "删除供应信息")
     @RequireRole(1)
     public ResponseEntity<ApiResponse<Void>> deleteSupply(
             @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,
@@ -92,6 +96,7 @@ public class SupplyInfoController {
     }
 
     @PatchMapping("/{supplyId}/shelf-status")
+    @OperationLog(operationType = "SUPPLY_SHELF_CHANGE", description = "修改供应上下架状态")
     @RequireRole(1)
     public ResponseEntity<ApiResponse<SupplyInfoResponse>> updateShelfStatus(
             @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,
@@ -103,6 +108,7 @@ public class SupplyInfoController {
     }
 
     @PatchMapping("/{supplyId}/stock")
+    @OperationLog(operationType = "SUPPLY_STOCK_CHANGE", description = "修改供应库存")
     @RequireRole(1)
     public ResponseEntity<ApiResponse<SupplyInfoResponse>> updateStock(
             @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,

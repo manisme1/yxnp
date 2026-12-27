@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>操作日志 - 粤乡农品</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+    <link rel="stylesheet" th:href="@{/css/admin-users.css}" href="/css/admin-users.css">
+    <link rel="stylesheet" th:href="@{/css/admin-operation-logs.css}" href="/css/admin-operation-logs.css">
+    <link rel="stylesheet" th:href="@{/css/admin-layout.css(v='20261225b')}" href="/css/admin-layout.css?v=20261225b">
+    <script th:src="@{/js/common.js}" src="/js/common.js" defer></script>
+    <script th:src="@{/js/admin-business-common.js}" src="/js/admin-business-common.js" defer></script>
+</head>
+<body class="admin-page operation-log-page">
+<div class="admin-layout">
+<aside th:replace="~{/fragments/admin-layout :: sidebar('operation-logs')}"></aside>
+<div class="admin-main">
+<header th:replace="~{/fragments/admin-layout :: topbar('操作日志')}"></header>
+<main class="admin-shell">
+    <header class="admin-header">
+        <div>
+            <p class="eyebrow">粤乡农品 · 管理员工作台</p>
+            <h1>操作日志</h1>
+            <p class="admin-subtitle">查看关键用户操作记录，可按用户名、操作类型和操作日期筛选。</p>
+        </div>
+    </header>
+
+    <noscript>
+        <p class="notice error">本页面需要启用 JavaScript 才能加载操作日志。</p>
+    </noscript>
+
+    <section class="admin-card" aria-labelledby="filter-title">
+        <h2 id="filter-title">查询操作日志</h2>
+        <form id="operation-log-filter" class="filter-form operation-log-filter-form">
+            <label class="filter-field" for="filter-username">
+                <span>用户名关键字</span>
+                <input id="filter-username" name="username" type="text" maxlength="50"
+                       placeholder="输入完整或部分用户名" autocomplete="off">
+            </label>
+            <label class="filter-field" for="filter-operation-type">
+                <span>操作类型</span>
+                <select id="filter-operation-type" name="operationType">
+                    <option value="">全部操作类型</option>
+                    <optgroup label="账户与资料">
+                        <option value="AUTH_REGISTER">用户注册</option>
+                        <option value="AUTH_LOGIN">用户登录</option>
+                        <option value="AUTH_LOGOUT">退出登录</option>
+                        <option value="AUTH_PASSWORD_CHANGE">修改登录密码</option>
+                        <option value="PROFILE_UPDATE">修改个人资料</option>
+                    </optgroup>
+                    <optgroup label="供应与需求">
+                        <option value="SUPPLY_CREATE">发布供应信息</option>
+                        <option value="SUPPLY_UPDATE">修改供应信息</option>
+                        <option value="SUPPLY_DELETE">删除供应信息</option>
+                        <option value="SUPPLY_AUDIT">审核供应信息</option>
+                        <option value="SUPPLY_SHELF_CHANGE">修改供应上下架状态</option>
+                        <option value="SUPPLY_STOCK_CHANGE">修改供应库存</option>
+                        <option value="DEMAND_CREATE">发布采购需求</option>
+                        <option value="DEMAND_UPDATE">修改采购需求</option>
+                        <option value="DEMAND_DELETE">删除采购需求</option>
+                        <option value="DEMAND_AUDIT">审核采购需求</option>
+                    </optgroup>
+                    <optgroup label="订单">
+                        <option value="ORDER_CREATE">创建订单</option>
+                        <option value="ORDER_CONFIRM">确认订单</option>
+                        <option value="ORDER_PAY">支付订单</option>
+                        <option value="ORDER_SHIP">订单发货</option>
+                        <option value="ORDER_RECEIVE">确认收货</option>
+                        <option value="ORDER_CHECKOUT">购物车结算</option>
+                    </optgroup>
+                    <optgroup label="后台管理">
+                        <option value="USER_STATUS_CHANGE">修改用户状态</option>
+                        <option value="CATEGORY_CREATE">创建农产品分类</option>
+                        <option value="CATEGORY_UPDATE">修改农产品分类</option>
+                        <option value="CATEGORY_STATUS_CHANGE">修改农产品分类状态</option>
+                    </optgroup>
+                    <optgroup label="聊天">
+                        <option value="CHAT_SEND_TEXT">发送聊天文字消息</option>
+                        <option value="CHAT_SEND_PRODUCT_CARD">发送商品卡片消息</option>
+                    </optgroup>
+                </select>
+            </label>
+            <label class="filter-field" for="filter-start-time">
+                <span>开始日期</span>
+                <input id="filter-start-time" name="startTime" type="date">
+            </label>
+            <label class="filter-field" for="filter-end-time">
+                <span>结束日期</span>
+                <input id="filter-end-time" name="endTime" type="date">
+            </label>
+            <div class="filter-actions">
+                <button type="submit" class="btn btn-primary" id="search-button">查询</button>
+                <button type="button" class="btn btn-secondary" id="reset-button">重置</button>
+            </div>
+        </form>
+        <p class="filter-note">开始日期和结束日期均包含当天；日志按操作时间倒序排列。</p>
+    </section>
+
+    <div id="message" class="notice" role="status" aria-live="polite" hidden></div>
+
+    <section class="admin-card table-card" aria-labelledby="list-title">
+        <div class="table-heading">
+            <h2 id="list-title">操作日志列表</h2>
+            <p class="table-hint">仅展示关键操作记录，不记录密码、Cookie、Token 等敏感内容。</p>
+        </div>
+        <div class="table-wrap">
+            <table class="user-table operation-log-table">
+                <caption class="sr-only">管理员操作日志查询结果</caption>
+                <thead>
+                <tr>
+                    <th scope="col">操作用户</th>
+                    <th scope="col">用户角色</th>
+                    <th scope="col">操作类型</th>
+                    <th scope="col">操作描述</th>
+                    <th scope="col">请求方法</th>
+                    <th scope="col">请求路径</th>
+                    <th scope="col">IP 地址</th>
+                    <th scope="col">操作时间</th>
+                </tr>
+                </thead>
+                <tbody id="operation-log-table-body">
+                <tr>
+                    <td colspan="8" class="table-empty">正在加载操作日志...</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="pagination">
+            <button type="button" class="btn btn-secondary btn-small" id="previous-page">上一页</button>
+            <span id="page-summary" class="page-summary">第 0 / 0 页</span>
+            <button type="button" class="btn btn-secondary btn-small" id="next-page">下一页</button>
+            <span id="total-summary" class="total-summary">共 0 条</span>
+        </div>
+    </section>
+
+    <script th:src="@{/js/admin-operation-logs.js}" src="/js/admin-operation-logs.js" defer></script>
+</main>
+</div>
+</div>
+</body>
+</html>

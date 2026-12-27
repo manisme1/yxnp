@@ -5,6 +5,7 @@ import com.yxnp.dto.CategoryCreateRequest;
 import com.yxnp.dto.CategoryResponse;
 import com.yxnp.dto.CategoryStatusRequest;
 import com.yxnp.dto.CategoryUpdateRequest;
+import com.yxnp.log.OperationLog;
 import com.yxnp.security.RequireRole;
 import com.yxnp.service.ProductCategoryService;
 import java.util.List;
@@ -39,6 +40,7 @@ public class AdminCategoryController {
     }
 
     @PostMapping
+    @OperationLog(operationType = "CATEGORY_CREATE", description = "创建农产品分类")
     public ResponseEntity<ApiResponse<CategoryResponse>> createCategory(
             @RequestBody CategoryCreateRequest request) {
         CategoryResponse result = productCategoryService.createCategory(request);
@@ -46,6 +48,7 @@ public class AdminCategoryController {
     }
 
     @PutMapping("/{id}")
+    @OperationLog(operationType = "CATEGORY_UPDATE", description = "修改农产品分类")
     public ResponseEntity<ApiResponse<CategoryResponse>> updateCategory(
             @PathVariable Long id,
             @RequestBody CategoryUpdateRequest request) {
@@ -54,6 +57,7 @@ public class AdminCategoryController {
     }
 
     @PatchMapping("/{id}/status")
+    @OperationLog(operationType = "CATEGORY_STATUS_CHANGE", description = "修改农产品分类状态")
     public ResponseEntity<ApiResponse<CategoryResponse>> updateCategoryStatus(
             @PathVariable Long id,
             @RequestBody CategoryStatusRequest request) {

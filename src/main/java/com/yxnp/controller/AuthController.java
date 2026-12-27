@@ -11,6 +11,7 @@ import com.yxnp.dto.RegisterRequest;
 import com.yxnp.dto.UpdateProfileRequest;
 import com.yxnp.dto.UserProfileResponse;
 import com.yxnp.exception.AuthException;
+import com.yxnp.log.OperationLog;
 import com.yxnp.security.AuthSessionConstants;
 import com.yxnp.security.CsrfTokenManager;
 import com.yxnp.security.LoginUser;
@@ -93,6 +94,7 @@ public class AuthController {
      * @return 不含密码的用户资料
      */
     @PostMapping("/login")
+    @OperationLog(operationType = "AUTH_LOGIN", description = "用户登录")
     public ApiResponse<UserProfileResponse> login(@RequestBody LoginRequest loginRequest,
                                                   HttpServletRequest request) {
         LoginUser loginUser = authService.authenticate(loginRequest);
@@ -116,6 +118,7 @@ public class AuthController {
      * @return 201 与不含密码的用户资料
      */
     @PostMapping("/register")
+    @OperationLog(operationType = "AUTH_REGISTER", description = "用户注册")
     public ResponseEntity<ApiResponse<UserProfileResponse>> register(
             @RequestBody RegisterRequest registerRequest) {
         LoginUser loginUser = authService.register(registerRequest);
@@ -144,6 +147,7 @@ public class AuthController {
      * @return 更新后的用户资料
      */
     @PutMapping("/profile")
+    @OperationLog(operationType = "PROFILE_UPDATE", description = "修改个人资料")
     public ApiResponse<UserProfileResponse> updateProfile(
             @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,
             @RequestBody UpdateProfileRequest request) {
@@ -162,6 +166,7 @@ public class AuthController {
      * @return 统一成功响应
      */
     @PutMapping("/password")
+    @OperationLog(operationType = "AUTH_PASSWORD_CHANGE", description = "修改登录密码")
     public ApiResponse<Void> changePassword(
             @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,
             @RequestBody ChangePasswordRequest request,
@@ -221,6 +226,7 @@ public class AuthController {
      * @return 统一成功响应
      */
     @PostMapping("/logout")
+    @OperationLog(operationType = "AUTH_LOGOUT", description = "退出登录")
     public ApiResponse<Void> logout(HttpServletRequest request, HttpServletResponse response) {
         invalidateSessionAndClearCookie(request, response);
         return ApiResponse.ok(null);

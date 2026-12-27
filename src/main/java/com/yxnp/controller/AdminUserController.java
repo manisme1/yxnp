@@ -4,6 +4,7 @@ import com.yxnp.common.ApiResponse;
 import com.yxnp.dto.AdminUserPageResponse;
 import com.yxnp.dto.AdminUserResponse;
 import com.yxnp.dto.UpdateUserStatusRequest;
+import com.yxnp.log.OperationLog;
 import com.yxnp.security.AuthSessionConstants;
 import com.yxnp.security.LoginUser;
 import com.yxnp.security.RequireRole;
@@ -56,6 +57,7 @@ public class AdminUserController {
     }
 
     @PatchMapping("/{userId}/status")
+    @OperationLog(operationType = "USER_STATUS_CHANGE", description = "修改用户状态")
     @RequireRole(3)
     public ResponseEntity<ApiResponse<AdminUserResponse>> updateUserStatus(
             @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,

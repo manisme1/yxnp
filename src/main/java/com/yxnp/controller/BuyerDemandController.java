@@ -6,6 +6,7 @@ import com.yxnp.dto.DemandPageResponse;
 import com.yxnp.dto.DemandResponse;
 import com.yxnp.dto.DemandUpdateRequest;
 import com.yxnp.dto.BusinessUnreadCountResponse;
+import com.yxnp.log.OperationLog;
 import com.yxnp.security.AuthSessionConstants;
 import com.yxnp.security.LoginUser;
 import com.yxnp.security.RequireRole;
@@ -38,6 +39,7 @@ public class BuyerDemandController {
     }
 
     @PostMapping
+    @OperationLog(operationType = "DEMAND_CREATE", description = "发布采购需求")
     public ResponseEntity<ApiResponse<DemandResponse>> createDemand(
             @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,
             @RequestBody DemandCreateRequest request) {
@@ -68,6 +70,7 @@ public class BuyerDemandController {
     }
 
     @PutMapping("/{demandId}")
+    @OperationLog(operationType = "DEMAND_UPDATE", description = "修改采购需求")
     public ResponseEntity<ApiResponse<DemandResponse>> updateDemand(
             @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,
             @PathVariable Long demandId,
@@ -78,6 +81,7 @@ public class BuyerDemandController {
     }
 
     @DeleteMapping("/{demandId}")
+    @OperationLog(operationType = "DEMAND_DELETE", description = "删除采购需求")
     public ResponseEntity<ApiResponse<Void>> deleteDemand(
             @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,
             @PathVariable Long demandId) {

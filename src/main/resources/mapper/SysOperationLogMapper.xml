@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 独立用户操作日志 SQL。 -->
+<mapper namespace="com.yxnp.mapper.SysOperationLogMapper">
+
+    <resultMap id="operationLogResultMap" type="com.yxnp.entity.SysOperationLog">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="username" property="username"/>
+        <result column="role" property="role"/>
+        <result column="operation_type" property="operationType"/>
+        <result column="description" property="description"/>
+        <result column="request_method" property="requestMethod"/>
+        <result column="request_path" property="requestPath"/>
+        <result column="ip" property="ip"/>
+        <result column="create_time" property="createTime"/>
+    </resultMap>
+
+    <insert id="insertOperationLog" parameterType="com.yxnp.entity.SysOperationLog"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_operation_log
+            (user_id, username, role, operation_type, description,
+             request_method, request_path, ip, create_time)
+        VALUES
+            (#{userId,jdbcType=BIGINT}, #{username,jdbcType=VARCHAR},
+             #{role,jdbcType=TINYINT}, #{operationType,jdbcType=VARCHAR},
+             #{description,jdbcType=VARCHAR}, #{requestMethod,jdbcType=VARCHAR},
+             #{requestPath,jdbcType=VARCHAR}, #{ip,jdbcType=VARCHAR},
+             #{createTime,jdbcType=TIMESTAMP})
+    </insert>
+
+    <sql id="operationLogFilters">
+        <where>
+            <if test="username != null and username != ''">
+                AND username LIKE CONCAT('%', #{username}, '%')
+            </if>
+            <if test="operationType != null and operationType != ''">
+                AND operation_type = #{operationType}
+            </if>
+            <if test="startTime != null">
+                AND create_time &gt;= #{startTime}
+            </if>
+            <if test="endTimeExclusive != null">
+                AND create_time &lt; #{endTimeExclusive}
+            </if>
+        </where>
+    </sql>
+
+    <select id="countOperationLogs" resultType="long">
+        SELECT COUNT(*)
+        FROM sys_operation_log
+        <include refid="operationLogFilters"/>
+    </select>
+
+    <select id="selectOperationLogs" resultMap="operationLogResultMap">
+        SELECT id, user_id, username, role, operation_type, description,
+               request_method, request_path, ip, create_time
+        FROM sys_operation_log
+        <include refid="operationLogFilters"/>
+        ORDER BY create_time DESC, id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+</mapper>

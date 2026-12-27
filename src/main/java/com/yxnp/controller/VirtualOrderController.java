@@ -8,6 +8,7 @@ import com.yxnp.dto.OrderCreateResult;
 import com.yxnp.dto.OrderDetailResponse;
 import com.yxnp.dto.OrderPageResponse;
 import com.yxnp.dto.BusinessUnreadCountResponse;
+import com.yxnp.log.OperationLog;
 import com.yxnp.security.AuthSessionConstants;
 import com.yxnp.security.LoginUser;
 import com.yxnp.security.RequireRole;
@@ -40,6 +41,7 @@ public class VirtualOrderController {
     }
 
     @PostMapping
+    @OperationLog(operationType = "ORDER_CREATE", description = "创建订单")
     @RequireRole(2)
     public ResponseEntity<ApiResponse<OrderDetailResponse>> createOrder(
             @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,
@@ -160,6 +162,7 @@ public class VirtualOrderController {
     }
 
     @PostMapping("/{orderId}/confirm")
+    @OperationLog(operationType = "ORDER_CONFIRM", description = "确认订单")
     @RequireRole(1)
     public ResponseEntity<ApiResponse<OrderDetailResponse>> confirmOrder(
             @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,
@@ -170,6 +173,7 @@ public class VirtualOrderController {
     }
 
     @PostMapping("/{orderId}/pay")
+    @OperationLog(operationType = "ORDER_PAY", description = "支付订单")
     @RequireRole(2)
     public ResponseEntity<ApiResponse<OrderDetailResponse>> payOrder(
             @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,
@@ -179,6 +183,7 @@ public class VirtualOrderController {
     }
 
     @PostMapping("/{orderId}/ship")
+    @OperationLog(operationType = "ORDER_SHIP", description = "订单发货")
     @RequireRole(1)
     public ResponseEntity<ApiResponse<OrderDetailResponse>> shipOrder(
             @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,
@@ -189,6 +194,7 @@ public class VirtualOrderController {
     }
 
     @PostMapping("/{orderId}/receive")
+    @OperationLog(operationType = "ORDER_RECEIVE", description = "确认收货")
     @RequireRole(2)
     public ResponseEntity<ApiResponse<OrderDetailResponse>> receiveOrder(
             @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,

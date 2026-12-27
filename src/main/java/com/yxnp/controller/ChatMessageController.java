@@ -9,6 +9,7 @@ import com.yxnp.dto.ChatProductCardSendRequest;
 import com.yxnp.dto.ChatReadStateResponse;
 import com.yxnp.dto.ChatReadUpdateRequest;
 import com.yxnp.dto.ChatUnreadCountResponse;
+import com.yxnp.log.OperationLog;
 import com.yxnp.security.AuthSessionConstants;
 import com.yxnp.security.LoginUser;
 import com.yxnp.security.RequireRole;
@@ -40,6 +41,7 @@ public class ChatMessageController {
     }
 
     @PostMapping("/conversations/{conversationId}/messages")
+    @OperationLog(operationType = "CHAT_SEND_TEXT", description = "发送聊天文字消息")
     @RequireRole({1, 2, 3})
     public ResponseEntity<ApiResponse<ChatMessageResponse>> sendTextMessage(
             @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,
@@ -52,6 +54,7 @@ public class ChatMessageController {
     }
 
     @PostMapping("/conversations/{conversationId}/product-cards")
+    @OperationLog(operationType = "CHAT_SEND_PRODUCT_CARD", description = "发送商品卡片消息")
     @RequireRole({1, 2})
     public ResponseEntity<ApiResponse<ChatMessageResponse>> sendProductCard(
             @RequestAttribute(AuthSessionConstants.LOGIN_USER_ATTRIBUTE) LoginUser loginUser,

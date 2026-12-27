@@ -41,7 +41,7 @@ class AdminBusinessTemplateRenderingTest {
     @Test
     void allNewAdminTemplatesRenderWithUnifiedAdminLayout() {
         String[] templates = {"admin/dashboard", "admin/categories", "admin/supplies",
-                "admin/demands", "admin/messages"};
+                "admin/demands", "admin/messages", "admin/operation-logs"};
         for (String template : templates) {
             String html = render(template);
             assertThat(html).as(template).isNotBlank()

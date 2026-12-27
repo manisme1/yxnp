@@ -1,0 +1,106 @@
+/* 管理员操作日志查询页面样式，复用管理员列表和筛选控件的基础样式。 */
+.operation-log-page .admin-shell {
+    max-width: 1380px;
+}
+
+.operation-log-filter-form {
+    grid-template-columns: minmax(180px, 1.4fr) minmax(180px, 1.1fr) repeat(2, minmax(150px, 0.85fr)) auto;
+}
+
+.filter-note {
+    margin: 12px 0 0;
+    color: #688574;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.operation-log-table {
+    min-width: 1180px;
+}
+
+.operation-log-table th,
+.operation-log-table td {
+    vertical-align: top;
+}
+
+.operation-log-user-cell {
+    min-width: 150px;
+    font-weight: 600;
+    color: #235d41;
+}
+
+.operation-log-role-cell {
+    white-space: nowrap;
+}
+
+.operation-log-type-cell {
+    min-width: 178px;
+    color: #315d45;
+    font-weight: 600;
+}
+
+.operation-log-description-cell {
+    min-width: 190px;
+    color: #244c38;
+    line-height: 1.6;
+}
+
+.operation-log-method {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: #e7f4ec;
+    color: #1b6c44;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+
+.operation-log-method.is-write {
+    background: #fff4d9;
+    color: #795a16;
+}
+
+.operation-log-path-cell {
+    max-width: 300px;
+    min-width: 210px;
+    color: #496956;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    line-height: 1.7;
+    word-break: break-all;
+}
+
+.operation-log-ip-cell,
+.operation-log-time-cell {
+    min-width: 145px;
+    white-space: nowrap;
+    color: #496956;
+    font-size: 13px;
+}
+
+@media (max-width: 1100px) {
+    .operation-log-filter-form {
+        grid-template-columns: repeat(2, minmax(160px, 1fr));
+    }
+
+    .operation-log-filter-form .filter-actions {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 800px) {
+    .operation-log-filter-form {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+@media (max-width: 520px) {
+    .operation-log-filter-form {
+        grid-template-columns: 1fr;
+    }
+
+    .operation-log-filter-form .filter-actions {
+        grid-column: auto;
+    }
+}
