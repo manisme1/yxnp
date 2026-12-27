@@ -33,8 +33,7 @@
             class="portal-nav-badge" data-order-badge="buyer" hidden></span></a>
         <a class="portal-nav-link" th:href="@{/buyer/demands}" href="/buyer/demands"
            th:classappend="${activeNav == 'demands'} ? ' is-active' : ''"
-           th:attr="aria-current=${activeNav == 'demands'} ? 'page' : null">采购需求<span
-            class="portal-nav-badge" data-buyer-demand-badge hidden></span></a>
+           th:attr="aria-current=${activeNav == 'demands'} ? 'page' : null">采购需求</a>
         <a class="portal-nav-link" th:href="@{/buyer/messages}" href="/buyer/messages"
            th:classappend="${activeNav == 'messages'} ? ' is-active' : ''"
            th:attr="aria-current=${activeNav == 'messages'} ? 'page' : null">咨询消息<span

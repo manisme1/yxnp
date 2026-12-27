@@ -241,7 +241,6 @@
         refreshCartBadge: api.refreshCartBadge,
         refreshOrderBadge: api.refreshOrderBadge,
         refreshFarmerSupplyBadge: api.refreshFarmerSupplyBadge,
-        refreshBuyerDemandBadge: api.refreshBuyerDemandBadge,
         refreshAdminSupplyBadge: api.refreshAdminSupplyBadge,
         refreshAdminDemandBadge: api.refreshAdminDemandBadge,
         renderPagination: renderPagination,

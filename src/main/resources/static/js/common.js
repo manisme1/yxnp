@@ -248,14 +248,12 @@
 
     var orderBadgeRequestVersion = 0;
     var cartBadgeRequestVersion = 0;
-    var buyerDemandBadgeRequestVersion = 0;
     var totalBadgeRequestVersions = {};
 
     var ORDER_BADGE_CONFIG = {
         farmer: {
             statuses: [0, 2],
-            url: '/api/orders/farmer',
-            unreadUrl: '/api/orders/farmer/completed-unread-count'
+            url: '/api/orders/farmer'
         },
         buyer: {
             statuses: [1, 3],
@@ -297,14 +295,6 @@
     function applyCartBadgeCount(value) {
         var text = unreadBadgeText(value);
         Array.prototype.forEach.call(document.querySelectorAll('[data-cart-badge]'), function (badge) {
-            badge.textContent = text;
-            badge.hidden = text === '';
-        });
-    }
-
-    function applyBuyerDemandBadgeCount(value) {
-        var text = unreadBadgeText(value);
-        Array.prototype.forEach.call(document.querySelectorAll('[data-buyer-demand-badge]'), function (badge) {
             badge.textContent = text;
             badge.hidden = text === '';
         });
@@ -358,30 +348,6 @@
 
     function refreshFarmerSupplyBadge() {
         return refreshTotalBadge('farmer-supply');
-    }
-
-    function refreshBuyerDemandBadge() {
-        if (!document.querySelector('[data-buyer-demand-badge]')) {
-            return null;
-        }
-        var requestVersion = ++buyerDemandBadgeRequestVersion;
-        return requestJson('/api/buyer/demands/approved-unread-count').then(function (body) {
-            var count = body && body.data ? body.data.unreadCount : null;
-            if (typeof count !== 'number' || !Number.isInteger(count) || count < 0
-                    || requestVersion !== buyerDemandBadgeRequestVersion) {
-                if (requestVersion === buyerDemandBadgeRequestVersion) {
-                    applyBuyerDemandBadgeCount(null);
-                }
-                return null;
-            }
-            applyBuyerDemandBadgeCount(count);
-            return count;
-        }).catch(function () {
-            if (requestVersion === buyerDemandBadgeRequestVersion) {
-                applyBuyerDemandBadgeCount(null);
-            }
-            return null;
-        });
     }
 
     function refreshAdminSupplyBadge() {
@@ -445,15 +411,6 @@
                 }
                 return total;
             });
-            if (config.unreadUrl) {
-                requests.push(requestJson(config.unreadUrl).then(function (body) {
-                    var count = body && body.data ? body.data.unreadCount : null;
-                    if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) {
-                        throw new Error('订单未读数量格式无效');
-                    }
-                    return count;
-                }));
-            }
             var totals = await Promise.all(requests);
             if (requestVersion !== orderBadgeRequestVersion) {
                 return null;
@@ -505,9 +462,6 @@
         if (hasCartBadge()) {
             requests.push(refreshCartBadge());
         }
-        if (document.querySelector('[data-buyer-demand-badge]')) {
-            requests.push(refreshBuyerDemandBadge());
-        }
         Object.keys(BUSINESS_TOTAL_BADGES).forEach(function (kind) {
             if (document.querySelector(BUSINESS_TOTAL_BADGES[kind].selector)) {
                 requests.push(refreshTotalBadge(kind));
@@ -529,12 +483,9 @@
     }
 
     async function markBuyerDemandApprovedRead() {
-        if (!document.querySelector('[data-buyer-demand-badge]')) {
-            return null;
-        }
         try {
             await requestJson('/api/buyer/demands/approved-read', {method: 'POST'});
-            return await refreshBuyerDemandBadge();
+            return null;
         } catch (ignored) {
             return null;
         }
@@ -626,7 +577,6 @@
         refreshOrderBadge: refreshOrderBadge,
         refreshCartBadge: refreshCartBadge,
         refreshFarmerSupplyBadge: refreshFarmerSupplyBadge,
-        refreshBuyerDemandBadge: refreshBuyerDemandBadge,
         refreshAdminSupplyBadge: refreshAdminSupplyBadge,
         refreshAdminDemandBadge: refreshAdminDemandBadge,
         refreshBusinessBadges: refreshBusinessBadges,

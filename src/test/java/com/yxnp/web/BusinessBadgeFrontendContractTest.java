@@ -43,7 +43,7 @@ class BusinessBadgeFrontendContractTest {
             compact(resource("/templates/fragments/admin-layout.html"));
 
     @Test
-    void allThreeSidebarsRenderDedicatedBusinessBadgesSeparateFromChatUnread() {
+    void sidebarsRenderOnlyTheKeptBusinessBadgesSeparateFromChatUnread() {
         String farmerSupply = section(FARMER_LAYOUT,
                 "th:href=\"@{/farmer/supplies}\"", "th:href=\"@{/farmer/demands}\"");
         assertThat(farmerSupply)
@@ -67,7 +67,9 @@ class BusinessBadgeFrontendContractTest {
         String buyerDemands = section(BUYER_LAYOUT,
                 "th:href=\"@{/buyer/demands}\"", "th:href=\"@{/buyer/messages}\"");
         assertThat(buyerDemands)
-                .contains("采购需求<spanclass=\"portal-nav-badge\"data-buyer-demand-badgehidden></span></a>");
+                .contains("采购需求</a>")
+                .doesNotContain("data-buyer-demand-badge")
+                .doesNotContain("portal-nav-badge");
         assertThat(buyerOrders + buyerDemands).doesNotContain("data-unread-badge");
 
         String adminSupply = section(ADMIN_LAYOUT,
@@ -82,13 +84,13 @@ class BusinessBadgeFrontendContractTest {
     }
 
     @Test
-    void orderBadgesCountEveryRoleActionableOrAcknowledgedStatus() {
+    void orderBadgesCountOnlyActionableStatusesWithoutRemovedCompletionUnread() {
         String config = section(COMMON_JS,
                 "varORDER_BADGE_CONFIG={", "varBUSINESS_TOTAL_BADGES={");
         assertThat(config)
-                .contains("farmer:{statuses:[0,2],url:'/api/orders/farmer',"
-                        + "unreadUrl:'/api/orders/farmer/completed-unread-count'}")
-                .contains("buyer:{statuses:[1,3],url:'/api/orders/my'}");
+                .contains("farmer:{statuses:[0,2],url:'/api/orders/farmer'}")
+                .contains("buyer:{statuses:[1,3],url:'/api/orders/my'}")
+                .doesNotContain("unreadUrl");
 
         String orderRefresh = section(COMMON_JS,
                 "asyncfunctionrefreshOrderBadge(){", "asyncfunctionrefreshCartBadge(){");
@@ -96,12 +98,14 @@ class BusinessBadgeFrontendContractTest {
                 .contains("varconfig=ORDER_BADGE_CONFIG[badge.getAttribute('data-order-badge')];")
                 .contains("varrequests=config.statuses.map(asyncfunction(status){")
                 .contains("requestJson(config.url+'?status='+status+'&page=1&pageSize=1')")
-                .contains("if(config.unreadUrl){requests.push(requestJson(config.unreadUrl).then(function(body){")
-                .contains("varcount=body&&body.data?body.data.unreadCount:null;")
-                .contains("thrownewError('订单未读数量格式无效');")
                 .contains("vartotals=awaitPromise.all(requests);")
                 .contains("vartotal=0;for(varindex=0;index<totals.length;index++){total+=totals[index];}")
-                .contains("applyOrderBadgeCount(total);returntotal;");
+                .contains("applyOrderBadgeCount(total);returntotal;")
+                .doesNotContain("unreadUrl")
+                .doesNotContain("completed-unread-count");
+        assertThat(COMMON_JS)
+                .doesNotContain("/api/orders/farmer/completed-unread-count")
+                .doesNotContain("订单未读数量格式无效");
     }
 
     @Test
@@ -117,13 +121,7 @@ class BusinessBadgeFrontendContractTest {
                         + "url:'/api/admin/demands?auditStatus=0&page=1&pageSize=1'}")
                 .doesNotContain("'buyer-demand'");
 
-        String buyerDemandRefresh = section(COMMON_JS,
-                "functionrefreshBuyerDemandBadge(){", "functionrefreshAdminSupplyBadge(){");
-        assertThat(buyerDemandRefresh)
-                .contains("requestJson('/api/buyer/demands/approved-unread-count')")
-                .contains("varcount=body&&body.data?body.data.unreadCount:null;")
-                .contains("applyBuyerDemandBadgeCount(count);returncount;")
-                .contains("applyBuyerDemandBadgeCount(null);");
+        assertThat(COMMON_JS).doesNotContain("refreshBuyerDemandBadge");
 
         String totalValue = section(COMMON_JS,
                 "functiontotalBadgeValue(body){", "functionapplyTotalBadgeCount(kind,value){");
@@ -322,7 +320,7 @@ class BusinessBadgeFrontendContractTest {
                 .contains("refreshAdminDemandBadge:api.refreshAdminDemandBadge");
         assertThat(BUYER_COMMON_JS)
                 .contains("refreshFarmerSupplyBadge:api.refreshFarmerSupplyBadge")
-                .contains("refreshBuyerDemandBadge:api.refreshBuyerDemandBadge");
+                .doesNotContain("refreshBuyerDemandBadge");
     }
 
     @Test
@@ -341,14 +339,14 @@ class BusinessBadgeFrontendContractTest {
     }
 
     @Test
-    void completedOrderAndApprovedDemandUseRealUnreadFlagsAndMarkReadAfterPageLoad() {
+    void completedOrderAndApprovedDemandStillMarkReadAfterPageLoad() {
         assertThat(COMMON_JS)
                 .contains("asyncfunctionmarkFarmerCompletedOrdersRead(){")
                 .contains("awaitrequestJson('/api/orders/farmer/completed-read',{method:'POST'});"
                         + "returnawaitrefreshOrderBadge();")
                 .contains("asyncfunctionmarkBuyerDemandApprovedRead(){")
-                .contains("awaitrequestJson('/api/buyer/demands/approved-read',{method:'POST'});"
-                        + "returnawaitrefreshBuyerDemandBadge();");
+                .contains("awaitrequestJson('/api/buyer/demands/approved-read',{method:'POST'});")
+                .doesNotContain("refreshBuyerDemandBadge");
         assertThat(FARMER_ORDERS_JS)
                 .contains("loadOrders(1).then(function(loaded){if(loaded&&typeof"
                         + "ui.markFarmerCompletedOrdersRead==='function'){"
@@ -361,6 +359,23 @@ class BusinessBadgeFrontendContractTest {
                 .contains("returnloadDemands(1).then(function(loaded){if(loaded&&typeof"
                         + "ui.markBuyerDemandApprovedRead==='function'){"
                         + "ui.markBuyerDemandApprovedRead();}");
+    }
+
+    @Test
+    void removedOrderCompletionAndBuyerDemandBadgeCountersAreGone() {
+        assertThat(COMMON_JS)
+                .doesNotContain("buyerDemandBadgeRequestVersion")
+                .doesNotContain("applyBuyerDemandBadgeCount")
+                .doesNotContain("refreshBuyerDemandBadge")
+                .doesNotContain("data-buyer-demand-badge")
+                .doesNotContain("/api/buyer/demands/approved-unread-count")
+                .doesNotContain("/api/orders/farmer/completed-unread-count")
+                .doesNotContain("unreadUrl");
+        assertThat(BUYER_LAYOUT).doesNotContain("data-buyer-demand-badge");
+        assertThat(BUYER_COMMON_JS).doesNotContain("refreshBuyerDemandBadge");
+        assertThat(FARMER_LAYOUT)
+                .contains("data-order-badge=\"farmer\"")
+                .doesNotContain("completed-unread-count");
     }
 
     @Test
